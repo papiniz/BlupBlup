@@ -1833,8 +1833,8 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
             dl->AddPolyline(out.data(), static_cast<int>(out.size()), rail_col, 0, 1.5f * m);
         };
 
-        // --- Vitals (.al-vit-panel), shown only when a bot can shoot (web a.value = threat).
-        if (data.threat && data.health) {
+        // --- Vitals (.al-vit-panel), shown across all modes matching the ammo panel.
+        if (data.health) {
             const float left = cx - 306.f * m;
             rail(left, {{0, 64}, {136, 64}, {160, 40}, {196, 40}});
             // Shield (.al-vit-shield): bottom 15, left 4, 30x34, path Qi, stroke 1.6.
@@ -1848,21 +1848,38 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
             dl->PathBezierCubicCurveTo(P(28, 23.4f), P(22.6f, 29.2f), P(15, 32.5f));
             dl->PathBezierCubicCurveTo(P(7.4f, 29.2f), P(2, 23.4f), P(2, 16));
             dl->PathLineTo(P(2, 6));
-            dl->PathStroke(empty ? web_rgba(255, 255, 255, .32f) : web_rgba(255, 255, 255, .78f),
+            dl->PathStroke(empty ? web_rgba(255, 255, 255, .32f) : IM_COL32(0x4c, 0xc9, 0xf0, 220),
                            ImDrawFlags_Closed, 1.6f * m);
             const auto armor_str = std::format("{}", armor_val);
             const float armor_px = 14.f * m;
             const float aw = text.width(armor_px, armor_str);
             text.draw(armor_px, {sx + 15.f * m - aw * .5f, sy + 17.f * m + 1.5f * m - armor_px * .5f},
-                      empty ? web_rgba(255, 255, 255, .45f) : web_rgba(255, 255, 255, .9f),
+                      empty ? web_rgba(255, 255, 255, .45f) : IM_COL32(0xe6, 0xf7, 0xff, 240),
                       armor_str, 0.f, true, 150);
             // HP (.al-vit-hp): bottom 9, left 44, 46px/600, warn #ff6b77 at <= 30 or just hit.
             const int hp = std::max(0, *data.health);
+            const bool dismiss_on = (data.agent == av::sim::AgentId::reyna && data.abilities[2].active);
             const float hp_px = 46.f * m;
             const bool warn = hp <= 30 || data.hit_flash;
+            const ImU32 hp_col = dismiss_on ? IM_COL32(0xc7, 0x7d, 0xff, 255)
+                : warn ? IM_COL32(0xff, 0x6b, 0x77, 255)
+                : IM_COL32(0xf6, 0xf6, 0xf4, 255);
             text.draw(hp_px, {left + 44.f * m, panel_bottom - 9.f * m - hp_px},
-                      warn ? IM_COL32(0xff, 0x6b, 0x77, 255) : IM_COL32(0xf6, 0xf6, 0xf4, 255),
-                      std::format("{}", hp), 0.f, true, 166);
+                      hp_col, std::format("{}", hp), 0.f, true, 166);
+            // Slim integrated HP bar along the bottom vitals rail matching Valorant/HUD styling.
+            const float bar_x0 = left + 44.f * m;
+            const float bar_x1 = left + 132.f * m;
+            const float bar_y = panel_bottom - 9.f * m;
+            const float bar_h = 3.2f * m;
+            const float hp_frac = std::clamp(static_cast<float>(hp) / 100.f, 0.f, 1.f);
+            const ImU32 fill_col = dismiss_on ? IM_COL32(0xc7, 0x7d, 0xff, 245)
+                : hp > 60 ? IM_COL32(0x38, 0xbd, 0xf8, 240)
+                : hp > 30 ? IM_COL32(0xf5, 0x9e, 0x0b, 245)
+                : IM_COL32(0xff, 0x46, 0x55, 255);
+            dl->AddRectFilled({bar_x0, bar_y}, {bar_x1, bar_y + bar_h}, web_rgba(255, 255, 255, .18f), 1.5f * m);
+            if (hp_frac > 0.f) {
+                dl->AddRectFilled({bar_x0, bar_y}, {bar_x0 + (bar_x1 - bar_x0) * hp_frac, bar_y + bar_h}, fill_col, 1.5f * m);
+            }
         }
 
         // --- Ammo (.al-ammo), hidden for the knife (is-gone).

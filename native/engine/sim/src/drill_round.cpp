@@ -228,6 +228,7 @@ struct DrillRound::State {
     Vec3 csPendingPlayerSpawn{};
     double csPendingPlayerYaw = 0.0;
     std::uint64_t csBotBornGen = 200;
+    std::int64_t csLastBotDamageTick = -1000;
     bool csPausedByBotMatch = false;
     struct PoseHistoryEntry {
         std::int64_t tick = 0;
@@ -2025,10 +2026,17 @@ struct DrillRound::State {
                 shot.trace = hitscan(projectiles, weapons, botWeapon, shot.origin, shot.direction, {});
             }
             if (botMatchCfg.enabled && !networkMode && is_cs_bot(bot.view.id) && shot.hit && shot.damage > 0.0) {
-                // Keep bot engagements tactical instead of instant 1-tap headshots from full HP + Armor.
-                const double cap = (botMatchCfg.rankIndex <= 4) ? 38.0
-                    : (botMatchCfg.rankIndex <= 7) ? 55.0 : 72.0;
-                shot.damage = std::min(shot.damage, cap);
+                // Throttle simultaneous multi-bot damage stacking & cap per-hit damage so a player
+                // never gets 1-tapped in a single frame from full 100 HP + 50 Heavy Armor.
+                if (tick - csLastBotDamageTick < 22) {
+                    shot.hit = false;
+                    shot.damage = 0.0;
+                } else {
+                    const double cap = (botMatchCfg.rankIndex <= 4) ? 28.0
+                        : (botMatchCfg.rankIndex <= 7) ? 36.0 : 45.0;
+                    shot.damage = std::min(shot.damage, cap);
+                    csLastBotDamageTick = tick;
+                }
             }
             const bool reynaImmuneNow = ability.enabled && ability.agent == AgentId::reyna
                 && (reyna_protected(ability, tick) || (botMatchCfg.enabled && !networkMode && ability.reRecoveryUntil > tick));
@@ -5037,6 +5045,8 @@ struct DrillRound::State {
     {
         resolve_cs_sites();
         ensure_cs_nav();
+        csHasPendingPlayerSpawn = false;
+        csLastBotDamageTick = -1000;
         std::erase_if(actors, [](const Bot& b) { return is_cs_bot(b.view.id); });
         if (resetScores) {
             botMatchStatus.playerScore = 0;

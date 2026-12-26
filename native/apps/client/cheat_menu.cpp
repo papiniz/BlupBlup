@@ -805,56 +805,6 @@ void draw_cheat_esp_and_hud(ImDrawList* draw, float width, float height,
         }
     }
 
-    // Player Health & Armor HUD Bar (visible during Bot Matches, PvP, or when taking damage / Dismissed)
-    if (data.active && !data.local_dead && (data.bot_match.active || data.mp.active || data.local_invuln || data.local_health < data.local_max_health)) {
-        const float hp = static_cast<float>(std::max(0.0, data.local_health));
-        const float max_hp = static_cast<float>(std::max(1.0, data.local_max_health));
-        const float ar = static_cast<float>(std::max(0.0, data.local_armor));
-        const float max_ar = static_cast<float>(std::max(1.0, data.local_max_armor));
-        const float hp_frac = std::clamp(hp / max_hp, 0.0f, 1.0f);
-        const float ar_frac = std::clamp(ar / max_ar, 0.0f, 1.0f);
-
-        const float card_w = 246.0f;
-        const float card_h = 56.0f;
-        const float cx0 = 24.0f;
-        const float cy0 = height - card_h - 24.0f;
-
-        const ImU32 hp_col = data.local_invuln ? IM_COL32(195, 115, 255, 255)
-            : (hp > 60.0f) ? IM_COL32(65, 230, 145, 255)
-            : (hp > 30.0f) ? IM_COL32(250, 195, 65, 255)
-                           : IM_COL32(255, 72, 92, 255);
-        const ImU32 border_col = data.local_invuln ? IM_COL32(205, 125, 255, 235) : IM_COL32(76, 150, 203, 210);
-
-        draw->AddRectFilled({cx0, cy0}, {cx0 + card_w, cy0 + card_h}, IM_COL32(10, 14, 22, 222), 7.0f);
-        draw->AddRect({cx0, cy0}, {cx0 + card_w, cy0 + card_h}, border_col, 7.0f, 0, 1.4f);
-
-        const std::string hp_txt = data.local_invuln
-            ? std::format("HP {:.0f}  //  DISMISS IMMUNE", hp)
-            : std::format("HP  {:.0f} / {:.0f}", hp, max_hp);
-        draw_shadow_text(draw, font, 14.0f, {cx0 + 12.0f, cy0 + 8.0f}, hp_col, hp_txt.c_str());
-
-        if (ar > 0.5f) {
-            const std::string ar_txt = std::format("SHIELD {:.0f}", ar);
-            const ImVec2 asz = font->CalcTextSizeA(12.5f, FLT_MAX, 0.0f, ar_txt.c_str());
-            draw_shadow_text(draw, font, 12.5f, {cx0 + card_w - asz.x - 12.0f, cy0 + 9.0f},
-                             IM_COL32(115, 225, 255, 245), ar_txt.c_str());
-        }
-
-        const float bx = cx0 + 12.0f;
-        const float bw = card_w - 24.0f;
-        const float by_hp = cy0 + 28.0f;
-        draw->AddRectFilled({bx, by_hp}, {bx + bw, by_hp + 9.0f}, IM_COL32(26, 32, 44, 230), 3.0f);
-        if (hp_frac > 0.0f) {
-            draw->AddRectFilled({bx, by_hp}, {bx + bw * hp_frac, by_hp + 9.0f}, hp_col, 3.0f);
-        }
-
-        const float by_ar = by_hp + 13.0f;
-        draw->AddRectFilled({bx, by_ar}, {bx + bw, by_ar + 5.0f}, IM_COL32(22, 28, 38, 220), 2.5f);
-        if (ar_frac > 0.0f) {
-            draw->AddRectFilled({bx, by_ar}, {bx + bw * ar_frac, by_ar + 5.0f}, IM_COL32(75, 205, 255, 240), 2.5f);
-        }
-    }
-
     if (!data.active) {
         return;
     }

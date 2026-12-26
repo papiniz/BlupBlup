@@ -4987,11 +4987,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 const double path = std::max(0.0, rec.path), turn = path + std::max(0.0, rec.jerk);
                 chips.smoothness = static_cast<int>(std::lround(turn > 0 ? path / turn * 100.0 : 100.0));
                 frame.ingame_hud.web_chips = chips;
-                frame.ingame_hud.threat = std::ranges::any_of(doc.actors, [](const auto& actor) {
-                    return std::ranges::any_of(actor.behaviors, [](const auto& b) {
-                        return b.kind == av::sim::BehaviorKind::shooter;
-                    });
-                });
+                frame.ingame_hud.threat = true;
             }
             frame.ingame_hud.web_minimap = host_minimap;
         }
