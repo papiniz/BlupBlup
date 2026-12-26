@@ -602,6 +602,12 @@ struct EspFrameData {
     std::string weapon_name;
     double speed_mps = 0.0;
     bool on_ground = true;
+    double local_health = 100.0;
+    double local_max_health = 100.0;
+    double local_armor = 0.0;
+    double local_max_armor = 50.0;
+    bool local_invuln = false;
+    bool local_dead = false;
     bool active = false;
 };
 

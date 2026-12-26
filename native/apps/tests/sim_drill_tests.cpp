@@ -3006,3 +3006,80 @@ TEST_CASE("Sandbox MpSession enforces server password and exchanges Global 5v5 r
     CHECK(good_client.peer_rank_tier() == 7);
     CHECK(good_client.peer_rank_rr() == 65);
 }
+
+TEST_CASE("Sandbox Reyna Dismiss blocks lethal bot damage and Radiant bots never 1-shot full HP+armor")
+{
+    const test::DrillResources resources;
+    auto file = base_drill(120);
+    file.doc.rules.playerMovable = true;
+    file.doc.rules.weapon = "vandal";
+    file.doc.rules.agent = "reyna";
+    file.doc.environment.studioArenaSize = 24.0;
+    file.doc.playerSpawn = {{0.0, 0.0, 12.0}, 0.0};
+
+    const std::vector<Triangle> floor_tris{
+        {glm::vec3{-100.f, 0.f, -100.f}, glm::vec3{100.f, 0.f, -100.f}, glm::vec3{100.f, 0.f, 100.f}},
+        {glm::vec3{-100.f, 0.f, -100.f}, glm::vec3{100.f, 0.f, 100.f}, glm::vec3{-100.f, 0.f, 100.f}},
+    };
+    CollisionWorld collision(floor_tris);
+    ProjectileWorld projectiles;
+    DrillRound round(file, test::rules, resources.bodies, resources.movement,
+                     resources.weapons, collision, projectiles, {.seed = 31, .agent = av::sim::AgentId::reyna});
+
+    av::sim::BotMatchConfig cfg;
+    cfg.enabled = true;
+    cfg.botCount = 5;
+    cfg.rankIndex = 9; // Radiant
+    cfg.mode = 0;      // vs Bots Spike
+    cfg.weaponMode = 1; // Vandal (160 HS base)
+    cfg.teleportOnRoundStart = true;
+    round.set_bot_match(cfg);
+
+    DrillInput in;
+    round.step(in);
+    REQUIRE(round.health() == doctest::Approx(100.0));
+    REQUIRE(round.armor().value_or(0.0) == doctest::Approx(50.0));
+
+    // Step until bots fire a shot at us; a single hit must NEVER 1-tap from 100 HP + 50 Armor.
+    for (int t = 0; t < 60; ++t) {
+        round.step(in);
+        if (!round.enemy_shots().empty() && round.enemy_shots()[0].hit) {
+            CHECK(round.health() > 0.0);
+            break;
+        }
+    }
+
+    // Kill 1 bot to spawn a Soul Orb, then activate Dismiss (E = ability3).
+    DrillInput kill_one;
+    kill_one.assist.godMode = true;
+    kill_one.assist.silentAim = true;
+    kill_one.assist.autoFire = true;
+    kill_one.assist.noRecoil = true;
+    kill_one.assist.noSpread = true;
+    kill_one.assist.damageMultiplier = 5.0;
+    kill_one.assist.pierceAllWalls = true;
+    kill_one.assist.fovDegrees = 360.0;
+    kill_one.assist.visCheck = false;
+    for (int t = 0; t < 15; ++t) {
+        round.step(kill_one);
+        if (round.result().kills >= 1) break;
+    }
+    REQUIRE(round.result().kills >= 1);
+
+    DrillInput dismiss_in;
+    dismiss_in.ability3 = true; // E: Dismiss
+    round.step(dismiss_in);
+    REQUIRE(round.abilities().reynaDismissing);
+
+    const double hp_before = round.health();
+    const double ar_before = round.armor().value_or(0.0);
+    DrillInput wait_dismiss;
+    for (int t = 0; t < 80; ++t) {
+        round.step(wait_dismiss);
+        if (!round.abilities().reynaDismissing) break;
+    }
+    // Even under heavy Radiant bot fire during Dismiss & recovery, health/armor must stay intact.
+    for (int t = 0; t < 25; ++t) round.step(wait_dismiss);
+    CHECK(round.health() == doctest::Approx(hp_before));
+    CHECK(round.armor().value_or(0.0) == doctest::Approx(ar_before));
+}

@@ -1874,7 +1874,8 @@ struct DrillRound::State {
     // Armor first, then health; returns the damage dealt.
     double take_damage(double raw)
     {
-        if (ability.enabled && ability.agent == AgentId::reyna && reyna_protected(ability, tick)) {
+        if (ability.enabled && ability.agent == AgentId::reyna
+            && (reyna_protected(ability, tick) || (botMatchCfg.enabled && !networkMode && ability.reRecoveryUntil > tick))) {
             return 0.0;
         }
         if (ability.enabled && ability.agent == AgentId::iso && iso_absorb(ability, tick, raw)) {
@@ -1954,6 +1955,9 @@ struct DrillRound::State {
 
     void apply_enemy_shots(Vec3 eye)
     {
+        if (ability.enabled && ability.agent == AgentId::reyna && reyna_protected(ability, tick)) {
+            heldShots.clear();
+        }
         apply_held_shots();
         const auto lethalGrace = drill.doc.rules.extras.value("lethalGrace", nlohmann::json(true));
         const bool lethalGraceOn = !(lethalGrace.is_boolean() && !lethalGrace.get<bool>());
@@ -2020,7 +2024,15 @@ struct DrillRound::State {
             if (!shot.trace) {
                 shot.trace = hitscan(projectiles, weapons, botWeapon, shot.origin, shot.direction, {});
             }
-            if (shot.hit && shot.damage > 0 && lethalGraceOn && health > 0 && !mimic(bot)) {
+            if (botMatchCfg.enabled && !networkMode && is_cs_bot(bot.view.id) && shot.hit && shot.damage > 0.0) {
+                // Keep bot engagements tactical instead of instant 1-tap headshots from full HP + Armor.
+                const double cap = (botMatchCfg.rankIndex <= 4) ? 38.0
+                    : (botMatchCfg.rankIndex <= 7) ? 55.0 : 72.0;
+                shot.damage = std::min(shot.damage, cap);
+            }
+            const bool reynaImmuneNow = ability.enabled && ability.agent == AgentId::reyna
+                && (reyna_protected(ability, tick) || (botMatchCfg.enabled && !networkMode && ability.reRecoveryUntil > tick));
+            if (shot.hit && shot.damage > 0 && !reynaImmuneNow && lethalGraceOn && health > 0 && !mimic(bot)) {
                 const double absorbed = std::min(armor, shot.damage * armorAbsorb);
                 if (shot.damage - absorbed >= health) {
                     if (post_kill_grace()) {
@@ -5095,6 +5107,9 @@ struct DrillRound::State {
             result.playerDied = false;
             result.complete = false;
         }
+        armorMax = std::max(armorMax, 50.0);
+        armor = armorMax;
+        armorAbsorb = 0.66;
     }
 
     void set_bot_match(const BotMatchConfig& cfg)

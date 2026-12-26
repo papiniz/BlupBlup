@@ -4679,6 +4679,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 });
             }
             frame.esp.show_site_markers = cheat_cfg.bm_show_site_markers;
+            frame.esp.local_health = drill->round().health();
+            frame.esp.local_max_health = 100.0;
+            frame.esp.local_armor = drill->round().armor().value_or(0.0);
+            frame.esp.local_max_armor = std::max(50.0, drill->round().armor_max());
+            frame.esp.local_invuln = cheat_cfg.god_mode || drill->round().abilities().reynaDismissing;
+            frame.esp.local_dead = drill->round().pvp_dead() || drill->round().result().playerDied;
             for (const auto& imp : drill->recent_impacts(2.0)) {
                 frame.esp.impacts.push_back({imp.point, imp.hit_bot, static_cast<float>(imp.timestamp)});
             }
