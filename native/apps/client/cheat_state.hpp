@@ -43,7 +43,7 @@ struct HitLogHudEntry {
 
 struct CheatSettings {
     bool menu_open = false;
-    bool watermark = true;
+    bool watermark = false;
     bool show_keybind_list = true;
     bool rainbow_mode = false;
     float rainbow_speed = 0.70f;

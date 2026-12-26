@@ -51,3 +51,5 @@ Desktop.ini
 /native/captures/
 /native/traces/
 /test-data/
+/cloudflare/node_modules/
+/cloudflare/.wrangler/

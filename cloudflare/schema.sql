@@ -1,0 +1,72 @@
+-- BlupBlup Cloudflare D1 Encrypted Auth, Profiles, Friends, Ranks & Server Directory Schema
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  username_lower TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  password_salt TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_login_at INTEGER NOT NULL,
+  banned INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS encrypted_profiles (
+  user_id TEXT PRIMARY KEY,
+  iv TEXT NOT NULL,
+  ciphertext TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public_roster (
+  user_id TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  username_lower TEXT NOT NULL UNIQUE,
+  tier INTEGER NOT NULL DEFAULT 4,
+  tier_name TEXT NOT NULL DEFAULT 'Gold',
+  rr INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'Offline',
+  last_seen INTEGER NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS friendships (
+  user_a TEXT NOT NULL,
+  user_b TEXT NOT NULL,
+  status TEXT NOT NULL, -- 'pending' | 'accepted'
+  requester_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_a, user_b)
+);
+
+CREATE TABLE IF NOT EXISTS lobby_invites (
+  id TEXT PRIMARY KEY,
+  from_user_id TEXT NOT NULL,
+  to_user_id TEXT NOT NULL,
+  iv TEXT NOT NULL,
+  ciphertext TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS servers (
+  id TEXT PRIMARY KEY,
+  host_user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  host_name TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  port INTEGER NOT NULL,
+  map TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  players INTEGER NOT NULL DEFAULT 1,
+  max_players INTEGER NOT NULL DEFAULT 10,
+  has_password INTEGER NOT NULL DEFAULT 0,
+  rank_avg TEXT NOT NULL DEFAULT 'Gold',
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  window_start INTEGER NOT NULL
+);

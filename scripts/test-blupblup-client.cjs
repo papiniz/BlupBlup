@@ -1,0 +1,33 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { USERNAME_RE, DEFAULT_CLOUD_URL } = require("../app/blup-cloud.js");
+const { releaseSource } = require("../app/update-release-source.cjs");
+const pkg = require("../app/package.json");
+
+test("BlupBlup Cloud config, strict XSS username regex, and GitHub release repository", () => {
+  assert.equal(pkg.openVaimReleaseRepository, "papiniz/BlupBlup");
+  assert.match(releaseSource().api, /^https:\/\/api\.github\.com\/repos\/papiniz\/BlupBlup\/releases\/latest$/);
+  assert.match(DEFAULT_CLOUD_URL, /^https:\/\/blupblup-api\./);
+
+  assert.equal(USERNAME_RE.test("Papiniz"), true);
+  assert.equal(USERNAME_RE.test("Blup99"), true);
+  assert.equal(USERNAME_RE.test("ab"), false);
+  assert.equal(USERNAME_RE.test("a".repeat(17)), false);
+  assert.equal(USERNAME_RE.test("AhmetŞahin"), false);
+  assert.equal(USERNAME_RE.test("xss<script>"), false);
+  assert.equal(USERNAME_RE.test("a_b"), false);
+});
+
+test("Extracted minimap yellow site zones exist for all 12 Valorant maps including C sites", () => {
+  const zonesPath = path.join(__dirname, "..", "native", "data", "maps", "site-zones.json");
+  const zones = JSON.parse(fs.readFileSync(zonesPath, "utf8"));
+  for (const m of ["ascent", "duality", "triad", "bonsai", "port", "jam", "pitt", "juliett", "canyon", "infinity", "rook", "plummet"]) {
+    assert.ok(zones[m], `Missing ${m}`);
+    assert.ok(zones[m].A && zones[m].A.cells.length >= 20, `${m} Site A cells`);
+    assert.ok(zones[m].B && zones[m].B.cells.length >= 20, `${m} Site B cells`);
+  }
+  assert.ok(zones.triad.C && zones.triad.C.cells.length >= 50, "Haven Site C cells");
+  assert.ok(zones.jam.C && zones.jam.C.cells.length >= 20, "Lotus Site C cells");
+});

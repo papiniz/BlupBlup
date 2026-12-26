@@ -14,9 +14,11 @@
 
 #include <shellapi.h>
 #include <shobjidl.h>
+#include <dbghelp.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <memory>
 #include <stdexcept>
@@ -505,6 +507,41 @@ int studio_import(const std::filesystem::path& in, const std::filesystem::path& 
     return file && result.contains("drill") ? 0 : 1;
 }
 
+std::filesystem::path g_crash_log_dir;
+
+LONG WINAPI blup_crash_filter(EXCEPTION_POINTERS* ep)
+{
+    if (!g_crash_log_dir.empty() && ep && ep->ExceptionRecord) {
+        std::ofstream err(g_crash_log_dir / "client-error.txt", std::ios::app);
+        char line[160]{};
+        std::snprintf(line, sizeof(line), "SEH Crash code=0x%08lX addr=0x%p\n",
+                      ep->ExceptionRecord->ExceptionCode,
+                      ep->ExceptionRecord->ExceptionAddress);
+        err << line;
+        err.close();
+        av::log(av::LogLevel::warning, line);
+        if (HMODULE dbg = LoadLibraryW(L"dbghelp.dll")) {
+            using DumpFn = BOOL(WINAPI*)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE,
+                PMINIDUMP_EXCEPTION_INFORMATION, PMINIDUMP_USER_STREAM_INFORMATION,
+                PMINIDUMP_CALLBACK_INFORMATION);
+            if (auto fn = reinterpret_cast<DumpFn>(GetProcAddress(dbg, "MiniDumpWriteDump"))) {
+                HANDLE h = CreateFileW((g_crash_log_dir / "crash-latest.dmp").c_str(),
+                    GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (h != INVALID_HANDLE_VALUE) {
+                    MINIDUMP_EXCEPTION_INFORMATION mei{};
+                    mei.ThreadId = GetCurrentThreadId();
+                    mei.ExceptionPointers = ep;
+                    mei.ClientPointers = FALSE;
+                    fn(GetCurrentProcess(), GetCurrentProcessId(), h, MiniDumpNormal, &mei, nullptr, nullptr);
+                    CloseHandle(h);
+                }
+            }
+            FreeLibrary(dbg);
+        }
+    }
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
 }
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
@@ -534,6 +571,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
         if (logs.empty() || log_error) logs = root;
         const auto log_size = std::filesystem::file_size(logs / "aimval.log", log_error);
         if (!log_error && log_size > 5'000'000) std::filesystem::remove(logs / "aimval.log", log_error);
+        g_crash_log_dir = logs;
+        SetUnhandledExceptionFilter(blup_crash_filter);
         av::set_log_file(logs / "aimval.log");
         int argc = 0;
         const std::unique_ptr<wchar_t*, decltype(&LocalFree)>

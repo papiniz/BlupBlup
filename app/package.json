@@ -2,6 +2,8 @@
   "name": "blupblup",
   "productName": "BlupBlup",
   "version": "1.6.2",
+  "openVaimReleaseRepository": "papiniz/BlupBlup",
+  "blupCloudUrl": "https://blupblup-api.papinizbilir.workers.dev",
   "description": "BlupBlup (openVaim fork) — Tactical Aim Trainer & Custom Multiplayer Arena",
   "main": "main.js",
   "private": true,
@@ -88,14 +90,14 @@
       "artifactName": "openVaim.exe"
     },
     "nsis": {
-      "artifactName": "openVaim-Setup.exe",
+      "artifactName": "BlupBlup-Setup.exe",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "include": "build/installer.nsh",
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "openVaim",
+      "shortcutName": "BlupBlup",
       "deleteAppDataOnUninstall": false
     }
   },

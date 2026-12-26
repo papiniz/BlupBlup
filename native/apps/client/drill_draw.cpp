@@ -1024,7 +1024,8 @@ void DrillDraw::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* targe
                      std::span<const std::optional<BlockSurface>> block_colors,
                      double agent_seconds, std::span<const CrateOccluder> crate_occluders,
                      const StudioLight* studio_light, double flash_seconds,
-                     std::span<const std::optional<av::sim::Vec3>> shape_colors)
+                     std::span<const std::optional<av::sim::Vec3>> shape_colors,
+                     std::optional<SpikeVisual> spike)
 {
     studio_light_ = depth == nullptr ? studio_light : nullptr;
     if (!std::ranges::equal(crate_occluders, crate_uploaded_, [](const auto& a, const auto& b) {
@@ -1140,6 +1141,131 @@ void DrillDraw::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* targe
                 ring(r + 1, i + 1);
                 ring(r + 1, i);
             }
+        }
+    }
+    if (spike && (spike->planted || spike->dropped || spike->carried || spike->planting)) {
+        const Vec3 light_dir = glm::normalize(Vec3{0.45, 0.82, 0.35});
+        const auto add_shaded_tri = [&](const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& base_col,
+                                        bool emissive = false) {
+            double shade = 1.0;
+            if (!emissive) {
+                const Vec3 e1 = b - a, e2 = c - a;
+                const Vec3 n = glm::cross(e1, e2);
+                const double nl = glm::length(n);
+                const double d = nl > 1e-7 ? std::abs(glm::dot(n / nl, light_dir)) : 0.6;
+                shade = 0.48 + 0.52 * d;
+            }
+            const Vec3 col = base_col * shade;
+            vertex(a, col);
+            vertex(b, col);
+            vertex(c, col);
+        };
+        const auto add_box = [&](const Vec3& center, const Vec3& half, double ry, double rx,
+                                 const Vec3& col, bool emissive = false) {
+            const glm::dquat q = glm::angleAxis(ry, Vec3{0, 1, 0}) * glm::angleAxis(rx, Vec3{1, 0, 0});
+            constexpr unsigned idx[]{0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6,
+                0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5};
+            for (int k = 0; k < 36; k += 3) {
+                auto pt = [&](unsigned c_i) {
+                    const Vec3 p{c_i & 1 ? 1. : -1., c_i & 2 ? 1. : -1., c_i & 4 ? 1. : -1.};
+                    return center + q * (p * half);
+                };
+                add_shaded_tri(pt(idx[k]), pt(idx[k + 1]), pt(idx[k + 2]), col, emissive);
+            }
+        };
+        const auto add_frustum = [&](const Vec3& base, double r_bot, double r_top, double h, int sides,
+                                     double yaw_off, const Vec3& col, bool emissive = false) {
+            const double step = 2.0 * std::numbers::pi / sides;
+            for (int s = 0; s < sides; ++s) {
+                const double a0 = yaw_off + s * step, a1 = yaw_off + (s + 1) * step;
+                const Vec3 b0{base.x + std::cos(a0) * r_bot, base.y, base.z + std::sin(a0) * r_bot};
+                const Vec3 b1{base.x + std::cos(a1) * r_bot, base.y, base.z + std::sin(a1) * r_bot};
+                const Vec3 t0{base.x + std::cos(a0) * r_top, base.y + h, base.z + std::sin(a0) * r_top};
+                const Vec3 t1{base.x + std::cos(a1) * r_top, base.y + h, base.z + std::sin(a1) * r_top};
+                add_shaded_tri(b0, b1, t1, col, emissive);
+                add_shaded_tri(b0, t1, t0, col, emissive);
+                add_shaded_tri(base + Vec3{0, h, 0}, t0, t1, col, emissive);
+                add_shaded_tri(base, b1, b0, col, emissive);
+            }
+        };
+        const auto add_orb = [&](const Vec3& center, double rad, const Vec3& col) {
+            constexpr int sl = 10, st = 6;
+            for (int r = 0; r < st; ++r) {
+                const double lat0 = (double(r) / st - 0.5) * std::numbers::pi;
+                const double lat1 = (double(r + 1) / st - 0.5) * std::numbers::pi;
+                for (int s = 0; s < sl; ++s) {
+                    const double lon0 = double(s) * 2.0 * std::numbers::pi / sl;
+                    const double lon1 = double(s + 1) * 2.0 * std::numbers::pi / sl;
+                    auto sp_pt = [&](double la, double lo) {
+                        return center + Vec3{std::cos(la) * std::cos(lo), std::sin(la),
+                                             std::cos(la) * std::sin(lo)} * rad;
+                    };
+                    const Vec3 p00 = sp_pt(lat0, lon0), p10 = sp_pt(lat0, lon1);
+                    const Vec3 p01 = sp_pt(lat1, lon0), p11 = sp_pt(lat1, lon1);
+                    add_shaded_tri(p00, p10, p11, col, true);
+                    add_shaded_tri(p00, p11, p01, col, true);
+                }
+            }
+        };
+
+        const Vec3 slate{0.13, 0.15, 0.19};
+        const Vec3 metal{0.28, 0.32, 0.38};
+        const Vec3 cyan_glow{0.16, 0.88, 0.98};
+        const Vec3 gold_glow{1.0, 0.78, 0.18};
+        const Vec3 red_glow{1.0, 0.16, 0.22};
+
+        if (spike->carried && !spike->planted && !spike->dropped && !spike->planting) {
+            // Compact Spike strapped vertically onto the carrier bot's back.
+            const Vec3 back_dir{-std::sin(spike->yaw), 0.0, -std::cos(spike->yaw)};
+            const Vec3 pos = spike->position + Vec3{0.0, 0.98, 0.0} + back_dir * 0.23;
+            add_box(pos, {0.075, 0.17, 0.065}, spike->yaw, 0.12, slate);
+            add_box(pos + back_dir * 0.035 + Vec3{0.0, 0.04, 0.0}, {0.055, 0.065, 0.045},
+                    spike->yaw, 0.12, gold_glow, true);
+            add_box(pos + Vec3{0.0, 0.21, 0.0}, {0.025, 0.06, 0.025}, spike->yaw, 0.12, metal);
+        } else if (spike->dropped && !spike->planted) {
+            // Dropped Spike on the floor with bright golden pulse beacon.
+            const double pulse = 0.5 + 0.5 * std::sin(seconds * 5.0);
+            const Vec3 p = spike->position + Vec3{0.0, 0.09, 0.0};
+            add_box(p, {0.14, 0.07, 0.09}, 0.55, 0.24, slate);
+            add_box(p + Vec3{0.0, 0.04, 0.0}, {0.09, 0.045, 0.06}, 0.55, 0.24, metal);
+            add_orb(p + Vec3{0.0, 0.08, 0.0}, 0.055 + pulse * 0.012, gold_glow);
+        } else {
+            // Planted or actively being planted Valorant Spike with 3 legs, opening shrouds & pulsing core.
+            const double open_t = spike->planted ? 1.0 : std::clamp(spike->plantProgress, 0.1, 1.0);
+            const double rem = std::max(0.0, spike->timerRemaining);
+            const double hz = !spike->planted ? 2.0
+                : rem <= 5.0 ? 8.5 : rem <= 10.0 ? 4.8 : rem <= 20.0 ? 2.6 : 1.3;
+            const double beat = std::pow(std::max(0.0, std::sin(seconds * hz * 2.0 * std::numbers::pi)), 3.0);
+            const Vec3 core_col = glm::mix(cyan_glow, red_glow, spike->planted ? beat : 0.25);
+            const Vec3 pos = spike->position;
+            const double spin = spike->planted ? seconds * (1.4 + (1.0 - std::min(1.0, rem / 45.0)) * 3.5) : 0.0;
+
+            // Central hexagonal base core & metallic trim ring
+            add_frustum(pos + Vec3{0, 0.04, 0}, 0.145, 0.105, 0.28 * open_t + 0.08, 6, spin * 0.25, slate);
+            add_frustum(pos + Vec3{0, 0.22, 0}, 0.118, 0.118, 0.035, 6, spin * 0.25, core_col, true);
+
+            // 3 tripod legs & opening angled petal fins
+            for (int l = 0; l < 3; ++l) {
+                const double a = l * (2.0 * std::numbers::pi / 3.0) + 0.35;
+                const Vec3 leg_dir{std::sin(a), 0.0, std::cos(a)};
+                add_box(pos + leg_dir * 0.16 + Vec3{0.0, 0.07, 0.0}, {0.028, 0.095, 0.028}, a, -0.78, metal);
+                add_box(pos + leg_dir * 0.24 + Vec3{0.0, 0.018, 0.0}, {0.045, 0.018, 0.055}, a, 0.0, slate);
+
+                const double fa = spin + l * (2.0 * std::numbers::pi / 3.0);
+                const Vec3 fin_dir{std::sin(fa), 0.0, std::cos(fa)};
+                const double out_r = 0.085 + 0.095 * open_t;
+                add_box(pos + fin_dir * out_r + Vec3{0.0, 0.34 + 0.09 * open_t, 0.0},
+                        {0.034, 0.135, 0.018}, fa, 0.42 * open_t, slate);
+                add_box(pos + fin_dir * (out_r + 0.012) + Vec3{0.0, 0.35 + 0.09 * open_t, 0.0},
+                        {0.018, 0.095, 0.008}, fa, 0.42 * open_t, core_col, true);
+            }
+
+            // Floating Radianite Core + vertical spire antenna
+            const double orb_y = 0.40 + 0.08 * open_t + std::sin(seconds * 4.5) * 0.018;
+            add_orb(pos + Vec3{0.0, orb_y, 0.0}, 0.075 + beat * 0.028, core_col);
+            add_frustum(pos + Vec3{0.0, orb_y + 0.06, 0.0}, 0.018, 0.008, 0.26 * open_t + 0.06, 6, 0.0, metal);
+            add_orb(pos + Vec3{0.0, orb_y + 0.32 * open_t + 0.06, 0.0}, 0.026 + beat * 0.018,
+                    beat > 0.35 ? red_glow : cyan_glow);
         }
     }
     if (!mesh_.empty()) {

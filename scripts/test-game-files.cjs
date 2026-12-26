@@ -52,7 +52,9 @@ function server(t, out, { cutFirst = 0, missingPack = false, delay = 0 } = {}) {
   const srv = http.createServer(async (req, res) => {
     open++; stats.maxOpen = Math.max(stats.maxOpen, open); res.on("close", () => open--);
     if (delay) await new Promise(r => setTimeout(r, delay));
-    const m = /^\/unkwsr\/open-aim\/releases\/download\/(v[\d.]+)\/([\w.-]+)$/.exec(req.url);
+    const repo = require("../app/package.json").openVaimReleaseRepository || "unkwsr/open-aim";
+    const escapedRepo = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const m = new RegExp(`^\\/${escapedRepo}\\/releases\\/download\\/(v[\\d.]+)\\/([\\w.-]+)$`).exec(req.url);
     const file = m && path.join(out, m[2]);
     requests.push({ name: m?.[2], range: req.headers.range || null });
     if (!file || !fs.existsSync(file) || (missingPack && m[2].endsWith(".bin"))) { res.writeHead(404); return res.end(); }

@@ -43,7 +43,7 @@ function snapshotDir(dir) {
 }
 const big = n => crypto.randomBytes(n);
 
-async function setup(t, repository = "unkwsr/open-aim") {
+async function setup(t, repository = require("../app/package.json").openVaimReleaseRepository || "unkwsr/open-aim") {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aim-patch-test-"));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   const shared = { "site/maps/haven.glb": big(3_000_000), "site/maps/bind.glb": big(2_000_000), "site/sounds/a.ogg": big(100_000),

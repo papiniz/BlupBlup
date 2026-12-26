@@ -240,7 +240,8 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
     e.helloFail(new Error(reason));
     try { e.server.close(); } catch {}
     try { if (e.child && e.child.exitCode === null) e.child.kill(); } catch {}
-    toPage({ type: "closed", msg: reason });
+    const crashed = /^engine exit (?!0(?:\D|$))/.test(reason);
+    toPage({ type: "closed", crashed, msg: reason });
   }
 
   const ensure = () => (engine ? engine.hello : start());

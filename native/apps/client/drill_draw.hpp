@@ -16,6 +16,18 @@
 
 namespace aimval {
 
+struct SpikeVisual {
+    av::sim::Vec3 position{};
+    double yaw = 0;
+    bool planted = false;
+    bool dropped = false;
+    bool carried = false;
+    bool planting = false;
+    double timerRemaining = 0;
+    double fuseTotal = 45.0;
+    double plantProgress = 0.0;
+};
+
 struct CloudburstVisual {
     av::sim::Vec3 position{};
     double radius = 0, age = 0, telegraph = 0;
@@ -70,7 +82,8 @@ public:
               double agent_seconds = -1,
               std::span<const CrateOccluder> crate_occluders = {},
               const StudioLight* studio_light = nullptr, double flash_seconds = -1,
-              std::span<const std::optional<av::sim::Vec3>> shape_colors = {});
+              std::span<const std::optional<av::sim::Vec3>> shape_colors = {},
+              std::optional<SpikeVisual> spike = std::nullopt);
     // Blind whiteout. Drawn after the gun and crosshair so the flash covers them.
     // `now` is the round clock, `age` the time since the pop, `seconds` the blind length.
     // port: app/site/next/js/Bhns2eNL.js

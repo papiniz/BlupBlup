@@ -261,8 +261,53 @@ struct IngameHudData {
         std::uint64_t hits{}, shots{};
         int coverage{}, smoothness{};
     };
+    struct MatchHud {
+        bool active{};
+        bool is_mp{};
+        bool mp_connected{};
+        int mode{}; // 0 = Spike, 1 = Roam DM, 2 = FFA DM, 3 = 5v5
+        int round_number{1};
+        int round_phase{}; // 0 = Live, 1 = Spike Planted, 2 = Won, 3 = Lost
+        char active_site{'A'};
+        bool has_site_c{};
+        int ally_score{};
+        int enemy_score{};
+        int allies_alive{1};
+        int allies_total{1};
+        int enemies_alive{};
+        int enemies_total{};
+        int rank_index{5};
+        int rounds_to_win{5};
+        bool match_over{};
+        int match_winner{};
+        bool spike_planted{};
+        bool spike_dropped{};
+        bool planting{};
+        bool defusing{};
+        bool can_defuse{};
+        double spike_timer{};
+        double spike_fuse{45.0};
+        double plant_progress{};
+        double defuse_progress{};
+        double round_end_remaining{};
+        double buy_banner_remaining{};
+        av::sim::Vec3 spike_pos{};
+        av::sim::Vec3 site_a{};
+        av::sim::Vec3 site_b{};
+        av::sim::Vec3 site_c{};
+        std::string defuse_key{"E"};
+        std::string buy_key{"B"};
+        bool local_dead{};
+        double respawn_remaining{};
+        std::string my_name;
+        std::string peer_name;
+        int my_rank_tier{4};
+        int peer_rank_tier{4};
+        float rtt_ms{};
+    };
     WebMinimap web_minimap;
     std::optional<WebChips> web_chips; // Drills only.
+    MatchHud match;                  // Bot Match / 5v5 / FFA / Multiplayer HUD.
     bool threat{true};   // Web shows health/armour only when a bot can shoot (Bs).
     bool hit_flash{};    // HP turns red for 0.18 s after a hit (is-hit).
     bool blinded{};      // Flashed: the web hides the minimap (OkAdunfX.js blinded prop).

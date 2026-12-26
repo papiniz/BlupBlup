@@ -601,17 +601,55 @@ void keybind_row(const char* label, Keybind& kb, bool allow_mode = true,
     ImGui::PopID();
 }
 
+void ui_slider_float(const char* label, float* v, float vmin, float vmax, const char* fmt)
+{
+    ImGui::PushID(label);
+    ImGui::TextColored(ImVec4(0.84f, 0.88f, 0.95f, 1.0f), "%s", label);
+    char val_buf[48]{};
+    std::snprintf(val_buf, sizeof(val_buf), fmt, *v);
+    const float vw = ImGui::CalcTextSize(val_buf).x;
+    ImGui::SameLine(std::max(120.0f, ImGui::GetContentRegionAvail().x - vw));
+    ImGui::TextColored(ImVec4(0.35f, 0.82f, 0.99f, 1.0f), "%s", val_buf);
+    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::SliderFloat("##sl", v, vmin, vmax, "");
+    ImGui::PopID();
+}
+
+void ui_slider_int(const char* label, int* v, int vmin, int vmax, const char* fmt)
+{
+    ImGui::PushID(label);
+    ImGui::TextColored(ImVec4(0.84f, 0.88f, 0.95f, 1.0f), "%s", label);
+    char val_buf[48]{};
+    std::snprintf(val_buf, sizeof(val_buf), fmt, *v);
+    const float vw = ImGui::CalcTextSize(val_buf).x;
+    ImGui::SameLine(std::max(120.0f, ImGui::GetContentRegionAvail().x - vw));
+    ImGui::TextColored(ImVec4(0.35f, 0.82f, 0.99f, 1.0f), "%s", val_buf);
+    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::SliderInt("##sli", v, vmin, vmax, "");
+    ImGui::PopID();
+}
+
+bool ui_combo(const char* label, int* v, const char* const items[], int count)
+{
+    ImGui::PushID(label);
+    ImGui::TextColored(ImVec4(0.84f, 0.88f, 0.95f, 1.0f), "%s", label);
+    ImGui::SetNextItemWidth(-1.0f);
+    const bool changed = ImGui::Combo("##cmb", v, items, count);
+    ImGui::PopID();
+    return changed;
+}
+
 void begin_card(const char* title, float height = 0.0f)
 {
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.075f, 0.086f, 0.122f, 0.96f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.18f, 0.21f, 0.29f, 0.85f));
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 10.0f));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.068f, 0.084f, 0.124f, 0.98f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.20f, 0.27f, 0.38f, 0.65f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 9.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f, 12.0f));
     ImGui::BeginChild(title, ImVec2(0.0f, height),
                       ImGuiChildFlags_Borders | (height <= 0.0f ? ImGuiChildFlags_AutoResizeY : 0));
-    ImGui::TextColored(ImVec4(1.0f, 0.26f, 0.38f, 1.0f), "%s", title);
+    ImGui::TextColored(ImVec4(0.36f, 0.82f, 1.0f, 1.0f), "%s", title);
     ImGui::Separator();
-    ImGui::Spacing();
+    ImGui::Dummy(ImVec2(0.0f, 2.0f));
 }
 
 void end_card()
@@ -647,162 +685,9 @@ void draw_cheat_esp_and_hud(ImDrawList* draw, float width, float height,
         draw->AddRectFilledMultiColor({width - 46.0f, 0}, {width, height}, 0, edge_col, edge_col, 0);
     }
 
-    if (cfg.watermark) {
-        std::string mode_tag = "TRAINING";
-        if (data.bot_match.active) {
-            mode_tag = data.bot_match.mode == 3 ? "5v5"
-                : data.bot_match.mode == 2 ? "FFA DM"
-                : data.bot_match.mode == 1 ? "ROAM DM" : "SPIKE";
-        } else if (data.mp.active) {
-            mode_tag = data.mp.mp_mode.empty() ? "ONLINE" : data.mp.mp_mode;
-        } else if (cfg.aim_enabled && cfg.aim_mode == 1) mode_tag = "SILENT";
-        else if (cfg.aim_enabled && cfg.aim_mode == 0) mode_tag = "AIM LOCK";
-
-        const std::string text = std::format(
-            "BlupBlup  |  {}  |  {:.0f} FPS  |  {:.1f} m/s  |  [{}]",
-            mode_tag, fps > 0.0f ? fps : 0.0f, data.speed_mps, vk_name(cfg.kb_menu.vk));
-        const ImVec2 tsz = font->CalcTextSizeA(12.5f, FLT_MAX, 0.0f, text.c_str());
-        const float px = width - tsz.x - 36.0f;
-        const float py = 12.0f;
-        draw->AddRectFilled({px, py}, {px + tsz.x + 22.0f, py + 26.0f}, IM_COL32(9, 13, 21, 218), 6.0f);
-        draw->AddRect({px, py}, {px + tsz.x + 22.0f, py + 26.0f}, col_u32(accent_rgba, 0.55f), 6.0f);
-        draw->AddRectFilled({px, py + 4.0f}, {px + 3.0f, py + 22.0f}, accent_col, 2.0f);
-        draw_shadow_text(draw, font, 12.5f, {px + 11.0f, py + 6.5f}, IM_COL32(236, 243, 252, 255), text.c_str());
-    }
-
     draw_keybind_hud(draw, data, cfg, font, height);
     if (cfg.show_fps_graph) {
         draw_fps_graph_hud(draw, fps, cfg, font, width);
-    }
-
-    // Multiplayer Scoreboard (Global Ranks + Kills) & Respawn Banner
-    if (data.mp.active) {
-        static constexpr std::array<const char*, 10> kRankAbbr{
-            "UNR", "IRN", "BRZ", "SLV", "GLD", "PLT", "DIA", "ASC", "IMM", "RAD"
-        };
-        const char* mr = kRankAbbr[std::clamp(data.mp.my_rank_tier, 0, 9)];
-        const char* pr = kRankAbbr[std::clamp(data.mp.peer_rank_tier, 0, 9)];
-        const std::string sb = data.mp.connected
-            ? std::format("[{}] {}  {}  :  {}  {} [{}]   |   {:.0f} ms",
-                          mr, data.mp.my_name.empty() ? "YOU" : data.mp.my_name,
-                          data.mp.my_kills, data.mp.peer_kills,
-                          data.mp.peer_name.empty() ? "PEER" : data.mp.peer_name, pr,
-                          data.mp.rtt_ms)
-            : std::string("SERVER ACTIVE // WAITING FOR PLAYERS...");
-        const ImVec2 ssz = font->CalcTextSizeA(13.5f, FLT_MAX, 0.0f, sb.c_str());
-        const float bw = ssz.x + 28.0f;
-        const float bx = (width - bw) * 0.5f;
-        const float by = 12.0f;
-        draw->AddRectFilled({bx, by}, {bx + bw, by + 28.0f}, IM_COL32(10, 12, 18, 220), 6.0f);
-        draw->AddRect({bx, by}, {bx + bw, by + 28.0f}, accent_col, 6.0f, 0, 1.4f);
-        draw_shadow_text(draw, font, 13.5f, {bx + 14.0f, by + 7.0f},
-                         data.mp.connected ? IM_COL32(244, 246, 252, 255) : IM_COL32(255, 210, 95, 255),
-                         sb.c_str());
-
-        if (data.mp.local_dead) {
-            const std::string dmsg = std::format("ELIMINATED  //  RESPAWNING IN {:.1f}s",
-                                                 std::max(0.0, data.mp.respawn_remaining));
-            const ImVec2 dsz = font->CalcTextSizeA(16.0f, FLT_MAX, 0.0f, dmsg.c_str());
-            const float dx = (width - dsz.x) * 0.5f;
-            const float dy = height * 0.28f;
-            draw->AddRectFilled({dx - 16.0f, dy - 8.0f}, {dx + dsz.x + 16.0f, dy + dsz.y + 8.0f},
-                                IM_COL32(24, 8, 12, 210), 6.0f);
-            draw->AddRect({dx - 16.0f, dy - 8.0f}, {dx + dsz.x + 16.0f, dy + dsz.y + 8.0f},
-                          IM_COL32(255, 65, 95, 230), 6.0f);
-            draw_shadow_text(draw, font, 16.0f, {dx, dy}, IM_COL32(255, 110, 130, 255), dmsg.c_str());
-        }
-    }
-
-    // CS Bot Match & Spike Scoreboard + World Markers + Defuse Bar
-    if (data.bot_match.active) {
-        const auto& bm = data.bot_match;
-        static constexpr std::array<const char*, 10> kRankShort{
-            "OFF", "IRON", "BRONZE", "SILVER", "GOLD", "PLAT", "DIAMOND", "ASC", "IMM", "RAD"
-        };
-        const char* rname = kRankShort[std::clamp(bm.rankIndex, 0, 9)];
-        std::string bar;
-        if (bm.mode == 0 || bm.mode == 3) {
-            const std::string tag = (bm.mode == 3)
-                ? std::format("5v5  CT {} ({} alive)  :  {} T ({} alive)",
-                              bm.playerScore, bm.allyAlive + 1, bm.botScore, bm.botsAlive)
-                : std::format("YOU  {}  :  {}  BOTS   |   ALIVE {}/{}",
-                              bm.playerScore, bm.botScore, bm.botsAlive, bm.botCount);
-            if (bm.spikePlanted) {
-                bar = std::format("{}   |   RND {}   |   SPIKE {}: {:.1f}s   [{}]",
-                                  tag, bm.roundNumber, bm.activeSite, std::max(0.0, bm.spikeTimerRemaining), rname);
-            } else {
-                bar = std::format("{}   |   RND {}   |   SITE {}   [{}]",
-                                  tag, bm.roundNumber, bm.activeSite, rname);
-            }
-        } else if (bm.mode == 2) {
-            bar = std::format("FFA DEATHMATCH   KILLS: {}  |  DEATHS: {}   |   PLAYERS: {}   [{}]",
-                              bm.playerScore, bm.playerDeaths, bm.botsAlive + 1, rname);
-        } else {
-            bar = std::format("DM   YOU {}  :  {} BOTS   |   ALIVE {}/{}   [{}]",
-                              bm.playerScore, bm.botScore, bm.botsAlive, bm.botCount, rname);
-        }
-        const ImVec2 bsz = font->CalcTextSizeA(13.5f, FLT_MAX, 0.0f, bar.c_str());
-        const float bw = bsz.x + 28.0f;
-        const float bx = (width - bw) * 0.5f;
-        const float by = data.mp.active ? 46.0f : 12.0f;
-        const ImU32 border_col = bm.spikePlanted ? IM_COL32(255, 72, 72, 240) : accent_col;
-        draw->AddRectFilled({bx, by}, {bx + bw, by + 28.0f}, IM_COL32(10, 12, 18, 225), 6.0f);
-        draw->AddRect({bx, by}, {bx + bw, by + 28.0f}, border_col, 6.0f, 0, 1.5f);
-        draw_shadow_text(draw, font, 13.5f, {bx + 14.0f, by + 7.0f},
-                         bm.spikePlanted ? IM_COL32(255, 165, 120, 255) : IM_COL32(244, 246, 252, 255),
-                         bar.c_str());
-
-        if (bm.roundPhase == 2 || bm.roundPhase == 3) {
-            const bool won = bm.roundPhase == 2;
-            const std::string rmsg = won
-                ? std::format("ROUND WON  //  NEXT ROUND IN {:.1f}s", std::max(0.0, bm.roundEndRemaining))
-                : std::format("ROUND LOST  //  NEXT ROUND IN {:.1f}s", std::max(0.0, bm.roundEndRemaining));
-            const ImVec2 rsz = font->CalcTextSizeA(16.5f, FLT_MAX, 0.0f, rmsg.c_str());
-            const float rx = (width - rsz.x) * 0.5f;
-            const float ry = height * 0.24f;
-            draw->AddRectFilled({rx - 18.0f, ry - 9.0f}, {rx + rsz.x + 18.0f, ry + rsz.y + 9.0f},
-                                won ? IM_COL32(10, 28, 18, 220) : IM_COL32(32, 10, 14, 220), 6.0f);
-            draw->AddRect({rx - 18.0f, ry - 9.0f}, {rx + rsz.x + 18.0f, ry + rsz.y + 9.0f},
-                          won ? IM_COL32(60, 235, 135, 240) : IM_COL32(255, 70, 95, 240), 6.0f, 0, 1.5f);
-            draw_shadow_text(draw, font, 16.5f, {rx, ry},
-                             won ? IM_COL32(110, 255, 165, 255) : IM_COL32(255, 115, 135, 255),
-                             rmsg.c_str());
-        } else if (bm.planting) {
-            const std::string pmsg = std::format("WARNING: BOT PLANTING SPIKE AT SITE {} ({:.0f}%)",
-                                                 bm.activeSite, std::clamp(bm.plantProgress, 0.0, 1.0) * 100.0);
-            const ImVec2 psz = font->CalcTextSizeA(13.5f, FLT_MAX, 0.0f, pmsg.c_str());
-            const float px = (width - psz.x) * 0.5f;
-            const float py = by + 36.0f;
-            draw->AddRectFilled({px - 12.0f, py - 5.0f}, {px + psz.x + 12.0f, py + psz.y + 5.0f},
-                                IM_COL32(36, 22, 6, 215), 5.0f);
-            draw_shadow_text(draw, font, 13.5f, {px, py}, IM_COL32(255, 195, 65, 255), pmsg.c_str());
-        }
-
-        if (bm.defusing || bm.canDefuse) {
-            const float bw2 = 240.0f;
-            const float bh2 = bm.defusing ? 24.0f : 22.0f;
-            const float bx2 = (width - bw2) * 0.5f;
-            const float by2 = height * 0.72f;
-            draw->AddRectFilled({bx2, by2}, {bx2 + bw2, by2 + bh2}, IM_COL32(10, 14, 20, 220), 5.0f);
-            if (bm.defusing) {
-                const float frac = static_cast<float>(std::clamp(bm.defuseProgress, 0.0, 1.0));
-                draw->AddRectFilled({bx2 + 2.0f, by2 + 2.0f},
-                                    {bx2 + 2.0f + (bw2 - 4.0f) * frac, by2 + bh2 - 2.0f},
-                                    IM_COL32(65, 215, 255, 235), 4.0f);
-                const std::string dtxt = std::format("DEFUSING SPIKE  {:.0f}%", frac * 100.0f);
-                const ImVec2 dsz = font->CalcTextSizeA(12.5f, FLT_MAX, 0.0f, dtxt.c_str());
-                draw_shadow_text(draw, font, 12.5f,
-                                 {bx2 + (bw2 - dsz.x) * 0.5f, by2 + 5.0f},
-                                 IM_COL32(255, 255, 255, 255), dtxt.c_str());
-            } else {
-                const std::string dtxt = std::format("HOLD [{}] TO DEFUSE SPIKE", vk_name(cfg.kb_defuse.vk));
-                const ImVec2 dsz = font->CalcTextSizeA(12.5f, FLT_MAX, 0.0f, dtxt.c_str());
-                draw_shadow_text(draw, font, 12.5f,
-                                 {bx2 + (bw2 - dsz.x) * 0.5f, by2 + 4.0f},
-                                 IM_COL32(115, 230, 255, 255), dtxt.c_str());
-            }
-            draw->AddRect({bx2, by2}, {bx2 + bw2, by2 + bh2}, IM_COL32(95, 215, 255, 235), 5.0f);
-        }
     }
 
     if (!data.active) {
@@ -812,41 +697,36 @@ void draw_cheat_esp_and_hud(ImDrawList* draw, float width, float height,
     const ScreenProj sp = make_proj(data.camera, width, height);
     const ImVec2 center{width * 0.5f, height * 0.5f};
 
-    // 3D Bombsite & Planted/Dropped Spike Beacons
+    // Subtle 3D Bombsite Pins & Planted/Dropped Spike Badge (no obstructing giant ground rings)
     if (data.bot_match.active && data.show_site_markers) {
         const auto& bm = data.bot_match;
         const auto draw_site = [&](const av::sim::Vec3& p, const char* label, bool target) {
-            draw_world_circle_3d(draw, sp, p + av::sim::Vec3{0.0, 0.05, 0.0}, 2.4,
-                                 target ? IM_COL32(255, 195, 65, 190) : IM_COL32(120, 175, 255, 130), 28, 1.8f);
             ImVec2 s{};
-            if (world_to_screen(sp, p + av::sim::Vec3{0.0, 2.2, 0.0}, s)) {
-                draw->AddCircleFilled(s, 11.0f, target ? IM_COL32(40, 24, 6, 215) : IM_COL32(12, 18, 28, 200), 16);
-                draw->AddCircle(s, 11.0f, target ? IM_COL32(255, 200, 70, 255) : IM_COL32(130, 190, 255, 230), 16, 1.6f);
+            if (world_to_screen(sp, p + av::sim::Vec3{0.0, 2.25, 0.0}, s)) {
+                draw->AddCircleFilled(s, 11.5f, target ? IM_COL32(34, 24, 8, 215) : IM_COL32(12, 18, 28, 195), 16);
+                draw->AddCircle(s, 11.5f, target ? IM_COL32(255, 205, 72, 245) : IM_COL32(130, 190, 255, 210), 16, 1.5f);
                 const ImVec2 tsz = font->CalcTextSizeA(12.5f, FLT_MAX, 0.0f, label);
                 draw_shadow_text(draw, font, 12.5f, {s.x - tsz.x * 0.5f, s.y - tsz.y * 0.5f},
                                  IM_COL32(255, 255, 255, 255), label);
             }
         };
-        if (bm.mode == 0) {
+        if (bm.mode == 0 || bm.mode == 3) {
             draw_site(bm.siteAPos, "A", bm.activeSite == 'A');
             draw_site(bm.siteBPos, "B", bm.activeSite == 'B');
+            if (bm.hasSiteC) draw_site(bm.siteCPos, "C", bm.activeSite == 'C');
             if (bm.spikePlanted || bm.spikeDropped) {
-                const ImU32 scol = bm.spikePlanted ? IM_COL32(255, 65, 75, 255) : IM_COL32(255, 215, 70, 240);
-                draw_world_circle_3d(draw, sp, bm.spikePos + av::sim::Vec3{0.0, 0.08, 0.0}, 0.55, scol, 20, 2.2f);
-                if (bm.spikePlanted) {
-                    const float pulse = 0.8f + 0.9f * std::fmod(static_cast<float>(ImGui::GetTime()) * 1.6f, 1.0f);
-                    draw_world_circle_3d(draw, sp, bm.spikePos + av::sim::Vec3{0.0, 0.08, 0.0}, pulse,
-                                         IM_COL32(255, 70, 80, 160), 24, 1.5f);
-                }
+                const ImU32 scol = bm.spikePlanted ? IM_COL32(255, 70, 82, 255) : IM_COL32(255, 215, 72, 245);
                 ImVec2 s{};
-                if (world_to_screen(sp, bm.spikePos + av::sim::Vec3{0.0, 0.9, 0.0}, s)) {
+                if (world_to_screen(sp, bm.spikePos + av::sim::Vec3{0.0, 0.95, 0.0}, s)) {
                     const std::string lbl = bm.spikePlanted
                         ? std::format("SPIKE {:.1f}s", std::max(0.0, bm.spikeTimerRemaining))
                         : std::string("DROPPED SPIKE");
                     const ImVec2 lsz = font->CalcTextSizeA(12.0f, FLT_MAX, 0.0f, lbl.c_str());
-                    draw->AddRectFilled({s.x - lsz.x * 0.5f - 6.0f, s.y - 9.0f},
-                                        {s.x + lsz.x * 0.5f + 6.0f, s.y + 9.0f},
-                                        IM_COL32(18, 8, 12, 225), 4.0f);
+                    draw->AddRectFilled({s.x - lsz.x * 0.5f - 7.0f, s.y - 10.0f},
+                                        {s.x + lsz.x * 0.5f + 7.0f, s.y + 10.0f},
+                                        IM_COL32(14, 10, 14, 225), 4.0f);
+                    draw->AddRect({s.x - lsz.x * 0.5f - 7.0f, s.y - 10.0f},
+                                  {s.x + lsz.x * 0.5f + 7.0f, s.y + 10.0f}, scol, 4.0f, 0, 1.1f);
                     draw_shadow_text(draw, font, 12.0f, {s.x - lsz.x * 0.5f, s.y - 6.0f}, scol, lbl.c_str());
                 }
             }
@@ -1277,8 +1157,8 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
         ImGui::PushFont(fonts.label);
     }
 
-    const float win_w = std::min(840.0f, screen_w * 0.92f);
-    const float win_h = std::min(585.0f, screen_h * 0.90f);
+    const float win_w = std::min(1040.0f, screen_w * 0.92f);
+    const float win_h = std::min(680.0f, screen_h * 0.90f);
     ImGui::SetNextWindowSize(ImVec2(win_w, win_h), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowPos(ImVec2((screen_w - win_w) * 0.5f, (screen_h - win_h) * 0.5f), ImGuiCond_FirstUseEver);
 
@@ -1289,93 +1169,98 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
         auto* wdl = ImGui::GetWindowDrawList();
         const ImU32 accent = IM_COL32(56, 189, 248, 255);
 
-        wdl->AddRectFilled(win_pos, ImVec2(win_pos.x + win_sz.x, win_pos.y + 2.0f), accent);
+        wdl->AddRectFilled(win_pos, ImVec2(win_pos.x + win_sz.x, win_pos.y + 2.5f), accent);
 
-        // Clean minimalist left sidebar with newicon geometric crest
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.032f, 0.042f, 0.062f, 1.0f));
-        ImGui::BeginChild("##sidebar", ImVec2(176.0f, 0.0f), ImGuiChildFlags_None);
+        // Modern left sidebar with BlupBlup double-bubble vector emblem
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.032f, 0.042f, 0.064f, 1.0f));
+        ImGui::BeginChild("##sidebar", ImVec2(212.0f, 0.0f), ImGuiChildFlags_None);
         const ImVec2 sb_pos = ImGui::GetWindowPos();
-        const float ix = sb_pos.x + 14.0f, iy = sb_pos.y + 14.0f, isz = 26.0f;
-        wdl->AddRectFilled({ix, iy}, {ix + isz, iy + isz}, IM_COL32(13, 24, 36, 255), 5.0f);
-        wdl->AddRect({ix, iy}, {ix + isz, iy + isz}, IM_COL32(76, 150, 203, 180), 5.0f, 0, 1.2f);
-        wdl->AddRectFilled({ix + 6.0f, iy + 5.0f}, {ix + 9.5f, iy + isz - 5.0f}, IM_COL32(76, 150, 203, 255));
-        wdl->AddRectFilled({ix + 6.0f, iy + 5.0f}, {ix + isz - 6.0f, iy + 8.5f}, IM_COL32(76, 150, 203, 255));
-        wdl->AddLine({ix + isz - 6.5f, iy + 7.5f}, {ix + 11.5f, iy + 13.0f}, IM_COL32(76, 150, 203, 255), 3.2f);
-        wdl->AddLine({ix + 11.5f, iy + 13.0f}, {ix + isz - 7.0f, iy + isz - 8.5f}, IM_COL32(76, 150, 203, 255), 3.2f);
-        wdl->AddRectFilled({ix + 6.0f, iy + isz - 8.0f}, {ix + 16.0f, iy + isz - 5.0f}, IM_COL32(76, 150, 203, 255));
+        const float ix = sb_pos.x + 16.0f, iy = sb_pos.y + 16.0f, isz = 32.0f;
+        wdl->AddRectFilled({ix, iy}, {ix + isz, iy + isz}, IM_COL32(10, 26, 44, 255), 8.0f);
+        wdl->AddRect({ix, iy}, {ix + isz, iy + isz}, IM_COL32(56, 189, 248, 175), 8.0f, 0, 1.2f);
+        wdl->AddCircleFilled({ix + 12.5f, iy + 18.5f}, 6.2f, IM_COL32(56, 189, 248, 235), 24);
+        wdl->AddCircleFilled({ix + 10.6f, iy + 16.5f}, 1.8f, IM_COL32(224, 246, 255, 220), 12);
+        wdl->AddCircleFilled({ix + 22.0f, iy + 11.5f}, 4.3f, IM_COL32(125, 211, 252, 240), 20);
+        wdl->AddCircleFilled({ix + 20.6f, iy + 10.1f}, 1.2f, IM_COL32(240, 252, 255, 225), 10);
 
-        ImGui::SetCursorPos(ImVec2(48.0f, 16.0f));
+        ImGui::SetCursorPos(ImVec2(58.0f, 16.0f));
         if (fonts.heading) ImGui::PushFont(fonts.heading);
-        ImGui::TextColored(ImVec4(0.94f, 0.98f, 1.0f, 1.0f), "BLUPBLUP");
+        ImGui::TextColored(ImVec4(0.95f, 0.98f, 1.0f, 1.0f), "BLUPBLUP");
         if (fonts.heading) ImGui::PopFont();
-        ImGui::SetCursorPos(ImVec2(48.0f, 35.0f));
-        ImGui::TextColored(ImVec4(0.49f, 0.72f, 0.86f, 0.85f), "openVaim fork");
-        ImGui::Dummy(ImVec2(0.0f, 14.0f));
+        ImGui::SetCursorPos(ImVec2(58.0f, 35.0f));
+        ImGui::TextColored(ImVec4(0.49f, 0.76f, 0.92f, 0.88f), "openVaim fork");
+        ImGui::Dummy(ImVec2(0.0f, 18.0f));
 
         static constexpr std::array<const char*, 6> kTabs{
-            "AIMBOT", "VISUALS", "WORLD", "MOVEMENT", "CROSSHAIR & CFG", "BOT MATCH"
+            "AIMBOT & HVH", "VISUALS & ESP", "CHAMS & WORLD", "MOVEMENT", "CROSSHAIR & CFG", "BOT MATCH & MODES"
         };
         active_tab = std::clamp(active_tab, 0, static_cast<int>(kTabs.size()) - 1);
         for (int i = 0; i < static_cast<int>(kTabs.size()); ++i) {
             const bool selected = active_tab == i;
-            ImGui::SetCursorPosX(10.0f);
+            ImGui::SetCursorPosX(12.0f);
             ImGui::PushStyleColor(ImGuiCol_Button, selected
                 ? ImVec4(0.22f, 0.74f, 0.97f, 0.16f)
                 : ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
             ImGui::PushStyleColor(ImGuiCol_Text, selected
                 ? ImVec4(0.96f, 0.99f, 1.0f, 1.0f)
-                : ImVec4(0.58f, 0.65f, 0.75f, 1.0f));
-            if (ImGui::Button(kTabs[i], ImVec2(156.0f, 33.0f))) {
+                : ImVec4(0.60f, 0.67f, 0.77f, 1.0f));
+            if (ImGui::Button(kTabs[i], ImVec2(188.0f, 36.0f))) {
                 active_tab = i;
             }
             if (selected) {
                 const ImVec2 bmin = ImGui::GetItemRectMin();
                 const ImVec2 bmax = ImGui::GetItemRectMax();
                 ImGui::GetWindowDrawList()->AddRectFilled(
-                    ImVec2(bmin.x, bmin.y + 6.0f), ImVec2(bmin.x + 3.0f, bmax.y - 6.0f), accent, 2.0f);
+                    ImVec2(bmin.x, bmin.y + 7.0f), ImVec2(bmin.x + 3.5f, bmax.y - 7.0f), accent, 2.0f);
             }
             ImGui::PopStyleColor(2);
         }
 
-        ImGui::SetCursorPos(ImVec2(12.0f, win_sz.y - 76.0f));
+        ImGui::SetCursorPos(ImVec2(14.0f, win_sz.y - 82.0f));
         ImGui::BeginGroup();
-        if (ImGui::Button("Legit Assist", ImVec2(152.0f, 26.0f))) cfg.apply_legit_preset();
-        if (ImGui::Button("Reset All", ImVec2(152.0f, 26.0f))) cfg.reset_all();
+        if (ImGui::Button("Legit Preset", ImVec2(184.0f, 28.0f))) cfg.apply_legit_preset();
+        if (ImGui::Button("Reset All Settings", ImVec2(184.0f, 28.0f))) cfg.reset_all();
         ImGui::EndGroup();
         ImGui::EndChild();
         ImGui::PopStyleColor();
 
         ImGui::SameLine(0.0f, 0.0f);
 
-        // Right content pane
+        // Spacious header + 2-column content pane
         ImGui::BeginChild("##content", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None);
-        ImGui::SetCursorPos(ImVec2(16.0f, 14.0f));
-        ImGui::BeginChild("##inner", ImVec2(win_sz.x - 217.0f, win_sz.y - 28.0f), ImGuiChildFlags_None);
+        ImGui::SetCursorPos(ImVec2(18.0f, 14.0f));
+        ImGui::TextColored(ImVec4(0.94f, 0.97f, 1.0f, 1.0f), "%s", kTabs[active_tab]);
+        const std::string close_hint = std::format("Press [{}] to close", vk_name(cfg.kb_menu.vk));
+        const float ch_w = ImGui::CalcTextSize(close_hint.c_str()).x;
+        ImGui::SameLine(std::max(260.0f, win_sz.x - 236.0f - ch_w));
+        ImGui::TextColored(ImVec4(0.54f, 0.62f, 0.74f, 1.0f), "%s", close_hint.c_str());
+        ImGui::SetCursorPos(ImVec2(18.0f, 40.0f));
+        ImGui::BeginChild("##inner", ImVec2(win_sz.x - 248.0f, win_sz.y - 54.0f), ImGuiChildFlags_None);
 
         if (active_tab == 0) {
             ImGui::Columns(2, nullptr, false);
             begin_card("AIMBOT & HOLD CONFIG");
             custom_toggle("Enable Aimbot", &cfg.aim_enabled);
-            static constexpr const char* kActModes[] = {"Always On", "Hold Key (Basili Tut)", "Toggle On Key"};
-            ImGui::Combo("Activation", &cfg.kb_aim.mode, kActModes, IM_ARRAYSIZE(kActModes));
-            keybind_row("Aim Key", cfg.kb_aim, true, 1, &cfg.aim_enabled);
+            static constexpr const char* kActModes[] = {"Always On", "Hold Key", "Toggle On Key"};
+            ui_combo("Activation Mode", &cfg.kb_aim.mode, kActModes, IM_ARRAYSIZE(kActModes));
+            keybind_row("Aimbot Key", cfg.kb_aim, true, 1, &cfg.aim_enabled);
             static constexpr const char* kAimModes[] = {"Aim Lock (Camera)", "Silent Aim (pSilent)", "Hybrid (Lock + Silent)"};
-            ImGui::Combo("Aim Mode", &cfg.aim_mode, kAimModes, IM_ARRAYSIZE(kAimModes));
+            ui_combo("Aim Mode", &cfg.aim_mode, kAimModes, IM_ARRAYSIZE(kAimModes));
             static constexpr const char* kTargetModes[] = {"Crosshair FOV", "Closest Distance", "Lowest Health"};
-            ImGui::Combo("Target Priority", &cfg.aim_target_mode, kTargetModes, IM_ARRAYSIZE(kTargetModes));
+            ui_combo("Target Priority", &cfg.aim_target_mode, kTargetModes, IM_ARRAYSIZE(kTargetModes));
             static constexpr const char* kHitboxes[] = {"Head", "Body / Chest", "Multipoint (Head > Body)"};
-            ImGui::Combo("Hitbox", &cfg.aim_hitbox, kHitboxes, IM_ARRAYSIZE(kHitboxes));
+            ui_combo("Hitbox Selection", &cfg.aim_hitbox, kHitboxes, IM_ARRAYSIZE(kHitboxes));
             custom_toggle("Head Edge Multipoint", &cfg.aim_multipoint_head);
             custom_toggle("Force Baim Low HP", &cfg.aim_baim_low_hp);
             if (cfg.aim_baim_low_hp) {
-                ImGui::SliderFloat("Baim Threshold", &cfg.aim_baim_hp, 5.0f, 100.0f, "%.0f HP");
+                ui_slider_float("Baim Threshold", &cfg.aim_baim_hp, 5.0f, 100.0f, "%.0f HP");
             }
-            ImGui::SliderFloat("FOV (deg)", &cfg.aim_fov, 1.0f, 360.0f, "%.0f");
-            ImGui::SliderFloat("Lock Smooth", &cfg.aim_smooth, 1.0f, 25.0f, "%.1f");
+            ui_slider_float("Aimbot FOV", &cfg.aim_fov, 1.0f, 360.0f, "%.0f deg");
+            ui_slider_float("Lock Smoothing", &cfg.aim_smooth, 1.0f, 25.0f, "%.1f");
             custom_toggle("Wallcheck (Visibility)", &cfg.aim_vis_check);
             custom_toggle("Auto-Wall (Wallbang)", &cfg.aim_autowall);
             if (cfg.aim_autowall) {
-                ImGui::SliderFloat("Min Damage", &cfg.aim_min_damage, 1.0f, 150.0f, "%.0f");
+                ui_slider_float("Min Wallbang Damage", &cfg.aim_min_damage, 1.0f, 150.0f, "%.0f DMG");
             }
             custom_toggle("Draw FOV Circle", &cfg.draw_fov, &cfg.fov_color);
             end_card();
@@ -1385,15 +1270,15 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("Double Tap (2x Burst)", &cfg.double_tap);
             custom_toggle("Backtrack Lag-Comp", &cfg.backtrack_enabled);
             if (cfg.backtrack_enabled) {
-                ImGui::SliderFloat("Backtrack Window", &cfg.backtrack_ms, 40.0f, 400.0f, "%.0f ms");
+                ui_slider_float("Backtrack Window", &cfg.backtrack_ms, 40.0f, 400.0f, "%.0f ms");
             }
             custom_toggle("Hitbox Expander", &cfg.hitbox_scale_enabled);
             if (cfg.hitbox_scale_enabled) {
-                ImGui::SliderFloat("Hitbox Scale", &cfg.hitbox_scale, 1.0f, 2.5f, "%.2fx");
+                ui_slider_float("Hitbox Scale", &cfg.hitbox_scale, 1.0f, 2.5f, "%.2fx");
             }
             custom_toggle("HvH Resolver Flag", &cfg.resolver_enabled);
             custom_toggle("Knife Aura (Auto Melee)", &cfg.knife_aura);
-            ImGui::SliderFloat("Damage Boost", &cfg.damage_multiplier, 1.0f, 10.0f, "%.1fx");
+            ui_slider_float("Damage Multiplier", &cfg.damage_multiplier, 1.0f, 10.0f, "%.1fx");
             custom_toggle("Pierce All Walls (Wall Eraser)", &cfg.pierce_all_walls);
             custom_toggle("Unlimited Abilities", &cfg.unlimited_abilities);
             custom_toggle("Freeze Bots In Place", &cfg.freeze_bots);
@@ -1407,7 +1292,7 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("Auto-Scope (Snipers)", &cfg.aim_autoscope);
             custom_toggle("Rapid Fire", &cfg.aim_rapidfire);
             if (cfg.aim_rapidfire) {
-                ImGui::SliderFloat("Fire Rate Scale", &cfg.aim_firerate_scale, 1.0f, 5.0f, "%.1fx");
+                ui_slider_float("Fire Rate Scale", &cfg.aim_firerate_scale, 1.0f, 5.0f, "%.1fx");
             }
             custom_toggle("No Recoil (RCS)", &cfg.aim_no_recoil);
             custom_toggle("No Spread (0 Error)", &cfg.aim_no_spread);
@@ -1429,17 +1314,17 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("At-Targets Yaw Base", &cfg.aa_at_targets);
             custom_toggle("Yaw Indicator Arrows", &cfg.aa_arrows);
             static constexpr const char* kPitches[] = {"Off", "Down (89 deg)", "Up (-89 deg)", "Zero", "Jitter"};
-            ImGui::Combo("Pitch", &cfg.aa_pitch, kPitches, IM_ARRAYSIZE(kPitches));
+            ui_combo("Pitch Mode", &cfg.aa_pitch, kPitches, IM_ARRAYSIZE(kPitches));
             static constexpr const char* kYaws[] = {
                 "Off", "Backward (180)", "Spinbot", "Jitter", "Random",
                 "Tank Sway", "Desync Flip (90/-90)", "Manual Left (-90)", "Manual Right (+90)"
             };
-            ImGui::Combo("Yaw Pattern", &cfg.aa_yaw, kYaws, IM_ARRAYSIZE(kYaws));
-            ImGui::SliderFloat("Base Offset", &cfg.aa_yaw_offset, -180.0f, 180.0f, "%.0f deg");
+            ui_combo("Yaw Pattern", &cfg.aa_yaw, kYaws, IM_ARRAYSIZE(kYaws));
+            ui_slider_float("Base Yaw Offset", &cfg.aa_yaw_offset, -180.0f, 180.0f, "%.0f deg");
             if (cfg.aa_yaw == 2 || cfg.aa_yaw == 5) {
-                ImGui::SliderFloat("Spin / Sway Speed", &cfg.aa_spin_speed, 180.0f, 3600.0f, "%.0f deg/s");
+                ui_slider_float("Spin / Sway Speed", &cfg.aa_spin_speed, 180.0f, 3600.0f, "%.0f deg/s");
             } else if (cfg.aa_yaw == 3 || cfg.aa_yaw == 6) {
-                ImGui::SliderFloat("Jitter / Flip Range", &cfg.aa_jitter_range, 15.0f, 180.0f, "%.0f deg");
+                ui_slider_float("Jitter / Flip Range", &cfg.aa_jitter_range, 15.0f, 180.0f, "%.0f deg");
             }
             keybind_row("Manual Left Hold", cfg.kb_aa_left, true, 1);
             keybind_row("Manual Right Hold", cfg.kb_aa_right, true, 1);
@@ -1452,7 +1337,7 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("Enable ESP", &cfg.esp_enabled);
             keybind_row("ESP Keybind", cfg.kb_esp);
             static constexpr const char* kBoxModes[] = {"Off", "Full 2D Box", "Corner Box"};
-            ImGui::Combo("2D Box Style", &cfg.esp_box_mode, kBoxModes, IM_ARRAYSIZE(kBoxModes));
+            ui_combo("2D Box Style", &cfg.esp_box_mode, kBoxModes, IM_ARRAYSIZE(kBoxModes));
             custom_toggle("3D Bounding Box", &cfg.esp_3d_box);
             custom_toggle("Box Fill", &cfg.esp_fill_box);
             custom_toggle("Anatomical Skeleton", &cfg.esp_skeleton, &cfg.esp_skel_color);
@@ -1471,7 +1356,7 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("Snaplines", &cfg.esp_snaplines, &cfg.esp_snap_color);
             if (cfg.esp_snaplines) {
                 static constexpr const char* kOrigins[] = {"Bottom", "Center", "Top"};
-                ImGui::Combo("Snapline Origin", &cfg.esp_snapline_origin, kOrigins, IM_ARRAYSIZE(kOrigins));
+                ui_combo("Snapline Origin", &cfg.esp_snapline_origin, kOrigins, IM_ARRAYSIZE(kOrigins));
             }
             ImGui::ColorEdit4("Visible Color", cfg.esp_vis_color.data(), ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
             ImGui::ColorEdit4("Occluded Color", cfg.esp_occ_color.data(), ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
@@ -1483,11 +1368,11 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("Rotate with View", &cfg.radar_rotate);
             custom_toggle("Show FOV Cone", &cfg.radar_show_fov);
             custom_toggle("Radar Target Names", &cfg.radar_show_names);
-            ImGui::SliderFloat("Radar Range", &cfg.radar_range, 15.0f, 100.0f, "%.0f m");
-            ImGui::SliderFloat("Radar Size", &cfg.radar_size, 120.0f, 320.0f, "%.0f px");
-            ImGui::SliderFloat("Radar X", &cfg.radar_x, 8.0f, 1200.0f, "%.0f px");
-            ImGui::SliderFloat("Radar Y", &cfg.radar_y, 8.0f, 700.0f, "%.0f px");
-            ImGui::SliderFloat("Radar Alpha", &cfg.radar_alpha, 0.30f, 1.0f, "%.2f");
+            ui_slider_float("Radar Range", &cfg.radar_range, 15.0f, 100.0f, "%.0f m");
+            ui_slider_float("Radar Size", &cfg.radar_size, 120.0f, 320.0f, "%.0f px");
+            ui_slider_float("Radar X Position", &cfg.radar_x, 8.0f, 1200.0f, "%.0f px");
+            ui_slider_float("Radar Y Position", &cfg.radar_y, 8.0f, 700.0f, "%.0f px");
+            ui_slider_float("Radar Opacity", &cfg.radar_alpha, 0.30f, 1.0f, "%.2f");
             end_card();
 
             ImGui::Spacing();
@@ -1503,14 +1388,14 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("Dynamic Recoil Crosshair", &cfg.recoil_crosshair);
             custom_toggle("Spinning Tactical Crosshair", &cfg.spinning_crosshair);
             if (cfg.spinning_crosshair) {
-                ImGui::SliderFloat("Crosshair Spin Speed", &cfg.spinning_crosshair_speed, 30.0f, 720.0f, "%.0f deg/s");
+                ui_slider_float("Crosshair Spin Speed", &cfg.spinning_crosshair_speed, 30.0f, 720.0f, "%.0f deg/s");
             }
             custom_toggle("Custom Bullet Tracers", &cfg.custom_tracers, &cfg.tracer_color);
             custom_toggle("No Flashbangs", &cfg.no_flash);
             custom_toggle("No Smokes / Cages", &cfg.no_smoke);
             custom_toggle("Rainbow RGB Mode", &cfg.rainbow_mode);
             if (cfg.rainbow_mode) {
-                ImGui::SliderFloat("RGB Speed", &cfg.rainbow_speed, 0.1f, 3.0f, "%.2f");
+                ui_slider_float("RGB Cycle Speed", &cfg.rainbow_speed, 0.1f, 3.0f, "%.2f");
             }
             end_card();
             ImGui::Columns(1);
@@ -1520,7 +1405,7 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("Enable Chams", &cfg.chams_enabled);
             keybind_row("Chams Keybind", cfg.kb_chams);
             static constexpr const char* kChamsStyles[] = {"Flat Solid", "Fresnel Glow", "Textured Tint", "Wireframe"};
-            ImGui::Combo("Material Style", &cfg.chams_style, kChamsStyles, IM_ARRAYSIZE(kChamsStyles));
+            ui_combo("Material Style", &cfg.chams_style, kChamsStyles, IM_ARRAYSIZE(kChamsStyles));
             custom_toggle("Through Walls (XQZ)", &cfg.chams_xqz);
             custom_toggle("Target Sphere Chams", &cfg.chams_targets);
             ImGui::ColorEdit4("Visible Chams", cfg.chams_vis_color.data(), ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
@@ -1534,13 +1419,13 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             begin_card("WORLD ATMOSPHERE & LIGHTING");
             custom_toggle("Night Mode (Dark Map)", &cfg.night_mode);
             if (cfg.night_mode) {
-                ImGui::SliderFloat("Night Brightness", &cfg.night_brightness, 0.05f, 1.0f, "%.2f");
+                ui_slider_float("Night Brightness", &cfg.night_brightness, 0.05f, 1.0f, "%.2f");
             }
             custom_toggle("Remove Fog (No Fog)", &cfg.no_fog);
             custom_toggle("Custom Sky / Atmosphere Fog", &cfg.custom_fog, &cfg.world_sky_color);
             if (cfg.custom_fog && !cfg.no_fog) {
-                ImGui::SliderFloat("Fog Near (m)", &cfg.fog_near, 1.0f, 50.0f, "%.1f");
-                ImGui::SliderFloat("Fog Far (m)", &cfg.fog_far, 8.0f, 120.0f, "%.1f");
+                ui_slider_float("Fog Near Distance", &cfg.fog_near, 1.0f, 50.0f, "%.1f m");
+                ui_slider_float("Fog Far Distance", &cfg.fog_far, 8.0f, 120.0f, "%.1f m");
             }
             ImGui::Spacing();
             ImGui::TextWrapped("Night Mode dims static map lighting & skybox for maximum Chams and ESP clarity.");
@@ -1551,11 +1436,11 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             begin_card("MOVEMENT HACKS");
             custom_toggle("Bunny Hop (Hold Jump)", &cfg.bhop_enabled);
             static constexpr const char* kStrafe[] = {"Off", "Directional (WASD)", "Rage Auto-Strafe"};
-            ImGui::Combo("Auto Air-Strafe", &cfg.auto_strafe, kStrafe, IM_ARRAYSIZE(kStrafe));
-            ImGui::SliderFloat("Speed Hack", &cfg.speed_multiplier, 1.0f, 5.0f, "%.2fx");
+            ui_combo("Auto Air-Strafe", &cfg.auto_strafe, kStrafe, IM_ARRAYSIZE(kStrafe));
+            ui_slider_float("Speed Hack Multiplier", &cfg.speed_multiplier, 1.0f, 5.0f, "%.2fx");
             keybind_row("Speed Key", cfg.kb_speed);
-            ImGui::SliderFloat("Gravity Scale", &cfg.gravity_multiplier, 0.2f, 2.5f, "%.2fx");
-            ImGui::SliderFloat("Jump Boost", &cfg.jump_boost, 1.0f, 3.0f, "%.2fx");
+            ui_slider_float("Gravity Scale", &cfg.gravity_multiplier, 0.2f, 2.5f, "%.2fx");
+            ui_slider_float("Jump Boost", &cfg.jump_boost, 1.0f, 3.0f, "%.2fx");
             custom_toggle("Instant Fast-Stop", &cfg.fast_stop);
             custom_toggle("Omni-Sprint / Air Accel", &cfg.omni_sprint);
             custom_toggle("Wall Climb (Spider)", &cfg.wall_climb);
@@ -1565,7 +1450,7 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("Slow Walk (Accurate)", &cfg.slow_walk);
             keybind_row("Slow Walk Key", cfg.kb_slow_walk, true, 1, &cfg.slow_walk);
             if (cfg.slow_walk) {
-                ImGui::SliderFloat("Slow Walk Factor", &cfg.slow_walk_speed, 0.20f, 0.75f, "%.2fx");
+                ui_slider_float("Slow Walk Factor", &cfg.slow_walk_speed, 0.20f, 0.75f, "%.2fx");
             }
             end_card();
 
@@ -1574,16 +1459,16 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("Third Person", &cfg.third_person);
             keybind_row("3rd Person Key", cfg.kb_third_person, true, 2, &cfg.third_person);
             if (cfg.third_person) {
-                if (ImGui::Button("Center TP Camera (0m Offset)", ImVec2(-1.0f, 24.0f))) {
+                if (ImGui::Button("Center TP Camera (0m Offset)", ImVec2(-1.0f, 26.0f))) {
                     cfg.tp_right = 0.0f;
                     cfg.tp_up = 0.28f;
                     cfg.tp_distance = 2.75f;
                 }
                 custom_toggle("TP Crosshair Aim Fix", &cfg.tp_crosshair_fix);
                 custom_toggle("Show Converged Hit Dot", &cfg.tp_show_converge_dot);
-                ImGui::SliderFloat("Distance", &cfg.tp_distance, 1.0f, 6.0f, "%.2f m");
-                ImGui::SliderFloat("Horizontal Offset", &cfg.tp_right, -1.5f, 1.5f, "%.2f m");
-                ImGui::SliderFloat("Height Offset", &cfg.tp_up, -0.5f, 1.5f, "%.2f m");
+                ui_slider_float("Camera Distance", &cfg.tp_distance, 1.0f, 6.0f, "%.2f m");
+                ui_slider_float("Horizontal Offset", &cfg.tp_right, -1.5f, 1.5f, "%.2f m");
+                ui_slider_float("Height Offset", &cfg.tp_up, -0.5f, 1.5f, "%.2f m");
                 custom_toggle("Keep 3P While Scoped", &cfg.tp_allow_ads);
             }
             ImGui::Separator();
@@ -1594,23 +1479,23 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             keybind_row("Fake Duck Key", cfg.kb_fake_duck, true, 1, &cfg.fake_duck);
             custom_toggle("God Mode (Invincible)", &cfg.god_mode);
             custom_toggle("Pause Round Timer", &cfg.pause_timer);
-            ImGui::SliderFloat("Time Scale (Sim)", &cfg.time_scale, 0.25f, 3.0f, "%.2fx");
+            ui_slider_float("Sim Time Scale", &cfg.time_scale, 0.25f, 3.0f, "%.2fx");
             custom_toggle("World FOV Override", &cfg.fov_override_enabled);
             if (cfg.fov_override_enabled) {
-                ImGui::SliderFloat("World FOV", &cfg.fov_override, 60.0f, 145.0f, "%.0f deg");
+                ui_slider_float("World FOV", &cfg.fov_override, 60.0f, 145.0f, "%.0f deg");
             }
             custom_toggle("Viewmodel FOV Override", &cfg.vm_fov_override_enabled);
             if (cfg.vm_fov_override_enabled) {
-                ImGui::SliderFloat("Viewmodel FOV", &cfg.vm_fov_override, 50.0f, 130.0f, "%.0f deg");
+                ui_slider_float("Viewmodel FOV", &cfg.vm_fov_override, 50.0f, 130.0f, "%.0f deg");
             }
             custom_toggle("Aspect Ratio Changer", &cfg.aspect_override_enabled);
             if (cfg.aspect_override_enabled) {
-                ImGui::SliderFloat("Aspect Ratio", &cfg.aspect_ratio, 0.80f, 2.50f, "%.3f");
-                if (ImGui::Button("4:3 Stretched", ImVec2(98.0f, 22.0f))) cfg.aspect_ratio = 4.0f / 3.0f;
+                ui_slider_float("Aspect Ratio", &cfg.aspect_ratio, 0.80f, 2.50f, "%.3f");
+                if (ImGui::Button("4:3 Stretched", ImVec2(110.0f, 24.0f))) cfg.aspect_ratio = 4.0f / 3.0f;
                 ImGui::SameLine();
-                if (ImGui::Button("5:4", ImVec2(55.0f, 22.0f))) cfg.aspect_ratio = 1.25f;
+                if (ImGui::Button("5:4", ImVec2(68.0f, 24.0f))) cfg.aspect_ratio = 1.25f;
                 ImGui::SameLine();
-                if (ImGui::Button("21:9", ImVec2(55.0f, 22.0f))) cfg.aspect_ratio = 21.0f / 9.0f;
+                if (ImGui::Button("21:9", ImVec2(68.0f, 24.0f))) cfg.aspect_ratio = 21.0f / 9.0f;
             }
             end_card();
             ImGui::Columns(1);
@@ -1642,8 +1527,8 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             {
                 const ImVec2 pv0 = ImGui::GetCursorScreenPos();
                 const float pvw = ImGui::GetContentRegionAvail().x;
-                const float pvh = 64.0f;
-                wdl->AddRectFilled(pv0, {pv0.x + pvw, pv0.y + pvh}, IM_COL32(18, 25, 36, 255), 6.0f);
+                const float pvh = 68.0f;
+                wdl->AddRectFilled(pv0, {pv0.x + pvw, pv0.y + pvh}, IM_COL32(16, 22, 34, 255), 6.0f);
                 wdl->AddRect(pv0, {pv0.x + pvw, pv0.y + pvh}, IM_COL32(56, 189, 248, 80), 6.0f);
                 const ImVec2 pc{pv0.x + pvw * 0.5f, pv0.y + pvh * 0.5f};
                 const ImU32 xc = col_u32(cfg.xhair_color, cfg.xhair_opacity);
@@ -1666,35 +1551,34 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
                 "Custom", "TenZ Cyan", "ScreaM Dot", "cNed Static", "s1mple Green", "BlupBlup Bubble", "T-Shape Pro"
             };
             int psel = cfg.xhair_preset;
-            if (ImGui::Combo("Preset", &psel, kXPresets, IM_ARRAYSIZE(kXPresets))) {
+            if (ui_combo("Crosshair Preset", &psel, kXPresets, IM_ARRAYSIZE(kXPresets))) {
                 cfg.apply_crosshair_preset(psel);
             }
             ImGui::ColorEdit4("Crosshair Color", cfg.xhair_color.data(), ImGuiColorEditFlags_NoInputs);
-            ImGui::SliderFloat("Length", &cfg.xhair_length, 0.0f, 18.0f, "%.1f");
-            ImGui::SliderFloat("Thickness", &cfg.xhair_thickness, 1.0f, 6.0f, "%.1f");
-            ImGui::SliderFloat("Center Gap", &cfg.xhair_gap, 0.0f, 16.0f, "%.1f");
+            ui_slider_float("Line Length", &cfg.xhair_length, 0.0f, 18.0f, "%.1f px");
+            ui_slider_float("Line Thickness", &cfg.xhair_thickness, 1.0f, 6.0f, "%.1f px");
+            ui_slider_float("Center Gap", &cfg.xhair_gap, 0.0f, 16.0f, "%.1f px");
             custom_toggle("T-Style (No Top Line)", &cfg.xhair_t_style);
             custom_toggle("Center Dot", &cfg.xhair_dot);
-            if (cfg.xhair_dot) ImGui::SliderFloat("Dot Size", &cfg.xhair_dot_size, 1.0f, 6.0f, "%.1f");
+            if (cfg.xhair_dot) ui_slider_float("Dot Size", &cfg.xhair_dot_size, 1.0f, 6.0f, "%.1f px");
             custom_toggle("Outlines", &cfg.xhair_outlines);
             custom_toggle("Dynamic Move / Fire", &cfg.xhair_dynamic_fire);
             cfg.xhair_dynamic_move = cfg.xhair_dynamic_fire;
             custom_toggle("Follow Recoil Spray", &cfg.xhair_follow_recoil);
             custom_toggle("Hit-Confirm Color Flash", &cfg.xhair_hit_flash);
             custom_toggle("Outer Ring Circle", &cfg.xhair_ring);
-            if (cfg.xhair_ring) ImGui::SliderFloat("Ring Radius", &cfg.xhair_ring_radius, 5.0f, 26.0f, "%.1f");
+            if (cfg.xhair_ring) ui_slider_float("Ring Radius", &cfg.xhair_ring_radius, 5.0f, 26.0f, "%.1f px");
             end_card();
 
             ImGui::Spacing();
             begin_card("CONFIG & HUD");
-            custom_toggle("Watermark Bar", &cfg.watermark);
             custom_toggle("Active Keybinds HUD", &cfg.show_keybind_list);
             if (ImGui::Button("Save Config", ImVec2(-1.0f, 28.0f)) && out_config_action) *out_config_action = CheatStore::ConfigAction::save;
             if (ImGui::Button("Load Config", ImVec2(-1.0f, 28.0f)) && out_config_action) *out_config_action = CheatStore::ConfigAction::load;
             if (!config_status.empty()) {
                 ImGui::TextColored(ImVec4(0.45f, 0.95f, 0.65f, 1.0f), "%s", config_status.c_str());
             }
-            ImGui::TextDisabled("Multiplayer, 5v5, Servers & Friends moved to Home Bar.");
+            ImGui::TextDisabled("Multiplayer, 5v5, Servers & Friends live in the BlupBlup Client Hub.");
             end_card();
             ImGui::Columns(1);
         } else {
@@ -1702,53 +1586,53 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             begin_card("BOT MATCH & MODES");
             custom_toggle("Enable Bot Match", &cfg.bm_enabled);
             static constexpr const char* kBmModes[] = {
-                "CS Spike Mode (1vN)", "Roaming DM", "Deathmatch (FFA - Everyone vs Everyone)", "5v5 Spike (4 Allies + You vs 5)"
+                "CS Spike Mode (1vN)", "Roaming DM", "Deathmatch (FFA - Free For All)", "5v5 Spike (4 Allies + You vs 5)"
             };
-            ImGui::Combo("Match Mode", &cfg.bm_mode, kBmModes, IM_ARRAYSIZE(kBmModes));
+            ui_combo("Match Mode", &cfg.bm_mode, kBmModes, IM_ARRAYSIZE(kBmModes));
             if (cfg.bm_mode != 3) {
-                ImGui::SliderInt("Bot Count (1-10)", &cfg.bm_bot_count, 1, 10, "%d Bots");
+                ui_slider_int("Bot Count", &cfg.bm_bot_count, 1, 10, "%d Bots");
             }
             static constexpr const char* kBmRanks[] = {
                 "Off (Passive Walk)", "Iron", "Bronze", "Silver", "Gold",
                 "Platinum", "Diamond", "Ascendant", "Immortal", "Radiant"
             };
-            ImGui::Combo("Bot Rank", &cfg.bm_rank, kBmRanks, IM_ARRAYSIZE(kBmRanks));
+            ui_combo("Bot Rank", &cfg.bm_rank, kBmRanks, IM_ARRAYSIZE(kBmRanks));
             static constexpr const char* kBmSites[] = {
-                "Auto (Alternate A / B)", "Force Site A", "Force Site B"
+                "Auto (Alternate A / B / C)", "Force Site A", "Force Site B"
             };
-            ImGui::Combo("Target Bombsite", &cfg.bm_site, kBmSites, IM_ARRAYSIZE(kBmSites));
+            ui_combo("Target Bombsite", &cfg.bm_site, kBmSites, IM_ARRAYSIZE(kBmSites));
             static constexpr const char* kBmWeapons[] = {
                 "Mixed Rifles & AWP", "Vandal Only", "Phantom Only", "Operator Only", "Sheriff Only"
             };
-            ImGui::Combo("Bot Loadout", &cfg.bm_weapon_mode, kBmWeapons, IM_ARRAYSIZE(kBmWeapons));
-            ImGui::SliderFloat("Bot Move Speed", &cfg.bm_move_speed, 0.50f, 1.60f, "%.2fx");
-            ImGui::SliderFloat("Spike Fuse Timer", &cfg.bm_spike_fuse, 20.0f, 60.0f, "%.0f s");
+            ui_combo("Bot Loadout", &cfg.bm_weapon_mode, kBmWeapons, IM_ARRAYSIZE(kBmWeapons));
+            ui_slider_float("Bot Move Speed", &cfg.bm_move_speed, 0.50f, 1.60f, "%.2fx");
+            ui_slider_float("Spike Fuse Timer", &cfg.bm_spike_fuse, 20.0f, 60.0f, "%.0f s");
             custom_toggle("Bots Carry & Plant Spike", &cfg.bm_bots_plant);
             custom_toggle("Teleport Spawn on Round", &cfg.bm_teleport_spawn);
-            custom_toggle("3D Site A/B & Spike Markers", &cfg.bm_show_site_markers);
+            custom_toggle("3D Site Pins & Spike Tags", &cfg.bm_show_site_markers);
             keybind_row("Defuse Spike Key", cfg.kb_defuse);
             end_card();
 
             ImGui::NextColumn();
             begin_card("QUICK MODES & CONTROL");
-            if (ImGui::Button("RESTART MATCH / RESET SCORE", ImVec2(-1.0f, 30.0f))) {
+            if (ImGui::Button("RESTART MATCH / RESET SCORE", ImVec2(-1.0f, 32.0f))) {
                 cfg.bm_enabled = true;
                 cfg.bm_pending_restart = true;
             }
             ImGui::Spacing();
-            if (ImGui::Button("5v5 SPIKE MATCH (PLATINUM)", ImVec2(-1.0f, 28.0f))) {
+            if (ImGui::Button("5v5 SPIKE MATCH (PLATINUM)", ImVec2(-1.0f, 30.0f))) {
                 cfg.bm_enabled = true; cfg.bm_mode = 3; cfg.bm_bot_count = 5; cfg.bm_rank = 5; cfg.bm_bots_plant = true; cfg.bm_pending_restart = true;
             }
-            if (ImGui::Button("DEATHMATCH FFA (8 BOTS)", ImVec2(-1.0f, 28.0f))) {
+            if (ImGui::Button("DEATHMATCH FFA (8 BOTS)", ImVec2(-1.0f, 30.0f))) {
                 cfg.bm_enabled = true; cfg.bm_mode = 2; cfg.bm_bot_count = 8; cfg.bm_rank = 6; cfg.bm_pending_restart = true;
             }
-            if (ImGui::Button("5v1 COMPETITIVE (PLATINUM)", ImVec2(-1.0f, 28.0f))) {
+            if (ImGui::Button("5v1 COMPETITIVE (PLATINUM)", ImVec2(-1.0f, 30.0f))) {
                 cfg.bm_enabled = true; cfg.bm_mode = 0; cfg.bm_bot_count = 5; cfg.bm_rank = 5; cfg.bm_bots_plant = true; cfg.bm_pending_restart = true;
             }
-            if (ImGui::Button("5v1 RADIANT NIGHTMARE", ImVec2(-1.0f, 28.0f))) {
+            if (ImGui::Button("5v1 RADIANT NIGHTMARE", ImVec2(-1.0f, 30.0f))) {
                 cfg.bm_enabled = true; cfg.bm_mode = 0; cfg.bm_bot_count = 5; cfg.bm_rank = 9; cfg.bm_bots_plant = true; cfg.bm_pending_restart = true;
             }
-            if (ImGui::Button("5v1 PASSIVE (OFF RANK)", ImVec2(-1.0f, 28.0f))) {
+            if (ImGui::Button("5v1 PASSIVE (OFF RANK)", ImVec2(-1.0f, 30.0f))) {
                 cfg.bm_enabled = true; cfg.bm_mode = 0; cfg.bm_bot_count = 5; cfg.bm_rank = 0; cfg.bm_bots_plant = true; cfg.bm_pending_restart = true;
             }
             end_card();

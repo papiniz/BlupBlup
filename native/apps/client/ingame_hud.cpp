@@ -1627,16 +1627,50 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
                     draw_centered_text(dl, f_small, 9.5f, pt, IM_COL32(255, 255, 255, 255), label.c_str());
                 }
             }
+            // Match bombsite labels (A / B / C) + Dropped / Planted Spike marker directly on minimap
+            if (data.match.active && !data.match.is_mp && (data.match.mode == 0 || data.match.mode == 3)) {
+                const auto draw_mm_site = [&](const av::sim::Vec3& sp_pos, const char* letter) {
+                    const ImVec2 p = to_screen(static_cast<float>(sp_pos.x), static_cast<float>(sp_pos.z));
+                    const float dx = p.x - mc.x, dy = p.y - mc.y;
+                    if (std::hypot(dx, dy) <= radius * 0.94f) {
+                        draw_centered_text(dl, f_med, 12.f, p, IM_COL32(255, 232, 130, 225), letter);
+                    }
+                };
+                draw_mm_site(data.match.site_a, "A");
+                draw_mm_site(data.match.site_b, "B");
+                if (data.match.has_site_c) draw_mm_site(data.match.site_c, "C");
+
+                if (data.match.spike_planted || data.match.spike_dropped) {
+                    bool clamped = false;
+                    const ImVec2 sp_pt = clamp_dot(
+                        to_screen(static_cast<float>(data.match.spike_pos.x),
+                                  static_cast<float>(data.match.spike_pos.z)), clamped);
+                    if (data.match.spike_planted) {
+                        const float ph = std::fmod(static_cast<float>(ImGui::GetTime()) * 1.8f, 1.0f);
+                        dl->AddCircle(sp_pt, 5.f + 10.f * ph,
+                                      IM_COL32(255, 70, 85, static_cast<int>((1.f - ph) * 230.f)), 24, 1.8f);
+                        dl->AddQuadFilled({sp_pt.x, sp_pt.y - 5.5f}, {sp_pt.x + 5.5f, sp_pt.y},
+                                          {sp_pt.x, sp_pt.y + 5.5f}, {sp_pt.x - 5.5f, sp_pt.y},
+                                          IM_COL32(255, 68, 78, 255));
+                        dl->AddQuad({sp_pt.x, sp_pt.y - 5.5f}, {sp_pt.x + 5.5f, sp_pt.y},
+                                    {sp_pt.x, sp_pt.y + 5.5f}, {sp_pt.x - 5.5f, sp_pt.y},
+                                    IM_COL32(255, 255, 255, 220), 1.0f);
+                    } else {
+                        dl->AddQuadFilled({sp_pt.x, sp_pt.y - 5.f}, {sp_pt.x + 5.f, sp_pt.y},
+                                          {sp_pt.x, sp_pt.y + 5.f}, {sp_pt.x - 5.f, sp_pt.y},
+                                          IM_COL32(255, 212, 65, 255));
+                    }
+                }
+            }
         }
     }
 
-    // --- Arena hint (.al-arena-tag after theme-esports.css: fixed left 40px, bottom 76px,
-    // 11px/700, uppercase, .12em, rgba(255,255,255,.6), text-shadow 0 1px 6px #000).
+    // --- Arena hint cleanly anchored at bottom-left below health/shield rail.
     if (!data.arena_tag.empty()) {
-        constexpr float tag_px = 11.f;
+        constexpr float tag_px = 10.5f;
         const std::string tag = upper_ascii(data.arena_tag);
-        text.draw(tag_px, {40.f, H - 76.f - tag_px}, web_rgba(255, 255, 255, .6f), tag,
-                  tag_px * .12f, true, 120);
+        text.draw(tag_px, {28.f, H - 18.f - tag_px}, web_rgba(255, 255, 255, .56f), tag,
+                  tag_px * .10f, true, 120);
     }
 
     // --- Rope prompt (player-ropes-v1): centred under the crosshair, dark pill.
@@ -1789,6 +1823,206 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
             text.draw(value_px, {x + 14.f, top + 3.f + 9.f + label_lh + 3.f + value_px * .025f},
                       IM_COL32_WHITE, chips[i].second, 0.f, true);
             x += widths[i] + 2.f;
+        }
+    }
+
+    // --- Valorant-Style Match Scoreboard & Tactical Phase Banner (Bot Match / 5v5 / FFA / PvP) ---
+    if (data.match.active) {
+        const auto& mh = data.match;
+        static constexpr std::array<const char*, 10> kRankAbbr{
+            "OFF", "IRN", "BRZ", "SLV", "GLD", "PLT", "DIA", "ASC", "IMM", "RAD"
+        };
+        const ImU32 teal = IM_COL32(0x4f, 0xd6, 0xc3, 255);
+        const ImU32 crimson = IM_COL32(0xff, 0x46, 0x55, 255);
+        const ImU32 plate_bg = web_rgba(12, 16, 24, .84f);
+        const float top_y = 14.f * u;
+        const float bar_h = 44.f * u;
+        const float center_w = mh.is_mp ? 132.f * u : 108.f * u;
+        const float wing_w = mh.is_mp ? 168.f * u : 148.f * u;
+        const float x_mid0 = cx - center_w * .5f;
+        const float x_mid1 = cx + center_w * .5f;
+        const float x_left0 = x_mid0 - 3.f * u - wing_w;
+        const float x_right1 = x_mid1 + 3.f * u + wing_w;
+
+        // Left wing (Player / CT Team)
+        dl->AddRectFilled({x_left0, top_y}, {x_mid0 - 3.f * u, top_y + bar_h}, plate_bg);
+        dl->AddRectFilled({x_left0, top_y}, {x_mid0 - 3.f * u, top_y + 2.5f * u}, teal);
+        // Right wing (Bots / Enemy / Peer)
+        dl->AddRectFilled({x_mid1 + 3.f * u, top_y}, {x_right1, top_y + bar_h}, plate_bg);
+        dl->AddRectFilled({x_mid1 + 3.f * u, top_y}, {x_right1, top_y + 2.5f * u}, crimson);
+        // Center clock / Spike core plate
+        dl->AddRectFilled({x_mid0, top_y}, {x_mid1, top_y + bar_h}, web_rgba(8, 11, 18, .92f));
+        dl->AddRect({x_mid0, top_y}, {x_mid1, top_y + bar_h},
+                    mh.spike_planted ? crimson : web_rgba(255, 255, 255, .24f), 0.f, 0, 1.2f * u);
+
+        const std::string l_label = mh.is_mp
+            ? (mh.my_name.empty() ? std::string("YOU") : upper_ascii(mh.my_name))
+            : (mh.mode == 3 ? std::string("DEFENDERS") : mh.mode == 2 ? std::string("KILLS") : std::string("YOU"));
+        const std::string r_label = mh.is_mp
+            ? (mh.peer_name.empty() ? std::string("PEER") : upper_ascii(mh.peer_name))
+            : (mh.mode == 2 ? std::string("DEATHS") : std::string("ATTACKERS"));
+
+        text.draw(10.f * u, {x_left0 + 12.f * u, top_y + 6.f * u}, teal, l_label, 1.0f * u, true, 120);
+        const auto l_score = std::format("{}", mh.ally_score);
+        text.draw(26.f * u, {x_mid0 - 16.f * u - text.width(26.f * u, l_score), top_y + 9.f * u},
+                  IM_COL32_WHITE, l_score, 0.f, true, 160);
+        if (!mh.is_mp && mh.mode != 2) {
+            const float pip_y = top_y + 24.f * u;
+            const int show_a = std::min(mh.allies_total, 5);
+            for (int k = 0; k < show_a; ++k) {
+                const bool on = k < mh.allies_alive;
+                dl->AddRectFilled({x_left0 + 12.f * u + k * 11.f * u, pip_y},
+                                  {x_left0 + 19.f * u + k * 11.f * u, pip_y + 10.f * u},
+                                  on ? teal : web_rgba(255, 255, 255, .18f));
+            }
+        }
+
+        const float r_lw = text.width(10.f * u, r_label, 1.0f * u);
+        text.draw(10.f * u, {x_right1 - 12.f * u - r_lw, top_y + 6.f * u}, crimson, r_label, 1.0f * u, true, 120);
+        const auto r_score = std::format("{}", mh.enemy_score);
+        text.draw(26.f * u, {x_mid1 + 16.f * u, top_y + 9.f * u},
+                  IM_COL32_WHITE, r_score, 0.f, true, 160);
+        if (!mh.is_mp && mh.mode != 2) {
+            const float pip_y = top_y + 24.f * u;
+            const int show_e = std::min(mh.enemies_total, 10);
+            const float pw = show_e > 5 ? 6.f * u : 8.f * u;
+            const float pgap = show_e > 5 ? 2.5f * u : 3.5f * u;
+            for (int k = 0; k < show_e; ++k) {
+                const bool on = k < mh.enemies_alive;
+                const float px = x_right1 - 12.f * u - (k + 1) * pw - k * pgap;
+                dl->AddRectFilled({px, pip_y}, {px + pw, pip_y + 10.f * u},
+                                  on ? crimson : web_rgba(255, 255, 255, .18f));
+            }
+        }
+
+        if (mh.spike_planted) {
+            const float ph = 0.5f + 0.5f * std::sin(static_cast<float>(ImGui::GetTime()) * 7.5f);
+            const ImU32 glow = IM_COL32(255, static_cast<int>(65 + 90 * ph), 75, 255);
+            const float dy = top_y + 14.f * u;
+            dl->AddQuadFilled({cx, dy - 7.f * u}, {cx + 7.f * u, dy},
+                              {cx, dy + 7.f * u}, {cx - 7.f * u, dy}, glow);
+            const auto stxt = std::format("{:.1f}s", std::max(0.0, mh.spike_timer));
+            const float sw = text.width(16.f * u, stxt);
+            text.draw(16.f * u, {cx - sw * .5f, top_y + 23.f * u}, glow, stxt, 0.f, true, 160);
+        } else if (mh.is_mp) {
+            const std::string ctxt = mh.mp_connected
+                ? std::format("{:.0f} MS", mh.rtt_ms) : std::string("WAIT");
+            const float cw = text.width(16.f * u, ctxt);
+            text.draw(16.f * u, {cx - cw * .5f, top_y + 14.f * u},
+                      mh.mp_connected ? IM_COL32_WHITE : IM_COL32(255, 210, 95, 255), ctxt, 0.f, true);
+        } else {
+            const int secs = std::max(0, static_cast<int>(std::ceil(data.timer_seconds - 1e-6)));
+            const std::string ttxt = std::format("{}:{:02d}", secs / 60, secs % 60);
+            const float tw = text.width(23.f * u, ttxt);
+            text.draw(23.f * u, {cx - tw * .5f, top_y + 9.f * u}, IM_COL32_WHITE, ttxt, 0.f, true, 160);
+        }
+
+        // Sub-tag under top scoreboard (Round / Site / Rank)
+        const char* r_abbr = kRankAbbr[std::clamp(mh.is_mp ? mh.my_rank_tier : mh.rank_index, 0, 9)];
+        const std::string sub = mh.is_mp
+            ? std::format("ONLINE  ·  [{}]", r_abbr)
+            : (mh.mode == 2
+                ? std::format("FFA DEATHMATCH  ·  ALIVE {}  ·  [{}]", mh.enemies_alive + 1, r_abbr)
+                : std::format("ROUND {}  ·  SITE {}  ·  [{}]", mh.round_number, mh.active_site, r_abbr));
+        const float sub_w = text.width(10.5f * u, sub, 0.9f * u);
+        dl->AddRectFilled({cx - sub_w * .5f - 10.f * u, top_y + bar_h + 3.f * u},
+                          {cx + sub_w * .5f + 10.f * u, top_y + bar_h + 21.f * u},
+                          web_rgba(8, 11, 18, .76f));
+        text.draw(10.5f * u, {cx - sub_w * .5f, top_y + bar_h + 6.f * u},
+                  web_rgba(232, 236, 244, .88f), sub, 0.9f * u, true, 100);
+
+        // Tactical Center Banner (Valorant BUY PHASE / ROUND WON / ROUND LOST / PLANTING style like Screenshot 4)
+        const auto draw_val_banner = [&](const std::string& eyebrow, const std::string& title,
+                                         const std::string& footer, ImU32 bg_tint, ImU32 bar_tint, ImU32 title_col) {
+            const float bw = 360.f * u;
+            const float bh = 114.f * u;
+            const float bx0 = cx - bw * .5f;
+            const float by0 = H * 0.145f;
+            const float bx1 = cx + bw * .5f;
+            const float by1 = by0 + bh;
+            dl->AddRectFilled({bx0, by0}, {bx1, by1}, bg_tint);
+            dl->AddRect({bx0, by0}, {bx1, by1}, web_rgba(255, 255, 255, .28f), 0.f, 0, 1.f);
+            // Crisp Valorant 4 corner L-brackets
+            const float br = 9.f * u, bt = 2.f * u;
+            const ImU32 bcol = IM_COL32(255, 255, 255, 230);
+            dl->AddLine({bx0, by0}, {bx0 + br, by0}, bcol, bt);
+            dl->AddLine({bx0, by0}, {bx0, by0 + br}, bcol, bt);
+            dl->AddLine({bx1, by0}, {bx1 - br, by0}, bcol, bt);
+            dl->AddLine({bx1, by0}, {bx1, by0 + br}, bcol, bt);
+            dl->AddLine({bx0, by1}, {bx0 + br, by1}, bcol, bt);
+            dl->AddLine({bx0, by1}, {bx0, by1 - br}, bcol, bt);
+            dl->AddLine({bx1, by1}, {bx1 - br, by1}, bcol, bt);
+            dl->AddLine({bx1, by1}, {bx1, by1 - br}, bcol, bt);
+
+            const float ew = text.width(12.f * u, eyebrow, 2.0f * u);
+            text.draw(12.f * u, {cx - ew * .5f, by0 + 11.f * u}, web_rgba(235, 240, 250, .88f), eyebrow, 2.0f * u, true, 120);
+
+            const float tw = text.width(42.f * u, title, 1.5f * u);
+            text.draw(42.f * u, {cx - tw * .5f, by0 + 29.f * u}, title_col, title, 1.5f * u, true, 180);
+
+            const float fy0 = by1 - 28.f * u;
+            dl->AddRectFilled({bx0 + 1.f, fy0}, {bx1 - 1.f, by1 - 1.f}, bar_tint);
+            const float fw = text.width(12.5f * u, footer, 1.6f * u);
+            text.draw(12.5f * u, {cx - fw * .5f, fy0 + 7.f * u}, IM_COL32(246, 248, 252, 245), footer, 1.6f * u, true, 120);
+        };
+
+        if (mh.is_mp && mh.local_dead) {
+            draw_val_banner(
+                "ELIMINATED",
+                "RESPAWNING",
+                std::format("BACK IN {:.1f} SECONDS", std::max(0.0, mh.respawn_remaining)),
+                web_rgba(68, 22, 32, .80f), web_rgba(24, 10, 14, .82f), IM_COL32(255, 118, 132, 255));
+        } else if (!mh.is_mp && (mh.round_phase == 2 || mh.round_phase == 3)) {
+            const bool won = mh.round_phase == 2;
+            const std::string title = mh.match_over
+                ? (mh.match_winner == 1 ? "MATCH VICTORY" : "MATCH DEFEAT")
+                : (won ? "ROUND WON" : "ROUND LOST");
+            draw_val_banner(
+                std::format("ROUND {}  //  {}", mh.round_number, won ? "DEFENDERS" : "ATTACKERS"),
+                title,
+                std::format("NEXT ROUND IN {:.1f}S", std::max(0.0, mh.round_end_remaining)),
+                won ? web_rgba(24, 82, 74, .80f) : web_rgba(88, 24, 34, .80f),
+                web_rgba(12, 16, 24, .78f),
+                won ? IM_COL32(130, 255, 220, 255) : IM_COL32(255, 118, 132, 255));
+        } else if (!mh.is_mp && mh.buy_banner_remaining > 0.0 && !mh.spike_planted) {
+            draw_val_banner(
+                std::format("ROUND {}  //  DEFENDERS", mh.round_number),
+                "BUY PHASE",
+                std::format("PRESS [{}] TO BUY", upper_ascii(mh.buy_key)),
+                web_rgba(76, 86, 120, .74f),
+                web_rgba(32, 38, 56, .76f),
+                IM_COL32(246, 246, 244, 255));
+        } else if (!mh.is_mp && mh.planting) {
+            const std::string ptxt = std::format("BOT PLANTING SPIKE AT SITE {}  ·  {:.0f}%",
+                                                 mh.active_site, std::clamp(mh.plant_progress, 0.0, 1.0) * 100.0);
+            const float pw = text.width(13.f * u, ptxt, 1.2f * u);
+            const float py = top_y + bar_h + 28.f * u;
+            dl->AddRectFilled({cx - pw * .5f - 14.f * u, py}, {cx + pw * .5f + 14.f * u, py + 26.f * u},
+                              web_rgba(46, 24, 8, .86f));
+            dl->AddRect({cx - pw * .5f - 14.f * u, py}, {cx + pw * .5f + 14.f * u, py + 26.f * u},
+                        IM_COL32(255, 192, 68, 220));
+            text.draw(13.f * u, {cx - pw * .5f, py + 6.f * u}, IM_COL32(255, 208, 92, 255), ptxt, 1.2f * u, true);
+        }
+
+        // Defuse progress / prompt cleanly above bottom ability bar
+        if (!mh.is_mp && (mh.defusing || mh.can_defuse)) {
+            const float bw2 = 270.f * u, bh2 = 28.f * u;
+            const float bx2 = cx - bw2 * .5f, by2 = H * 0.69f;
+            dl->AddRectFilled({bx2, by2}, {bx2 + bw2, by2 + bh2}, web_rgba(10, 14, 22, .88f));
+            if (mh.defusing) {
+                const float frac = static_cast<float>(std::clamp(mh.defuse_progress, 0.0, 1.0));
+                dl->AddRectFilled({bx2 + 2.f, by2 + 2.f},
+                                  {bx2 + 2.f + (bw2 - 4.f) * frac, by2 + bh2 - 2.f},
+                                  IM_COL32(79, 214, 195, 235));
+                const std::string dtxt = std::format("DEFUSING SPIKE  {:.0f}%", frac * 100.f);
+                const float dw = text.width(12.5f * u, dtxt, 1.0f * u);
+                text.draw(12.5f * u, {cx - dw * .5f, by2 + 7.f * u}, IM_COL32_WHITE, dtxt, 1.0f * u, true);
+            } else {
+                const std::string dtxt = std::format("HOLD [{}] TO DEFUSE SPIKE", mh.defuse_key);
+                const float dw = text.width(12.5f * u, dtxt, 1.0f * u);
+                text.draw(12.5f * u, {cx - dw * .5f, by2 + 7.f * u}, teal, dtxt, 1.0f * u, true);
+            }
+            dl->AddRect({bx2, by2}, {bx2 + bw2, by2 + bh2}, teal);
         }
     }
 

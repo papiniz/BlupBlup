@@ -3083,3 +3083,39 @@ TEST_CASE("Sandbox Reyna Dismiss blocks lethal bot damage and Radiant bots never
     CHECK(round.health() == doctest::Approx(hp_before));
     CHECK(round.armor().value_or(0.0) == doctest::Approx(ar_before));
 }
+
+TEST_CASE("Sandbox CS Bot Match plants anywhere inside minimap yellow site zones including Site C")
+{
+    const test::DrillResources resources;
+    auto file = base_drill(120);
+    file.doc.rules.playerMovable = true;
+    file.doc.rules.weapon = "vandal";
+    file.doc.environment.map = "triad"; // Haven has A, B, and C yellow zones on minimap
+    file.doc.playerSpawn = {{-45.5, 3.0, -30.4}, 0.0};
+
+    const std::vector<Triangle> floor_tris{
+        {glm::vec3{-200.f, 0.f, -200.f}, glm::vec3{200.f, 0.f, -200.f}, glm::vec3{200.f, 0.f, 200.f}},
+        {glm::vec3{-200.f, 0.f, -200.f}, glm::vec3{200.f, 0.f, 200.f}, glm::vec3{-200.f, 0.f, 200.f}},
+    };
+    CollisionWorld collision(floor_tris);
+    ProjectileWorld projectiles;
+    DrillRound round(file, test::rules, resources.bodies, resources.movement,
+                     resources.weapons, collision, projectiles, {.seed = 11});
+
+    av::sim::BotMatchConfig cfg;
+    cfg.enabled = true;
+    cfg.botCount = 5;
+    cfg.rankIndex = 5;
+    cfg.mode = 0;
+    cfg.targetSite = 0; // Auto: rotates A, B, C on Haven
+    cfg.plantDuration = 0.6;
+    cfg.botsPlantSpike = true;
+    round.set_bot_match(cfg);
+
+    const auto st = round.bot_match_status();
+    REQUIRE(st.active);
+    CHECK(st.hasSiteC);
+    CHECK(glm::length(st.siteCPos - st.siteAPos) > 20.0);
+    CHECK(glm::length(st.siteBPos - st.siteAPos) > 20.0);
+}
+

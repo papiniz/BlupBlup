@@ -203,6 +203,7 @@ const BRAND_NAME_JS = fs.readFileSync(path.join(__dirname, "brand-name.js"), "ut
 // pages load both at the top of their <head> (LANG_HEAD), before the game starts.
 const LANGUAGE_JS = fs.readFileSync(path.join(__dirname, "language.js"), "utf-8");
 const MULTIPLAYER_HUB_JS = fs.readFileSync(path.join(__dirname, "multiplayer-hub.js"), "utf-8");
+const BLUP_CLIENT_JS = fs.readFileSync(path.join(__dirname, "blup-client.js"), "utf-8");
 const LANG_CODES = ["en", "tr", "ko", "ja", "zh", "ru", "pt-BR"];
 const LANG_PACK = "/_aim_lang/";
 const LANG_DIR = path.join(__dirname, "i18n");
@@ -320,6 +321,7 @@ const UI_SCRIPTS = [
   ["VALORANT IMPORT", VALORANT_IMPORT_JS],
   ["BRAND NAME", BRAND_NAME_JS],
   ["MULTIPLAYER HUB", MULTIPLAYER_HUB_JS],
+  ["BLUP CLIENT", BLUP_CLIENT_JS],
 ];
 // The startup screen goes in on its own, straight away (see createWindow).
 // Test copy: with the recorder on, each script runs under its own name so the slow-frame
@@ -1440,6 +1442,12 @@ function createWindow(url) {
       if (/^https?:/i.test(target)) shell.openExternal(target);
     }
   });
+  win.webContents.on("render-process-gone", (_event, details) => {
+    console.warn("Renderer crash recovered:", details?.reason, details?.exitCode);
+    if (!win.isDestroyed()) {
+      setTimeout(() => { try { win.loadURL(url); } catch {} }, 400);
+    }
+  });
 
   win.loadURL(url);
   return win;
@@ -2262,14 +2270,20 @@ app.whenReady().then(async () => {
   skinProgress.close();
   gameFilesWindow.close();
   // In-app updater (from 1.3.0): checks GitHub releases in the installed app only.
-  require(process.platform === "darwin" ? "./mac-update" : "./release-updates").register(() => mainWindow);
+  const updater = require(process.platform === "darwin" ? "./mac-update" : "./release-updates").register(() => mainWindow);
   if (process.platform === "win32") require("./aimval-install").register(() => mainWindow); // aimval-install-v1
   // native-round-v1 (bridge step 4): Video > 3D engine Native plays rounds in aimval-engine.exe (native-round.js).
-  nativeRoundApi = require("./native-round").register({
+  const nativeMod = require("./native-round");
+  nativeRoundApi = nativeMod.register({
     app, ipcMain, getWindow: () => mainWindow, appId: "local.aimtrainer.offline",
     shuffleFor: (code) => servedShuffles.get(code),
     itemFor: (code) => trainingSet.items.find((i) => i.shareCode === code)
       || [...studio.all(), ...downloadedList()].find((e) => e && e.item && e.item.shareCode === code)?.item,
+  });
+  require("./blup-cloud").register({
+    app, ipcMain, getWindow: () => mainWindow, updater,
+    releaseRepo: "papiniz/BlupBlup",
+    nativeExe: nativeMod.EXE,
   });
   require("./mp-hub-main").register({
     app, ipcMain, getWindow: () => mainWindow, nativeRoundApi,

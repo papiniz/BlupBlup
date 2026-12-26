@@ -816,10 +816,13 @@ nlohmann::json run(const Options& options, const Settings& settings,
         if (options.threaded) {
             renderer.wait_for_frame();
         }
-        if (!renderer.resize()) {
+        if (!renderer.resize() || renderer.width() == 0 || renderer.height() == 0) {
             if (!frame.script_shots.empty()) {
                 throw std::runtime_error("Render target unavailable for script shot");
             }
+            return;
+        }
+        if (renderer.device()->GetDeviceRemovedReason() != S_OK) {
             return;
         }
         marker(frame, FrameStep::render_submit_start, LatencyMarker::render_submit_start);
@@ -923,6 +926,23 @@ nlohmann::json run(const Options& options, const Settings& settings,
                                      ID3D11DepthStencilView* depth, unsigned w, unsigned h) {
             scene_size = {w, h};
             static const av::sim::FlashRules empty_flash;
+            std::optional<SpikeVisual> spike_vis;
+            if (frame.esp.bot_match.active && (frame.esp.bot_match.mode == 0 || frame.esp.bot_match.mode == 3)) {
+                const auto& bm = frame.esp.bot_match;
+                if (bm.spikePlanted || bm.spikeDropped || bm.carrierBotId != 0 || bm.planting) {
+                    spike_vis = SpikeVisual{
+                        .position = bm.spikePos,
+                        .yaw = bm.carrierYaw,
+                        .planted = bm.spikePlanted,
+                        .dropped = bm.spikeDropped,
+                        .carried = bm.carrierBotId != 0 && !bm.spikePlanted && !bm.spikeDropped,
+                        .planting = bm.planting,
+                        .timerRemaining = bm.spikeTimerRemaining,
+                        .fuseTotal = bm.spikeFuseTotal,
+                        .plantProgress = bm.plantProgress,
+                    };
+                }
+            }
             drill_draw->draw(renderer.context(), target, depth, w, h, frame.map_camera,
                              active_env, drill ? std::span<const av::sim::Triangle>(drill->blocks())
                                                     : std::span<const av::sim::Triangle>{}, frame.shapes,
@@ -940,7 +960,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                              frame.agent_seconds,
                              drill ? drill->crate_occluders() : std::span<const CrateOccluder>{},
                              drill && !map ? drill->studio_light() : nullptr, frame.drill_seconds,
-                             frame.shape_colors);
+                             frame.shape_colors, spike_vis);
             if (iso_arena_on) {
                 std::vector<IsoArenaCover> covers;
                 for (const auto& block : drill->drill_file().doc.blocks) {
@@ -2221,6 +2241,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
     std::uint64_t damage_arc_hits{};
     std::optional<float> damage_arc_yaw;
     double damage_arc_at{};
+    int last_bm_round = -1;
+    double bm_buy_banner_until = 0.0;
     // web-hud-v1: the player's minimap settings from the host's al-display-settings-v1.
     IngameHudData::WebMinimap host_minimap;
     // Map, viewmodel and collision loads take seconds. On the window thread they stop message
@@ -4986,8 +5008,78 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     ? static_cast<int>(std::lround(double(res.covered) / double(rec.frames) * 100.0)) : 0;
                 const double path = std::max(0.0, rec.path), turn = path + std::max(0.0, rec.jerk);
                 chips.smoothness = static_cast<int>(std::lround(turn > 0 ? path / turn * 100.0 : 100.0));
-                frame.ingame_hud.web_chips = chips;
                 frame.ingame_hud.threat = true;
+                if (frame.esp.bot_match.active || frame.esp.mp.active) {
+                    const auto& bm = frame.esp.bot_match;
+                    const auto& mp = frame.esp.mp;
+                    auto& mh = frame.ingame_hud.match;
+                    mh.active = true;
+                    mh.is_mp = mp.active;
+                    mh.mp_connected = mp.connected;
+                    if (mp.active) {
+                        mh.mode = 4;
+                        mh.ally_score = mp.my_kills;
+                        mh.enemy_score = mp.peer_kills;
+                        mh.my_name = mp.my_name;
+                        mh.peer_name = mp.peer_name;
+                        mh.my_rank_tier = mp.my_rank_tier;
+                        mh.peer_rank_tier = mp.peer_rank_tier;
+                        mh.rtt_ms = mp.rtt_ms;
+                        mh.local_dead = mp.local_dead;
+                        mh.respawn_remaining = mp.respawn_remaining;
+                        last_bm_round = -1;
+                    } else {
+                        if (bm.roundNumber != last_bm_round) {
+                            last_bm_round = bm.roundNumber;
+                            bm_buy_banner_until = frame.drill_seconds + 3.0;
+                        }
+                        mh.mode = bm.mode;
+                        mh.round_number = bm.roundNumber;
+                        mh.round_phase = bm.roundPhase;
+                        mh.active_site = bm.activeSite;
+                        mh.has_site_c = bm.hasSiteC;
+                        mh.ally_score = bm.playerScore;
+                        mh.enemy_score = bm.botScore;
+                        mh.allies_alive = bm.allyAlive + (drill->round().health() > 0.0 ? 1 : 0);
+                        mh.allies_total = bm.allyCount + 1;
+                        mh.enemies_alive = bm.botsAlive;
+                        mh.enemies_total = bm.botCount;
+                        mh.rank_index = bm.rankIndex;
+                        mh.match_over = bm.matchOver;
+                        mh.match_winner = bm.matchWinner;
+                        mh.spike_planted = bm.spikePlanted;
+                        mh.spike_dropped = bm.spikeDropped;
+                        mh.planting = bm.planting;
+                        mh.defusing = bm.defusing;
+                        mh.can_defuse = bm.canDefuse;
+                        mh.spike_timer = bm.spikeTimerRemaining;
+                        mh.spike_fuse = bm.spikeFuseTotal;
+                        mh.plant_progress = bm.plantProgress;
+                        mh.defuse_progress = bm.defuseProgress;
+                        mh.round_end_remaining = bm.roundEndRemaining;
+                        mh.buy_banner_remaining = (bm.mode == 0 || bm.mode == 3)
+                            ? std::max(0.0, bm_buy_banner_until - frame.drill_seconds) : 0.0;
+                        mh.spike_pos = bm.spikePos;
+                        mh.site_a = bm.siteAPos;
+                        mh.site_b = bm.siteBPos;
+                        mh.site_c = bm.siteCPos;
+                        mh.buy_key = hud_keybind_label(menus->settings().binds, "buyMenu", "B");
+                        if (const int dvk = cheat_store.snapshot().kb_defuse.vk; dvk > 0) {
+                            char kbuf[32]{};
+                            const UINT scan = MapVirtualKeyW(static_cast<UINT>(dvk), MAPVK_VK_TO_VSC);
+                            if (scan && GetKeyNameTextA(static_cast<LONG>(scan << 16), kbuf, static_cast<int>(sizeof(kbuf))) > 0) {
+                                mh.defuse_key = kbuf;
+                            }
+                        }
+                    }
+                    // Keep training HUD chips hidden so match HUD never overlaps.
+                    frame.ingame_hud.web_chips.reset();
+                    frame.ingame_hud.waves.reset();
+                    frame.ingame_hud.show_scores = false;
+                } else {
+                    last_bm_round = -1;
+                    frame.ingame_hud.web_chips = chips;
+                }
             }
             frame.ingame_hud.web_minimap = host_minimap;
         }

@@ -8,8 +8,8 @@ const patch = require("./patch-update.js");
 const { releaseSource } = require("./update-release-source.cjs");
 const MAX_INSTALLER = 2 * 1024 * 1024 * 1024;
 const MANIFEST_NAME = "openVaim-manifest.json"; // patch-updater-v1 (scripts/build-update-pack.mjs)
-const INSTALLER_NAMES = ["openVaim-Setup.exe", "AimTrainer-Setup.exe"];
-const APP_EXE_NAMES = ["openvaim.exe", "aimtrainer.exe"]; // either marks an existing install folder
+const INSTALLER_NAMES = ["BlupBlup-Setup.exe", "openVaim-Setup.exe", "AimTrainer-Setup.exe"];
+const APP_EXE_NAMES = ["blupblup.exe", "openvaim.exe", "aimtrainer.exe"]; // either marks an existing install folder
 
 function version(value) {
   const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(value));
@@ -26,7 +26,7 @@ function parseRelease(data, current, source = releaseSource()) {
   // openVaim rename (12 Nov 2026): new releases ship openVaim-Setup.exe; AimTrainer-Setup.exe is still accepted
   // (1.3.0's updater only knows that name, so the first openVaim release uploads both).
   const uploaded = name => data.assets?.find(a => a.name === name && a.state === "uploaded");
-  const asset = uploaded(INSTALLER_NAMES[0]) || uploaded(INSTALLER_NAMES[1]);
+  const asset = uploaded(INSTALLER_NAMES[0]) || uploaded(INSTALLER_NAMES[1]) || uploaded(INSTALLER_NAMES[2]);
   const prefix = source.assets;
   if (!asset || !asset.browser_download_url?.startsWith(prefix) ||
       !Number.isSafeInteger(asset.size) || asset.size <= 0 || asset.size > MAX_INSTALLER ||

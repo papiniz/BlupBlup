@@ -204,6 +204,18 @@ contextBridge.exposeInMainWorld("__aimDesktop", {
     launch: (cfg) => ipcRenderer.invoke("blup:launch", cfg),
     stopHost: () => ipcRenderer.invoke("blup:stop-host"),
   },
+  blupCloud: {
+    status: () => ipcRenderer.invoke("blup:cloud:status"),
+    register: (payload) => ipcRenderer.invoke("blup:cloud:register", payload),
+    login: (payload) => ipcRenderer.invoke("blup:cloud:login", payload),
+    logout: () => ipcRenderer.invoke("blup:cloud:logout"),
+    friends: () => ipcRenderer.invoke("blup:cloud:friends"),
+    addFriend: (u) => ipcRenderer.invoke("blup:cloud:addFriend", u),
+    inviteFriend: (p) => ipcRenderer.invoke("blup:cloud:inviteFriend", p),
+    servers: () => ipcRenderer.invoke("blup:cloud:servers"),
+    matchResult: (r) => ipcRenderer.invoke("blup:cloud:matchResult", r),
+    releases: () => ipcRenderer.invoke("blup:cloud:releases"),
+  },
 });
 
 const shellInfo = ipcRenderer.sendSync("aim:shell:info");

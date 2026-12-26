@@ -461,7 +461,9 @@ struct BotMatchStatus {
     int matchWinner = 0; // 0 = ongoing, 1 = Player/CT, 2 = Bots/T
     int playerDeaths = 0;
     Vec3 spikePos{};
+    double carrierYaw = 0.0;
     double spikeTimerRemaining = 0.0;
+    double spikeFuseTotal = 45.0;
     double plantProgress = 0.0;
     double defuseProgress = 0.0;
     double roundEndRemaining = 0.0;
@@ -469,6 +471,8 @@ struct BotMatchStatus {
     std::uint32_t planterBotId = 0;
     Vec3 siteAPos{};
     Vec3 siteBPos{};
+    Vec3 siteCPos{};
+    bool hasSiteC = false;
 };
 
 struct NetworkPeerSnapshot {

@@ -1,5 +1,6 @@
 #include "drill_runtime.hpp"
 #include "drill_record.hpp"
+#include "site_zones_data.hpp"
 #include "weapon_model.hpp"
 #include "av/sim/raze_anim.hpp"
 #include "av/sim/route_planner.hpp"
@@ -207,6 +208,10 @@ struct DrillRound::State {
         Vec3 midPoint{};
         Vec3 siteA{};
         Vec3 siteB{};
+        Vec3 siteC{};
+        std::span<const detail::SiteCellXZ> cellsA{};
+        std::span<const detail::SiteCellXZ> cellsB{};
+        std::span<const detail::SiteCellXZ> cellsC{};
     };
     BotMatchConfig botMatchCfg{};
     BotMatchStatus botMatchStatus{};
@@ -223,7 +228,9 @@ struct DrillRound::State {
     std::optional<RouteGrid> csGrid{};
     ReverseField csFieldA{};
     ReverseField csFieldB{};
+    ReverseField csFieldC{};
     ReverseField csFieldMid{};
+    Vec3 csPlantSpot{};
     bool csHasPendingPlayerSpawn = false;
     Vec3 csPendingPlayerSpawn{};
     double csPendingPlayerYaw = 0.0;
@@ -4659,6 +4666,9 @@ struct DrillRound::State {
 
     Vec3 snap_cs_ground(Vec3 pos, double upProbe = 1.8) const
     {
+        if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z)) {
+            return {0.0, 0.0, 0.0};
+        }
         const Vec3 probe{pos.x, pos.y + upProbe, pos.z};
         if (const auto hit = collision.ray_hit(probe, {0.0, -1.0, 0.0}, upProbe + 14.0, 0.55)) {
             pos.y = probe.y - *hit;
@@ -4736,6 +4746,63 @@ struct DrillRound::State {
         csSites.midPoint = snap_cs_ground(csSites.midPoint, 2.4);
         csSites.siteA = snap_cs_ground(csSites.siteA, 1.5);
         csSites.siteB = snap_cs_ground(csSites.siteB, 1.5);
+        csSites.siteC = {};
+        csSites.cellsA = {};
+        csSites.cellsB = {};
+        csSites.cellsC = {};
+        for (const auto& z : detail::kMinimapSiteZones) {
+            if (mapId == z.map_id) {
+                if (!z.a.cells.empty()) {
+                    csSites.cellsA = z.a.cells;
+                    csSites.siteA = snap_cs_ground({z.a.center[0], z.a.center[1], z.a.center[2]}, 1.5);
+                }
+                if (!z.b.cells.empty()) {
+                    csSites.cellsB = z.b.cells;
+                    csSites.siteB = snap_cs_ground({z.b.center[0], z.b.center[1], z.b.center[2]}, 1.5);
+                }
+                if (!z.c.cells.empty()) {
+                    csSites.cellsC = z.c.cells;
+                    csSites.siteC = snap_cs_ground({z.c.center[0], z.c.center[1], z.c.center[2]}, 1.5);
+                }
+                break;
+            }
+        }
+    }
+
+    [[nodiscard]] bool in_cs_plant_zone(char site, const Vec3& pos) const
+    {
+        const Vec3 center = site == 'C' && !csSites.cellsC.empty() ? csSites.siteC
+            : site == 'B' ? csSites.siteB : csSites.siteA;
+        if (std::abs(pos.y - center.y) > 4.2) return false;
+        const auto cells = site == 'C' ? csSites.cellsC
+            : site == 'B' ? csSites.cellsB : csSites.cellsA;
+        if (cells.empty()) {
+            return std::hypot(pos.x - center.x, pos.z - center.z) <= 4.5;
+        }
+        for (const auto& c : cells) {
+            if (std::hypot(pos.x - static_cast<double>(c.x), pos.z - static_cast<double>(c.z)) <= 1.05) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    [[nodiscard]] Vec3 pick_cs_plant_spot(char site, int roundNum) const
+    {
+        const Vec3 center = site == 'C' && !csSites.cellsC.empty() ? csSites.siteC
+            : site == 'B' ? csSites.siteB : csSites.siteA;
+        const auto cells = site == 'C' ? csSites.cellsC
+            : site == 'B' ? csSites.cellsB : csSites.cellsA;
+        if (cells.empty()) return center;
+        const std::size_t start = static_cast<std::size_t>(std::max(0, roundNum * 31 + 7)) % cells.size();
+        for (std::size_t k = 0; k < cells.size(); ++k) {
+            const auto& c = cells[(start + k * 7) % cells.size()];
+            const Vec3 cand = snap_cs_ground({static_cast<double>(c.x), center.y, static_cast<double>(c.z)}, 1.6);
+            if (!collision.overlaps_capsule(cand + Vec3{0.0, 0.92, 0.0}, 0.42, 0.42)) {
+                return cand;
+            }
+        }
+        return center;
     }
 
     void ensure_cs_nav()
@@ -4745,13 +4812,15 @@ struct DrillRound::State {
         csGrid.reset();
         csFieldA = {};
         csFieldB = {};
+        csFieldC = {};
         csFieldMid = {};
         if (collision.triangle_count() == 0) {
             return;
         }
-        const std::array<Vec3, 8> pts{
+        std::array<Vec3, 9> pts{
             csSites.ctSpawn, csSites.tSpawn, csSites.atkMid, csSites.atkAlt,
-            csSites.midPoint, csSites.siteA, csSites.siteB, player.position};
+            csSites.midPoint, csSites.siteA, csSites.siteB,
+            csSites.cellsC.empty() ? csSites.siteB : csSites.siteC, player.position};
         RouteBounds bounds{};
         bounds.minX = bounds.maxX = pts[0].x;
         bounds.minY = bounds.maxY = pts[0].y;
@@ -4793,6 +4862,14 @@ struct DrillRound::State {
             if (nB >= 0) {
                 const std::array<int, 1> sb{nB};
                 csFieldB = build_reverse_field(*csGrid, sb);
+            }
+            if (!csSites.cellsC.empty()) {
+                int nC = csGrid->nearest(csSites.siteC, 6.0, 3.0, 4.0);
+                if (nC < 0) nC = csGrid->closest(csSites.siteC);
+                if (nC >= 0) {
+                    const std::array<int, 1> sc{nC};
+                    csFieldC = build_reverse_field(*csGrid, sc);
+                }
             }
             int nM = csGrid->nearest(csSites.midPoint, 6.0, 3.0, 4.0);
             if (nM < 0) nM = csGrid->closest(csSites.midPoint);
@@ -5069,7 +5146,12 @@ struct DrillRound::State {
         botMatchStatus.roundPhase = 0;
         if (botMatchCfg.targetSite == 1) botMatchStatus.activeSite = 'A';
         else if (botMatchCfg.targetSite == 2) botMatchStatus.activeSite = 'B';
-        else botMatchStatus.activeSite = (botMatchStatus.roundNumber % 2 == 1) ? 'A' : 'B';
+        else if (!csSites.cellsC.empty()) {
+            const int rMod = (botMatchStatus.roundNumber - 1) % 3;
+            botMatchStatus.activeSite = rMod == 0 ? 'A' : (rMod == 1 ? 'B' : 'C');
+        } else {
+            botMatchStatus.activeSite = (botMatchStatus.roundNumber % 2 == 1) ? 'A' : 'B';
+        }
 
         botMatchStatus.spikePlanted = false;
         botMatchStatus.spikeDropped = false;
@@ -5077,6 +5159,7 @@ struct DrillRound::State {
         botMatchStatus.defusing = false;
         botMatchStatus.planting = false;
         botMatchStatus.spikeTimerRemaining = botMatchCfg.spikeFuseSeconds;
+        botMatchStatus.spikeFuseTotal = botMatchCfg.spikeFuseSeconds;
         botMatchStatus.plantProgress = 0.0;
         botMatchStatus.defuseProgress = 0.0;
         botMatchStatus.roundEndRemaining = 0.0;
@@ -5084,6 +5167,9 @@ struct DrillRound::State {
         botMatchStatus.planterBotId = 0;
         botMatchStatus.siteAPos = csSites.siteA;
         botMatchStatus.siteBPos = csSites.siteB;
+        botMatchStatus.siteCPos = csSites.siteC;
+        botMatchStatus.hasSiteC = !csSites.cellsC.empty();
+        csPlantSpot = pick_cs_plant_spot(botMatchStatus.activeSite, botMatchStatus.roundNumber);
 
         for (int i = 0; i < n; ++i) {
             csBotFireCd[i] = 0.15;
@@ -5245,8 +5331,11 @@ struct DrillRound::State {
             }
         }
 
-        const Vec3 targetSitePos = (botMatchStatus.activeSite == 'A') ? csSites.siteA : csSites.siteB;
-        const ReverseField* siteField = (botMatchStatus.activeSite == 'A') ? &csFieldA : &csFieldB;
+        const Vec3 targetSitePos = (botMatchStatus.activeSite == 'C' && botMatchStatus.hasSiteC) ? csSites.siteC
+            : (botMatchStatus.activeSite == 'A') ? csSites.siteA : csSites.siteB;
+        const Vec3 plantGoalPos = (csPlantSpot != Vec3{}) ? csPlantSpot : targetSitePos;
+        const ReverseField* siteField = (botMatchStatus.activeSite == 'C' && botMatchStatus.hasSiteC) ? &csFieldC
+            : (botMatchStatus.activeSite == 'A') ? &csFieldA : &csFieldB;
         const Capsule botCapsule{0.42, 0.90, 0.45, 0.55};
         int aliveCount = 0;
         bool plantingThisTick = false;
@@ -5320,6 +5409,7 @@ struct DrillRound::State {
                                     && !botMatchStatus.spikeDropped && bot.view.id == botMatchStatus.carrierBotId);
             if (isCarrier) {
                 botMatchStatus.spikePos = bot.view.position;
+                botMatchStatus.carrierYaw = bot.view.yaw;
             }
 
             Vec3 goal = targetSitePos;
@@ -5348,7 +5438,7 @@ struct DrillRound::State {
             } else if (botMatchStatus.spikeDropped) {
                 goal = botMatchStatus.spikePos;
             } else if (isCarrier) {
-                goal = targetSitePos;
+                goal = plantGoalPos;
                 activeField = siteField;
             } else {
                 const int lane = i % 3;
@@ -5385,9 +5475,9 @@ struct DrillRound::State {
             bool thisPlanting = false;
             const double distPlayer = glm::length(bot.view.position - player.position);
             if (isCarrier && botMatchCfg.botsPlantSpike) {
-                const double dSite = std::hypot(bot.view.position.x - targetSitePos.x,
-                                                bot.view.position.z - targetSitePos.z);
-                if (dSite <= 2.6 && (!seesPlayerNow || distPlayer > 12.0 || botMatchStatus.plantProgress > 0.25)) {
+                // Plant anywhere inside the minimap yellow site zone!
+                const bool insideYellowSite = in_cs_plant_zone(botMatchStatus.activeSite, bot.view.position);
+                if (insideYellowSite && (!seesPlayerNow || distPlayer > 11.0 || botMatchStatus.plantProgress > 0.25)) {
                     thisPlanting = true;
                     plantingThisTick = true;
                     botMatchStatus.planting = true;
