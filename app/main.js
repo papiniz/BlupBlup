@@ -2235,7 +2235,7 @@ app.whenReady().then(async () => {
     meta = {};
   }
   if (!isDir(OUT)) {
-    dialog.showErrorBox("openVaim", `The game files are missing:\n${OUT}`);
+    dialog.showErrorBox("BlupBlup", `The game files are missing:\n${OUT}`);
     app.quit();
     return;
   }
@@ -2259,9 +2259,9 @@ app.whenReady().then(async () => {
       ? `Port ${PORT} is already in use by another program.\n\nClose it (for example a running aim_offline.py) and start AimTrainer again, or start it on another port with --port=<number> (for example --port=8001). Settings and training history are saved per port, and Discord sign-in for the Community Workshop only works on the usual port.`
       : err && err.code === "EACCES"
       // odd-pcs-v1: Hyper-V, WSL and Docker make Windows reserve port ranges that can include ours.
-      ? `Windows does not let openVaim use port ${PORT}. This usually happens when Hyper-V, WSL, Docker or a VPN has reserved it.\n\nRestart your PC and start openVaim again. If it still happens, open Command Prompt as administrator and run these two lines, then start openVaim:\nnet stop winnat\nnet start winnat`
+      ? `Windows does not let BlupBlup use port ${PORT}. This usually happens when Hyper-V, WSL, Docker or a VPN has reserved it.\n\nRestart your PC and start BlupBlup again. If it still happens, open Command Prompt as administrator and run these two lines, then start BlupBlup:\nnet stop winnat\nnet start winnat`
       : `Could not start the local game server on port ${PORT}:\n${err && err.message}`;
-    dialog.showErrorBox("openVaim", msg);
+    dialog.showErrorBox("BlupBlup", msg);
     app.quit();
     return;
   }

@@ -49,7 +49,7 @@ async function loadPrevious() {
   if (prevArg === "none") return null;
   let text;
   if (prevArg === "latest") {
-    const api = await fetch("https://api.github.com/repos/unkwsr/open-aim/releases/latest", { headers: { "User-Agent": "openVaim-release" } });
+    const api = await fetch("https://api.github.com/repos/papiniz/BlupBlup/releases/latest", { headers: { "User-Agent": "BlupBlup-release" } });
     if (!api.ok) throw new Error("GitHub API " + api.status);
     const rel = await api.json();
     const asset = rel.assets?.find(a => a.name === "openVaim-manifest.json");

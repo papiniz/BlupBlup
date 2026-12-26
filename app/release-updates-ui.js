@@ -37,7 +37,7 @@
     panel = document.createElement("div"); panel.className = "aim-update-shade";
     panel.previousFocus = document.activeElement;
     panel.innerHTML = `<section role="dialog" aria-modal="true" aria-labelledby="aim-update-title" class="aim-update-panel">
-      <header><h2 id="aim-update-title">openVaim updates</h2><button type="button" data-close aria-label="Close">×</button></header>
+      <header><h2 id="aim-update-title">BlupBlup updates</h2><button type="button" data-close aria-label="Close">×</button></header>
       <p data-version></p><p data-description></p>
       <div class="aim-update-notes" data-notes hidden></div>
       <div data-folder><label>Installation folder</label><div class="aim-update-folder"><output></output><button type="button" data-browse>Change folder…</button></div>
@@ -66,8 +66,8 @@
     const busy = ["downloading", "installing", "checking", "checking-files"].includes(state.status);
     panel.querySelector("[data-version]").textContent = `Installed version: ${state.currentVersion}${state.release ? ` · Available: ${state.release.version}` : ""}`;
     panel.querySelector("[data-description]").textContent = state.supported
-      ? "Updates come from published releases on the official open-aim GitHub repository. Installing closes the app and opens the new version."
-      : "Portable and development builds can check for updates here. Download their replacement from the official releases page. In-app installation is available in the installed Windows app.";
+      ? "Updates come from published releases on the official papiniz/BlupBlup GitHub repository. Installing closes the app and opens the new version."
+      : "Portable and development builds can check for updates here. Download their replacement from github.com/papiniz/BlupBlup/releases.";
     const notes = panel.querySelector("[data-notes]");
     const body = state.release && state.release.notes;
     notes.hidden = !body;
@@ -80,7 +80,7 @@
     panel.querySelector("[role=status]").textContent = state.error || ({ checking: "Checking GitHub…", latest: "No newer release is available.", "checking-files": `Checking installed files… ${state.progress}%`,
       // patch-updater-v1: quick updates only download the changed files
       downloading: state.updateKind === "patch" ? `Downloading changed files (${megabytes(state.downloadBytes)})… ${state.progress}%` : `Downloading and verifying installer… ${state.progress}%`,
-      installing: state.updateKind === "patch" ? "Applying the update. openVaim will restart in a moment." : "Opening the installer. openVaim will close to finish updating." }[state.status] || "");
+      installing: state.updateKind === "patch" ? "Applying the update. BlupBlup will restart in a moment." : "Opening the installer. BlupBlup will close to finish updating." }[state.status] || "");
     const actions = panel.querySelector(".aim-update-actions");
     // Leave focused action buttons intact when download progress changes.
     const mode = `${state.status}:${!!state.release}:${state.supported}`;
@@ -104,7 +104,7 @@
     const waiting = state?.status === "available" ? state.release?.version : state?.pendingVersion;
     document.documentElement.toggleAttribute("data-aim-update-available", !!waiting);
     const updatesButton = document.querySelector(".es-bar-updates");
-    const title = waiting ? `openVaim ${waiting} is available` : "Check for updates";
+    const title = waiting ? `BlupBlup ${waiting} is available` : "Check for updates";
     if (updatesButton && updatesButton.title !== title) updatesButton.title = title;
     if (state?.status !== "available" || dismissed || panel) { toast?.remove(); toast = null; return; }
     const lobby = document.querySelector(".hall-root");
@@ -112,7 +112,7 @@
         document.querySelector('[role="dialog"], .hall-dialog, .es-tool-shade, .es-startup, .al-wkload, .aim-loading-compact, .al-aimlab-root')) { toast?.remove(); toast = null; return; }
     if (toast) return;
     toast = document.createElement("aside"); toast.className = "aim-update-toast"; toast.setAttribute("aria-label", "Update available");
-    const text = document.createElement("p"); text.textContent = `openVaim ${state.release.version} is available.`;
+    const text = document.createElement("p"); text.textContent = `BlupBlup ${state.release.version} is available.`;
     // update-prompt-v1: asked on every launch. "Update now" starts the download + install right away in the
     // installed app (the panel shows progress); portable / dev builds get the panel with the GitHub link.
     // "Cancel" hides it until the next launch; the "!" on the Updates button stays.

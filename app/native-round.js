@@ -279,12 +279,12 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
     // "Preparation failed", so a Windows message box says what happened (once per session).
     if (!available()) {
       if (!PACKAGED) throw new Error("native engine not built");
-      const msg = `aimval-engine.exe is missing from\n${path.dirname(EXE)}\n\nThe install is incomplete. Please run openVaim-Setup.exe again (your settings and scores are kept). If it happens again, tell us on Discord or GitHub.`;
+      const msg = `aimval-engine.exe is missing from\n${path.dirname(EXE)}\n\nThe BlupBlup install is incomplete. Please download the latest BlupBlup.exe release (your settings and scores are kept).`;
       if (!missingShown) {
         missingShown = true;
         const { dialog } = require("electron");
         const win = getWindow();
-        dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: "warning", title: "openVaim", message: "The game engine is missing", detail: msg,
+        dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: "warning", title: "BlupBlup", message: "The game engine is missing", detail: msg,
           buttons: ["OK"], noLink: true }).catch(() => {});
       }
       throw new Error(msg);

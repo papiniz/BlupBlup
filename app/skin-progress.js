@@ -12,7 +12,7 @@ function create(BrowserWindow) {
   }
   const timer = setTimeout(() => {
     win = new BrowserWindow({ width: 430, height: 196, resizable: false, show: false,
-      autoHideMenuBar: true, backgroundColor: "#10151c", title: "openVaim",
+      autoHideMenuBar: true, backgroundColor: "#10151c", title: "BlupBlup",
       webPreferences: { preload: path.join(__dirname, "skin-progress-preload.cjs"), nodeIntegration: false, contextIsolation: true, sandbox: true } });
     function skip(event) {
       if (finished) return;
@@ -32,7 +32,7 @@ function create(BrowserWindow) {
       paint();
     });
     win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html>
-      <meta charset="utf-8"><title>openVaim</title><style>
+      <meta charset="utf-8"><title>BlupBlup</title><style>
       body{margin:22px;background:#10151c;color:#f4f6fb;font:14px 'Segoe UI',sans-serif}
       strong{font-size:18px}p{color:#bcc9d9;margin:12px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       div{height:4px;background:#303843}i{display:block;height:100%;background:#ff4655}

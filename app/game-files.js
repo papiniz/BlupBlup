@@ -14,7 +14,6 @@ const patch = require("./patch-update");
 // Folders under resources/ that the setup leaves out (the build filters and content-list.mjs use the same list).
 const CONTENT_ROOTS = ["site/aim-maps", "site/aim-viewmodel", "native/assets-local"];
 const RELEASE_PREFIX = require("./update-release-source.cjs").releaseSource().assets;
-const FALLBACK_PREFIX = "https://github.com/unkwsr/open-aim/releases/download/";
 const RETRIES = 4;
 const STALL_MS = 60 * 1000;
 
@@ -37,31 +36,20 @@ function missingFiles(resources, list) {
 }
 
 async function fetchManifest(version, fetchImpl, signal) {
-  let prefix = RELEASE_PREFIX;
-  let response = await fetchImpl(`${prefix}v${version}/openVaim-manifest.json`, { signal });
-  if (!response.ok && response.status === 404 && fetchImpl === globalThis.fetch && prefix !== FALLBACK_PREFIX) {
-    const fb = await fetchImpl(`${FALLBACK_PREFIX}v${version}/openVaim-manifest.json`, { signal }).catch(() => null);
-    if (fb && fb.ok) {
-      prefix = FALLBACK_PREFIX;
-      response = fb;
-    }
-  }
+  const response = await fetchImpl(`${RELEASE_PREFIX}v${version}/openVaim-manifest.json`, { signal });
   if (!response.ok) throw Object.assign(new Error(`The game files for ${version} are not on GitHub yet (${response.status}).`), { kind: "not-published", status: response.status });
-  const parsed = patch.parseManifest(JSON.parse(Buffer.from(await response.arrayBuffer()).toString("utf8")), version);
-  parsed.__prefix = prefix;
-  return parsed;
+  return patch.parseManifest(JSON.parse(Buffer.from(await response.arrayBuffer()).toString("utf8")), version);
 }
 
 // Download every missing file. onProgress({ done, total, file }) in bytes of the download.
 // parallel-download-v1: each range comes in pieces over several connections (patch-update.js downloadRanges).
 async function download({ version, resources, missing, fetchImpl = globalThis.fetch, signal, onProgress = () => {} }) {
   const manifest = await fetchManifest(version, fetchImpl, signal);
-  const activePrefix = manifest.__prefix || RELEASE_PREFIX;
   const byPath = new Map(manifest.files.map(f => [f.path, f]));
   const entries = [];
   for (const m of missing) {
     const f = byPath.get(m.path);
-    if (!f || f.size !== m.size) throw new Error(`GitHub has no matching copy of ${m.path}. Please reinstall openVaim.`);
+    if (!f || f.size !== m.size) throw new Error(`GitHub (${RELEASE_PREFIX}) has no matching copy of ${m.path}. Please download the latest BlupBlup release.`);
     entries.push(f);
   }
   const total = entries.reduce((n, f) => n + f.length, 0);
@@ -71,7 +59,7 @@ async function download({ version, resources, missing, fetchImpl = globalThis.fe
   try {
     await patch.downloadRanges(patch.groupRanges(entries), {
       fetchImpl, signal, tries: RETRIES, stallMs: STALL_MS,
-      urlFor: (range) => `${activePrefix}${range.tag}/openVaim-pack-${range.part}.bin`,
+      urlFor: (range) => `${RELEASE_PREFIX}${range.tag}/openVaim-pack-${range.part}.bin`,
       checkResponse: (response) => {
         if (response.status !== 206) throw Object.assign(new Error(`GitHub answered ${response.status} for a game file.`), { kind: "server", status: response.status });
       },
@@ -93,40 +81,40 @@ async function download({ version, resources, missing, fetchImpl = globalThis.fe
 // game-files-window-v2 (17 Dec 2026, user: "looks like a virus"): logo + version, sizes, speed and time left,
 // plain-language notices instead of raw errors, and a line on where the files come from and that they are checked.
 function page({ version, icon }) {
-  return `<!doctype html><html><head><meta charset="utf-8"><title>openVaim</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>BlupBlup</title><style>
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#0f1923;color:#ece8e1;font:14px "Segoe UI Variable Text","Segoe UI",sans-serif;user-select:none;cursor:default}
+html,body{margin:0;height:100%;overflow:hidden;background:#090e18;color:#e6eef8;font:14px "Segoe UI Variable Text","Segoe UI",sans-serif;user-select:none;cursor:default}
 main{height:100%;display:flex;flex-direction:column;padding:22px 26px 20px}
 header{display:flex;align-items:center;gap:10px;margin-bottom:18px}
-header img{width:26px;height:26px}header b{font-size:15px;font-weight:600;letter-spacing:.02em}
-header span{margin-left:auto;font-size:12px;color:#8b97a3;border:1px solid #2a3642;border-radius:10px;padding:2px 9px}
-h1{margin:0 0 6px;font-size:19px;font-weight:600}
-p{margin:0;color:#aab3bc;line-height:1.45;font-size:13px}
+header b{font-size:15px;font-weight:700;letter-spacing:.03em;color:#f1f7ff}
+header span{margin-left:auto;font-size:12px;color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);background:rgba(56,189,248,0.08);border-radius:10px;padding:2px 9px}
+h1{margin:0 0 6px;font-size:19px;font-weight:700;color:#fff}
+p{margin:0;color:#94a3b8;line-height:1.45;font-size:13px}
 .prog{margin-top:20px}
 .top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
-#n{color:#ece8e1;font-size:13px}#pc{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
-.bar{height:6px;background:#22303c;border-radius:3px;overflow:hidden;position:relative}
-.bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#ff4655;border-radius:3px;transition:width .3s ease}
-.bar.paused i{background:#5c6670}.bar.busy i{width:30%!important;animation:slide 1.2s ease-in-out infinite}
+#n{color:#e2e8f0;font-size:13px}#pc{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:#38bdf8}
+.bar{height:6px;background:#162235;border-radius:3px;overflow:hidden;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#0284c7;border-radius:3px;transition:width .3s ease}
+.bar.paused i{background:#475569}.bar.busy i{width:30%!important;animation:slide 1.2s ease-in-out infinite}
 @keyframes slide{0%{left:-30%}100%{left:100%}}
-.sub{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:#8b97a3;font-variant-numeric:tabular-nums;min-height:16px}
-.note{margin-top:16px;background:#17232e;border:1px solid #263440;border-left:3px solid #f0b232;border-radius:4px;padding:10px 12px}
-.note[hidden]{display:none}.note b{display:block;font-size:13px;font-weight:600;margin-bottom:3px}
-.note div{font-size:12.5px;color:#aab3bc;line-height:1.4}.note small{display:block;margin-top:5px;font:11px Consolas,monospace;color:#6c7884;overflow-wrap:anywhere}
+.sub{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:#94a3b8;font-variant-numeric:tabular-nums;min-height:16px}
+.note{margin-top:16px;background:#111a2b;border:1px solid rgba(148,163,184,0.18);border-left:3px solid #f0b232;border-radius:6px;padding:10px 12px}
+.note[hidden]{display:none}.note b{display:block;font-size:13px;font-weight:600;margin-bottom:3px;color:#f8fafc}
+.note div{font-size:12.5px;color:#cbd5e1;line-height:1.4}.note small{display:block;margin-top:5px;font:11px Consolas,monospace;color:#64748b;overflow-wrap:anywhere}
 footer{margin-top:auto;display:flex;align-items:center;gap:10px}
 .trust{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#7d8995;line-height:1.3;margin-right:auto;max-width:300px}
 .trust svg{flex:none}
-button{border:0;padding:8px 18px;white-space:nowrap;flex:none;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border-radius:3px;color:#fff;background:#ff4655}
-button:hover{filter:brightness(1.08)}button.alt{background:#24313d;color:#d6dbe0}button[hidden]{display:none}
+button{border:0;padding:8px 18px;white-space:nowrap;flex:none;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border-radius:5px;color:#fff;background:#0284c7}
+button:hover{filter:brightness(1.1)}button.alt{background:#1e293b;color:#cbd5e1}button[hidden]{display:none}
 </style></head><body><main>
-<header>${icon ? `<img src="${icon}" alt="">` : ""}<b>openVaim</b><span>Version ${version}</span></header>
-<h1 id="t">Setting up openVaim</h1>
-<p>Downloading maps, agents and skins. This happens once; later updates only download what changed.</p>
+<header><svg width="24" height="24" viewBox="0 0 36 36"><circle cx="14" cy="22" r="9.5" fill="#38bdf8"/><circle cx="25" cy="11.5" r="6" fill="#7dd3fc"/></svg><b>BlupBlup</b><span>v${version}</span></header>
+<h1 id="t">Setting up BlupBlup</h1>
+<p>Downloading BlupBlup maps, agents and weapon assets. Saved permanently on this PC so future launches open immediately.</p>
 <div class="prog"><div class="top"><span id="n">Checking installed files…</span><span id="pc"></span></div>
 <div class="bar busy" id="bar"><i id="b"></i></div><div class="sub"><span id="z"></span><span id="s"></span></div></div>
 <div class="note" id="e" hidden><b id="et"></b><div id="ed"></div><small id="ex"></small></div>
-<footer><div class="trust"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7d8995" stroke-width="2"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
-<span>From the official openVaim release on GitHub. Every file is checked before it is saved.</span></div>
+<footer><div class="trust"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+<span>Official BlupBlup release (papiniz/BlupBlup). Every file is SHA-256 checked before saving.</span></div>
 <button id="a" hidden>Restart as admin</button><button id="r" hidden>Try again</button><button class="alt" id="q" title="Your progress is saved">Close</button></footer>
 </main><script>
 const $=id=>document.getElementById(id);
@@ -165,12 +153,12 @@ function explain(err, version) {
   // write-retry-v1: disk errors (no write permission, locked file, full disk) used to show as "Can't reach the
   // download server". Local file errors carry a path/syscall; network ones arrive as "fetch failed" + cause.
   if (err?.kind === "no-write" || (!err?.cause && (err?.path || err?.syscall) && ["EPERM", "EACCES"].includes(code))) return {
-    title: "openVaim can't save files in its folder",
-    body: "Windows blocked writing to the install folder (often Program Files). Press Restart as admin to download the files once; after that openVaim starts normally.",
+    title: "BlupBlup can't save files in its folder",
+    body: "Windows blocked writing to the install folder. Press Restart as admin to download the files once; after that BlupBlup starts normally.",
     detail: [code, err?.path].filter(Boolean).join(" ") || msg, admin: true };
   if (!err?.cause && (err?.path || err?.syscall) && ["EBUSY", "ENOSPC"].includes(code)) return {
     title: code === "ENOSPC" ? "Your disk is full" : "A file is in use by another program",
-    body: code === "ENOSPC" ? "The game files need about 15 GB free. Free some space, then press Try again."
+    body: code === "ENOSPC" ? "The game files need about 3 GB free. Free some space, then press Try again."
       : "Often an antivirus scan. Wait a moment, then press Try again. Everything downloaded so far is kept.",
     detail: [code, err?.path].filter(Boolean).join(" ") };
   if (msg === "fetch failed" || (code && !err?.syscall)) return { title: "Can't reach the download server",
@@ -181,45 +169,56 @@ function explain(err, version) {
     body: "It was not saved. Press Try again to download it again." };
   if (err?.kind === "server") return { title: "The download server had a problem",
     body: "Please try again in a moment. Everything downloaded so far is kept.", detail: `HTTP ${err.status}` };
-  if (/no matching copy|reinstall/i.test(msg)) return { title: "This install doesn't match the download",
-    body: "Please download the latest openVaim setup and run it again.", detail: msg };
+  if (/no matching copy|reinstall/i.test(msg)) return { title: "This build doesn't match the GitHub release pack",
+    body: "Please download the latest BlupBlup.exe release from github.com/papiniz/BlupBlup/releases and run it again.", detail: msg };
   return { title: "The download stopped", body: "Press Try again. Everything downloaded so far is kept.", detail: msg };
 }
 
-function iconData() {
-  try { return "data:image/x-icon;base64," + asarFs.readFileSync(path.join(__dirname, "build", "icon.ico")).toString("base64"); }
-  catch { return ""; }
+function linkCachedRoots(cacheRoot, resources) {
+  for (const relRoot of CONTENT_ROOTS) {
+    const src = path.join(cacheRoot, ...relRoot.split("/"));
+    const dst = path.join(resources, ...relRoot.split("/"));
+    if (!fs.existsSync(src) || fs.existsSync(dst)) continue;
+    try {
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.symlinkSync(src, dst, "junction");
+    } catch {}
+  }
 }
 
-// Installed game only: resolves { close } once every listed file is present (the caller closes the window after
-// its own window is up, so "all windows closed" never quits the app in between); quits if the player closes it.
 function ensure({ app, BrowserWindow, ipcMain, resources = process.resourcesPath, fetchImpl = globalThis.fetch }) {
   const list = readList(path.join(__dirname, "content-list.json"));
   const none = { close() {} };
-  if (!list) return Promise.resolve(none); // a build without the list carries its files itself
-  // Leftovers of a download cut off mid-write.
-  for (const root of CONTENT_ROOTS) removeParts(path.join(resources, ...root.split("/")));
-  let missing = missingFiles(resources, list);
-  if (!missing.length) return Promise.resolve(none);
+  if (!list) return Promise.resolve(none);
+  const isTempPortable = Boolean(app?.isPackaged && (process.env.PORTABLE_EXECUTABLE_FILE || path.resolve(resources).toLowerCase().includes(`${path.sep}temp${path.sep}`)));
+  const storeRoot = isTempPortable ? path.join(app.getPath("userData"), "blup-content") : resources;
+  if (isTempPortable) linkCachedRoots(storeRoot, resources);
+  for (const root of CONTENT_ROOTS) removeParts(path.join(storeRoot, ...root.split("/")));
+  let missing = missingFiles(storeRoot, list);
+  if (!missing.length) {
+    if (isTempPortable) linkCachedRoots(storeRoot, resources);
+    return Promise.resolve(none);
+  }
   return new Promise((resolve) => {
     let finished = false, controller = null;
     const version = app.getVersion();
     const win = new BrowserWindow({ width: 560, height: 390, useContentSize: true, resizable: false, maximizable: false,
-      fullscreenable: false, minimizable: true, title: "openVaim setup", backgroundColor: "#0f1923", autoHideMenuBar: true,
+      fullscreenable: false, minimizable: true, title: "BlupBlup Setup", backgroundColor: "#090e18", autoHideMenuBar: true,
       show: false, icon: path.join(__dirname, "build", "icon.ico"),
       webPreferences: { preload: path.join(__dirname, "game-files-preload.js"), sandbox: true, contextIsolation: true } });
     const send = (state) => { if (!win.isDestroyed()) win.webContents.send("game-files:state", state); };
     const run = async () => {
       controller = new AbortController();
       send({ status: "checking" });
-      missing = missingFiles(resources, list);
+      missing = missingFiles(storeRoot, list);
       try {
-        if (missing.length) canWrite(resources);
+        if (missing.length) canWrite(storeRoot);
         if (missing.length) send({ status: "connecting" });
-        if (missing.length) await download({ version, resources, missing, fetchImpl, signal: controller.signal,
+        if (missing.length) await download({ version, resources: storeRoot, missing, fetchImpl, signal: controller.signal,
           onProgress: ({ done, total }) => send({ status: "downloading", done, total }) });
-        missing = missingFiles(resources, list);
+        missing = missingFiles(storeRoot, list);
         if (missing.length) throw new Error(`${missing.length} game files are still missing. Please try again.`);
+        if (isTempPortable) linkCachedRoots(storeRoot, resources);
         finished = true;
         resolve({ close() { if (!win.isDestroyed()) win.close(); } });
       } catch (err) {
@@ -229,8 +228,6 @@ function ensure({ app, BrowserWindow, ipcMain, resources = process.resourcesPath
     };
     const onRetry = (event) => { if (event.sender === win.webContents && !controller) run(); };
     const onQuit = (event) => { if (event.sender === win.webContents) win.close(); };
-    // admin-restart-v1 (18 Dec 2026): players fixed the EPERM download by running as admin; do it for them.
-    // The single-instance lock is released first so the elevated copy can start; if UAC is declined the window stays.
     const onAdmin = (event) => {
       if (event.sender !== win.webContents || controller) return;
       const quote = (s) => "'" + String(s).replace(/'/g, "''") + "'";
@@ -243,7 +240,7 @@ function ensure({ app, BrowserWindow, ipcMain, resources = process.resourcesPath
           if (!err) { win.destroy(); app.quit(); return; }
           app.requestSingleInstanceLock();
           send({ status: "error", title: "Admin restart was cancelled", admin: true,
-            body: "openVaim needs permission once to save its game files in this folder. Press Restart as admin and choose Yes." });
+            body: "BlupBlup needs permission once to save its game files in this folder. Press Restart as admin and choose Yes." });
         });
     };
     ipcMain.on("game-files:retry", onRetry);
