@@ -216,6 +216,12 @@ contextBridge.exposeInMainWorld("__aimDesktop", {
     matchResult: (r) => ipcRenderer.invoke("blup:cloud:matchResult", r),
     releases: () => ipcRenderer.invoke("blup:cloud:releases"),
   },
+  blupIdm: {
+    status: () => ipcRenderer.invoke("blup:idm:status"),
+    leaderboard: () => ipcRenderer.invoke("blup:idm:leaderboard"),
+    join: (cfg) => ipcRenderer.invoke("blup:idm:join", cfg),
+    leave: () => ipcRenderer.invoke("blup:idm:leave"),
+  },
 });
 
 const shellInfo = ipcRenderer.sendSync("aim:shell:info");

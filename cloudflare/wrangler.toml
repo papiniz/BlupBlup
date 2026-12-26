@@ -7,3 +7,11 @@ workers_dev = true
 binding = "DB"
 database_name = "blupblup-db"
 database_id = "a5dad7e4-20b5-416a-9c9e-459d42230341"
+
+[[durable_objects.bindings]]
+name = "IDM_ROOM"
+class_name = "InfiniteDmRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["InfiniteDmRoom"]

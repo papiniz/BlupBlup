@@ -152,6 +152,7 @@
     friends: [],
     invites: [],
     servers: [],
+    idm: { status: "idle", players: 0, maxPlayers: 10, bots: 0, spawnProtectSeconds: 3, scores: [] },
     authErr: "",
     hubStatus: "",
     friendStatus: "",
@@ -228,6 +229,10 @@
         state.servers = sv?.servers || [];
       } catch {}
     }
+    try {
+      const idm = await window.__aimDesktop?.blupIdm?.status?.();
+      if (idm) state.idm = idm;
+    } catch {}
     render();
   }
 
@@ -463,8 +468,23 @@
       }
       center.append(card);
     } else if (state.hubTab === "servers") {
+      const idm = state.idm || {};
+      const idmOn = idm.status === "active" || (idm.players || 0) > 0;
       const card = el("div", { class: "blup-panel-card" },
-        el("h3", {}, tx("Global 5v5 & Custom Servers", "Global 5v5 & Özel Sunucular")),
+        el("h3", {}, tx("Infinite Deathmatch (Cloudflare) & Custom Servers", "Infinite Deathmatch (Cloudflare) & Özel Sunucular")),
+        el("div", { class: "blup-rel-item", style: "border:1px solid rgba(56,189,248,0.35);margin-bottom:14px;" },
+          el("b", { style: "color:#38bdf8;" }, tx(`Infinite Deathmatch · ${idmOn ? `ACTIVE (${idm.players || 0}/10)` : "IDLE · Wakes on Join"}`, `Infinite Deathmatch · ${idmOn ? `AKTİF (${idm.players || 0}/10)` : "BOŞTA · Girişte Uyanır"}`)),
+          el("div", { style: "font-size:12px;color:#cbd5e1;margin:6px 0 10px;" },
+            tx("Max 10 real players · 0 bots · 3s spawn protection · Auto-sleeps after 5m empty · Scores saved on Cloudflare.", "Maks 10 gerçek oyuncu · 0 bot · 3 sn doğma koruması · 5 dk boşta uyku · Skorlar kalıcı olarak Cloudflare'da kaydedilir.")),
+          el("button", {
+            class: "blup-play-cta", style: "height:40px;min-width:210px;",
+            onClick: async () => {
+              const res = await window.__aimDesktop?.blupIdm?.join?.({});
+              if (res?.ok) { state.open = false; render(); }
+              else { state.hubStatus = res?.error || tx("Sign in to join Infinite DM.", "Giriş gerekli."); render(); }
+            },
+          }, el("b", { style: "font-size:13px;" }, tx("WAKE & JOIN INFINITE DM", "UYANDIR VE INFINITE DM'YE GİR")))
+        ),
         el("p", { style: "color:#cbd5e1;font-size:13px;margin:0 0 12px;" },
           tx("Open the full Multiplayer Hub inside the game to host Hamachi servers, launch 5v5 Spike or Deathmatch FFA.", "Hamachi sunucu kurmak, 5v5 Spike veya Deathmatch FFA başlatmak için oyun içi Çok Oyunculu Merkezini aç.")),
         el("button", {

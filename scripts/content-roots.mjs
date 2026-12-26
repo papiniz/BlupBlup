@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const original = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const nativeRoot = path.resolve(process.env.AIMVAL_NATIVE_ROOT || path.join(original, "..", "native-push"));
+const nativeRoot = path.resolve(process.env.AIMVAL_NATIVE_ROOT || path.join(original, "native"));
 
 export const CONTENT = [
   { to: "site/aim-maps", from: path.join(original, "app", "site", "aim-maps") },
@@ -20,6 +20,7 @@ export const isContentPath = (rel) => CONTENT.some(({ to }) => rel.startsWith(to
 export function contentFiles() {
   const out = [];
   for (const root of CONTENT) {
+    if (!fs.existsSync(root.from)) continue;
     const from = fs.realpathSync(root.from);
     const walk = (dir) => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

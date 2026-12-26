@@ -14,6 +14,7 @@ const patch = require("./patch-update");
 // Folders under resources/ that the setup leaves out (the build filters and content-list.mjs use the same list).
 const CONTENT_ROOTS = ["site/aim-maps", "site/aim-viewmodel", "native/assets-local"];
 const RELEASE_PREFIX = require("./update-release-source.cjs").releaseSource().assets;
+const FALLBACK_PREFIX = "https://github.com/unkwsr/open-aim/releases/download/";
 const RETRIES = 4;
 const STALL_MS = 60 * 1000;
 
@@ -36,15 +37,26 @@ function missingFiles(resources, list) {
 }
 
 async function fetchManifest(version, fetchImpl, signal) {
-  const response = await fetchImpl(`${RELEASE_PREFIX}v${version}/openVaim-manifest.json`, { signal });
+  let prefix = RELEASE_PREFIX;
+  let response = await fetchImpl(`${prefix}v${version}/openVaim-manifest.json`, { signal });
+  if (!response.ok && response.status === 404 && fetchImpl === globalThis.fetch && prefix !== FALLBACK_PREFIX) {
+    const fb = await fetchImpl(`${FALLBACK_PREFIX}v${version}/openVaim-manifest.json`, { signal }).catch(() => null);
+    if (fb && fb.ok) {
+      prefix = FALLBACK_PREFIX;
+      response = fb;
+    }
+  }
   if (!response.ok) throw Object.assign(new Error(`The game files for ${version} are not on GitHub yet (${response.status}).`), { kind: "not-published", status: response.status });
-  return patch.parseManifest(JSON.parse(Buffer.from(await response.arrayBuffer()).toString("utf8")), version);
+  const parsed = patch.parseManifest(JSON.parse(Buffer.from(await response.arrayBuffer()).toString("utf8")), version);
+  parsed.__prefix = prefix;
+  return parsed;
 }
 
 // Download every missing file. onProgress({ done, total, file }) in bytes of the download.
 // parallel-download-v1: each range comes in pieces over several connections (patch-update.js downloadRanges).
 async function download({ version, resources, missing, fetchImpl = globalThis.fetch, signal, onProgress = () => {} }) {
   const manifest = await fetchManifest(version, fetchImpl, signal);
+  const activePrefix = manifest.__prefix || RELEASE_PREFIX;
   const byPath = new Map(manifest.files.map(f => [f.path, f]));
   const entries = [];
   for (const m of missing) {
@@ -59,7 +71,7 @@ async function download({ version, resources, missing, fetchImpl = globalThis.fe
   try {
     await patch.downloadRanges(patch.groupRanges(entries), {
       fetchImpl, signal, tries: RETRIES, stallMs: STALL_MS,
-      urlFor: (range) => `${RELEASE_PREFIX}${range.tag}/openVaim-pack-${range.part}.bin`,
+      urlFor: (range) => `${activePrefix}${range.tag}/openVaim-pack-${range.part}.bin`,
       checkResponse: (response) => {
         if (response.status !== 206) throw Object.assign(new Error(`GitHub answered ${response.status} for a game file.`), { kind: "server", status: response.status });
       },

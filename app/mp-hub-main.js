@@ -425,4 +425,4 @@ function register({ app, ipcMain, getWindow, nativeRoundApi }) {
   });
 }
 
-module.exports = { register };
+module.exports = { register, buildDrillDoc };

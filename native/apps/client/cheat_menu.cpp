@@ -1102,6 +1102,9 @@ void draw_cheat_esp_and_hud(ImDrawList* draw, float width, float height,
             if (t.is_locked) {
                 push_flag("TARGET", IM_COL32(255, 225, 65, 255));
             }
+            if (t.spawn_protected) {
+                push_flag("SHIELD", IM_COL32(80, 235, 255, 255));
+            }
             if (cfg.resolver_enabled) {
                 push_flag("RESOLVED", IM_COL32(130, 210, 255, 255));
             }

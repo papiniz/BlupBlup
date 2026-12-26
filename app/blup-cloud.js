@@ -259,6 +259,7 @@ function register({ app, ipcMain, getWindow, updater, releaseRepo = "papiniz/Blu
 
   return {
     isSignedIn: () => !!session.token,
+    getToken: () => session.token,
     getProfile: () => session.profile,
     async reportMatchFromMain(res) {
       if (!session.token) return null;

@@ -12,7 +12,9 @@
     "prestart": "node ../scripts/build-scenarios.mjs",
     "start": "electron .",
     "prebuild": "node ../scripts/build-scenarios.mjs && node ../scripts/content-list.mjs && node ../scripts/copy-vc-runtime.mjs",
-    "build": "electron-builder --win portable nsis",
+    "build": "electron-builder --win portable",
+    "build:onefile": "electron-builder --win portable",
+    "build:nsis": "electron-builder --win nsis",
     "build:mac": "node ../scripts/build-scenarios.mjs && electron-builder --mac --config build/mac.cjs",
     "check": "node ../scripts/build-scenarios.mjs --check",
     "test": "npm run check && node --test \"../scripts/test-*.cjs\""
@@ -63,7 +65,7 @@
         ]
       },
       {
-        "from": "../../native-push/build/release/apps/client",
+        "from": "../native/build/release/apps/client",
         "to": "native",
         "filter": [
           "aimval-engine.exe",
@@ -81,13 +83,12 @@
     ],
     "win": {
       "target": [
-        "portable",
-        "nsis"
+        "portable"
       ],
       "icon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "openVaim.exe"
+      "artifactName": "BlupBlup.exe"
     },
     "nsis": {
       "artifactName": "BlupBlup-Setup.exe",

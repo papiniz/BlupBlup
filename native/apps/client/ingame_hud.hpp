@@ -265,6 +265,10 @@ struct IngameHudData {
         bool active{};
         bool is_mp{};
         bool mp_connected{};
+        bool is_idm{};
+        int idm_players{1};
+        int idm_max_players{10};
+        double spawn_protect_remaining{};
         int mode{}; // 0 = Spike, 1 = Roam DM, 2 = FFA DM, 3 = 5v5
         int round_number{1};
         int round_phase{}; // 0 = Live, 1 = Spike Planted, 2 = Won, 3 = Lost

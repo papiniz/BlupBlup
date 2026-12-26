@@ -2626,7 +2626,8 @@ TEST_CASE("Sandbox WinSock UDP loopback exchanges handshake, state, spinbot angl
     for (int i = 0; i < 20; ++i) {
         std::vector<av::sim::NetworkHitDealt> hits;
         if (i == 10) {
-            hits.push_back({1u, av::sim::HitZone::head, 160.0, {1.0, 1.6, 2.0}, {0.0, 0.0, -1.0}, {0.0, 1.56, -10.0}});
+            hits.push_back({.shotSeq = 1u, .zone = av::sim::HitZone::head, .damage = 160.0,
+                            .origin = {1.0, 1.6, 2.0}, .direction = {0.0, 0.0, -1.0}, .hitPoint = {0.0, 1.56, -10.0}});
         }
         host.step(0.01, h_state, std::move(hits), false, {}, {}, {});
         client.step(0.01, c_state, {}, false, {}, {}, {});
@@ -3117,5 +3118,77 @@ TEST_CASE("Sandbox CS Bot Match plants anywhere inside minimap yellow site zones
     CHECK(st.hasSiteC);
     CHECK(glm::length(st.siteCPos - st.siteAPos) > 20.0);
     CHECK(glm::length(st.siteBPos - st.siteAPos) > 20.0);
+}
+
+TEST_CASE("Infinite Deathmatch supports 10 real players with 0 bots and 3-second spawn protection")
+{
+    const test::DrillResources resources;
+    auto file = base_drill(120);
+    file.doc.rules.playerMovable = true;
+    file.doc.rules.weapon = "vandal";
+    file.doc.environment.map = "ascent";
+    file.doc.playerSpawn = {{0.0, 0.0, 0.0}, 0.0};
+
+    const std::vector<Triangle> floor_tris{
+        {glm::vec3{-200.f, 0.f, -200.f}, glm::vec3{200.f, 0.f, -200.f}, glm::vec3{200.f, 0.f, 200.f}},
+        {glm::vec3{-200.f, 0.f, -200.f}, glm::vec3{200.f, 0.f, 200.f}, glm::vec3{-200.f, 0.f, 200.f}},
+    };
+    CollisionWorld collision(floor_tris);
+    ProjectileWorld projectiles;
+    DrillRound round(file, test::rules, resources.bodies, resources.movement,
+                     resources.weapons, collision, projectiles, {.seed = 77});
+
+    round.set_network_mode(true, true);
+    round.set_pvp_spawn_protect_duration(3.0);
+    round.pvp_respawn_at({0.0, 0.0, 0.0}, 0.0);
+    CHECK(round.pvp_spawn_protect_remaining() == doctest::Approx(3.0));
+
+    // Attach 9 remote players (total 10 real players with local player) and 0 AI bots.
+    // Place peer 0 straight ahead (-Z) with spawn protection active, and peers 1..8 spread laterally.
+    std::vector<av::sim::NetworkPeerSnapshot> peers;
+    for (int i = 0; i < 9; ++i) {
+        av::sim::NetworkPeerSnapshot p{};
+        p.peerId = av::sim::kNetPeerBotId + static_cast<std::uint32_t>(i);
+        p.id = std::format("user_{}", i + 1);
+        p.name = std::format("Player{}", i + 1);
+        p.active = true;
+        p.alive = true;
+        p.position = {static_cast<double>(i) * 3.0, 0.0, -6.0};
+        p.spawnProtected = (i == 0);
+        peers.push_back(std::move(p));
+    }
+    round.set_network_peers(peers);
+
+    DrillInput idle_in{};
+    round.step(idle_in);
+
+    int remote_count = 0;
+    int ai_count = 0;
+    for (const auto& v : round.bots()) {
+        if (!v.alive) continue;
+        if (av::sim::is_net_peer_id(v.id)) ++remote_count;
+        else ++ai_count;
+    }
+    CHECK(remote_count == 9);
+    CHECK(ai_count == 0);
+
+    // Local damage is blocked during 3-second spawn protection.
+    CHECK_FALSE(round.apply_network_damage(160.0, {0.0, 1.5, -5.0}, HitZone::head, false));
+    CHECK(round.health() == doctest::Approx(100.0));
+    CHECK_FALSE(round.pvp_dead());
+
+    // Shooting a spawn-protected peer (slot 0) emits zero network hit damage.
+    DrillInput shoot_in{};
+    shoot_in.fire = true;
+    round.step(shoot_in);
+    CHECK(round.drain_network_hits().empty());
+
+    // Advance past 3.0s spawn protection -> protection expires and lethal damage now kills.
+    for (int t = 0; t < 395; ++t) {
+        round.step(idle_in);
+    }
+    CHECK(round.pvp_spawn_protect_remaining() == doctest::Approx(0.0));
+    CHECK(round.apply_network_damage(160.0, {0.0, 1.5, -5.0}, HitZone::head, false));
+    CHECK(round.pvp_dead());
 }
 

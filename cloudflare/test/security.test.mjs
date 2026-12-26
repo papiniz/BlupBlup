@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { handleRequest, validateUsername, validatePassword } from "../src/index.mjs";
+import { handleRequest, validateUsername, validatePassword, InfiniteDmRoom, IDM_MAX_PLAYERS, IDM_IDLE_MS, IDM_SPAWN_PROTECT_MS } from "../src/index.mjs";
 
 // Polyfill WebCrypto timingSafeEqual for Node test mock if needed
 if (typeof crypto.webcrypto?.subtle?.timingSafeEqual !== "function" && typeof crypto.timingSafeEqual === "function") {
@@ -18,6 +18,7 @@ function createMockD1() {
     lobby_invites: new Map(),
     servers: new Map(),
     rate_limits: new Map(),
+    idm_scores: new Map(),
   };
 
   function runStmt(sql, args) {
@@ -63,6 +64,30 @@ function createMockD1() {
     }
     if (s.startsWith("UPDATE encrypted_profiles SET iv")) {
       return { run: async () => tables.encrypted_profiles.set(args[3], { user_id: args[3], iv: args[0], ciphertext: args[1], updated_at: args[2] }) };
+    }
+    if (s.startsWith("SELECT kills, deaths, headshots, score, best_streak FROM idm_scores")) {
+      return { first: async () => tables.idm_scores.get(args[0]) || null };
+    }
+    if (s.startsWith("SELECT user_id, username, kills, deaths, headshots, score, best_streak, updated_at FROM idm_scores")) {
+      const sorted = Array.from(tables.idm_scores.values()).sort((a, b) => (b.score - a.score) || (b.kills - a.kills));
+      return { all: async () => ({ results: sorted.slice(0, args[0] || 25) }) };
+    }
+    if (s.startsWith("INSERT INTO idm_scores")) {
+      return {
+        run: async () => {
+          const prev = tables.idm_scores.get(args[0]);
+          tables.idm_scores.set(args[0], {
+            user_id: args[0],
+            username: args[1],
+            kills: args[2],
+            deaths: args[3],
+            headshots: args[4],
+            score: args[5],
+            best_streak: prev ? Math.max(prev.best_streak, args[6]) : args[6],
+            updated_at: args[7],
+          });
+        },
+      };
     }
     return { first: async () => null, all: async () => ({ results: [] }), run: async () => {} };
   }
@@ -161,4 +186,139 @@ test("Cloudflare Worker encrypts D1 data, blocks unauthenticated access, and ver
   const matchJson = await matchRes.json();
   assert.equal(matchJson.profile.wins, 1);
   assert.ok(matchJson.profile.elo > 1000);
+});
+
+test("InfiniteDmRoom enforces 10-player cap, 0 bots, 5-min idle/wake lifecycle, 3s spawn protection, and D1 score persistence", async () => {
+  const db = createMockD1();
+  let fakeNow = 1_000_000;
+  const storageMap = new Map();
+  let scheduledAlarm = null;
+  const sockets = new Set();
+
+  function createMockWsPair() {
+    const clientMsgs = [];
+    const server = {
+      readyState: 1,
+      __closed: false,
+      __attachment: null,
+      serializeAttachment(v) { this.__attachment = structuredClone(v); },
+      deserializeAttachment() { return this.__attachment; },
+      send(data) { clientMsgs.push(JSON.parse(data)); },
+      close() { this.__closed = true; this.readyState = 3; sockets.delete(this); },
+    };
+    const client = {
+      messages: clientMsgs,
+      readyState: 1,
+      close() { server.__closed = true; server.readyState = 3; sockets.delete(server); },
+    };
+    return [client, server];
+  }
+
+  const origWSP = globalThis.WebSocketPair;
+  globalThis.WebSocketPair = class {
+    constructor() {
+      const [c, s] = createMockWsPair();
+      this[0] = c;
+      this[1] = s;
+    }
+  };
+  const origResponse = globalThis.Response;
+  globalThis.Response = class extends origResponse {
+    constructor(body, init) {
+      if (init?.status === 101 && init?.webSocket) {
+        super(null, { status: 200 });
+        this.webSocket = init.webSocket;
+        this.statusCode101 = 101;
+      } else {
+        super(body, init);
+      }
+    }
+  };
+
+  try {
+    const ctx = {
+      storage: {
+        get: async (k) => storageMap.get(k),
+        put: async (k, v) => storageMap.set(k, v),
+        setAlarm: async (t) => { scheduledAlarm = t; },
+      },
+      acceptWebSocket: (ws) => { sockets.add(ws); },
+      getWebSockets: () => Array.from(sockets),
+    };
+    const room = new InfiniteDmRoom(ctx, { DB: db, __now: () => fakeNow });
+
+    // Initial state starts idle with 0 players, 0 bots, max 10
+    const s0 = await (await room.fetch(new Request("https://idm.internal/status"))).json();
+    assert.equal(s0.status, "idle");
+    assert.equal(s0.players, 0);
+    assert.equal(s0.bots, 0);
+    assert.equal(s0.maxPlayers, IDM_MAX_PLAYERS);
+
+    // Wake signal wakes room from idle
+    const wakeRes = await (await room.fetch(new Request("https://idm.internal/wake", { method: "POST" }))).json();
+    assert.equal(wakeRes.status, "active");
+    assert.equal(wakeRes.wokeUp, true);
+    assert.equal(wakeRes.wakeCount, 1);
+
+    // Connect 10 real players
+    const joined = [];
+    for (let i = 1; i <= IDM_MAX_PLAYERS; i++) {
+      const req = new Request("https://idm.internal/ws", {
+        headers: { Upgrade: "websocket", "X-Blup-User-Id": `u${i}`, "X-Blup-Username": `Player${i}` },
+      });
+      const res = await room.fetch(req);
+      assert.equal(res.statusCode101, 101);
+      const serverWs = Array.from(sockets).find((ws) => ws.__attachment?.userId === `u${i}`);
+      joined.push({ client: res.webSocket, server: serverWs });
+    }
+
+    // 11th player is rejected because maxPlayers == 10
+    const eleventh = await room.fetch(new Request("https://idm.internal/ws", {
+      headers: { Upgrade: "websocket", "X-Blup-User-Id": "u11", "X-Blup-Username": "Player11" },
+    }));
+    assert.equal(eleventh.status, 409);
+
+    // Verify 3-second spawn protection blocks damage right after spawn
+    await room.webSocketMessage(joined[0].server, JSON.stringify({
+      type: "hit",
+      targetUserId: "u2",
+      damage: 160,
+      headshot: true,
+    }));
+    const blockedMsg = joined[0].client.messages.find((m) => m.type === "hit-blocked");
+    assert.ok(blockedMsg);
+    assert.equal(blockedMsg.reason, "spawn-protection");
+    assert.equal(joined[1].server.__attachment.hp, 100);
+
+    // Advance clock past 3000ms spawn protection -> headshot kill succeeds and persists in D1 idm_scores!
+    fakeNow += IDM_SPAWN_PROTECT_MS + 50;
+    await room.webSocketMessage(joined[0].server, JSON.stringify({
+      type: "hit",
+      targetUserId: "u2",
+      damage: 160,
+      headshot: true,
+    }));
+    assert.equal(joined[1].server.__attachment.alive, false);
+    assert.equal(db.tables.idm_scores.get("u1").kills, 1);
+    assert.equal(db.tables.idm_scores.get("u1").headshots, 1);
+    assert.equal(db.tables.idm_scores.get("u1").score, 150);
+    assert.equal(db.tables.idm_scores.get("u2").deaths, 1);
+
+    // Disconnect all players -> alarm scheduled for +5 minutes (300_000 ms)
+    for (const p of joined) {
+      await room.webSocketClose(p.server);
+    }
+    assert.equal(scheduledAlarm, fakeNow + IDM_IDLE_MS);
+
+    // Alarm fires after 5 minutes of 0 players -> room returns to idle while D1 scores stay persisted
+    fakeNow += IDM_IDLE_MS;
+    await room.alarm();
+    const sIdle = await (await room.fetch(new Request("https://idm.internal/status"))).json();
+    assert.equal(sIdle.status, "idle");
+    assert.equal(sIdle.players, 0);
+    assert.equal(db.tables.idm_scores.get("u1").score, 150);
+  } finally {
+    globalThis.WebSocketPair = origWSP;
+    globalThis.Response = origResponse;
+  }
 });

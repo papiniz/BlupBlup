@@ -420,8 +420,14 @@ struct BacktrackGhost {
 };
 
 inline constexpr std::uint32_t kNetPeerBotId = 0x7fffe001u;
+inline constexpr std::size_t kMaxNetPeers = 9;
 inline constexpr std::uint32_t kCsBotIdBase = 0x7fffa000u;
 inline constexpr std::uint32_t kCsAllyIdBase = 0x7fffa100u;
+
+[[nodiscard]] inline constexpr bool is_net_peer_id(std::uint32_t id) noexcept
+{
+    return id >= kNetPeerBotId && id < kNetPeerBotId + static_cast<std::uint32_t>(kMaxNetPeers);
+}
 
 struct BotMatchConfig {
     bool enabled = false;
@@ -476,6 +482,8 @@ struct BotMatchStatus {
 };
 
 struct NetworkPeerSnapshot {
+    std::uint32_t peerId = kNetPeerBotId;
+    std::string id;
     bool active = false;
     Vec3 position{};
     Vec3 velocity{};
@@ -487,6 +495,8 @@ struct NetworkPeerSnapshot {
     bool reloading = false;
     bool ads = false;
     bool moving = false;
+    bool spawnProtected = false;
+    double spawnProtectSeconds = 0.0;
     double walkTime = 0.0;
     int airPhase = 0;
     double airTime = 0.0;
@@ -500,6 +510,8 @@ struct NetworkPeerSnapshot {
 
 struct NetworkHitDealt {
     std::uint32_t shotSeq = 0;
+    std::uint32_t targetPeerId = kNetPeerBotId;
+    std::string targetId;
     HitZone zone = HitZone::body;
     double damage = 0.0;
     Vec3 origin{};
@@ -681,6 +693,12 @@ public:
     [[nodiscard]] std::vector<BacktrackGhost> backtrack_ghosts() const;
     void set_network_mode(bool enabled, bool hideAiBots = true);
     void set_network_peer(const std::optional<NetworkPeerSnapshot>& peer);
+    void set_network_peers(std::span<const NetworkPeerSnapshot> peers);
+    void set_pvp_spawn_protect_duration(double seconds);
+    void activate_pvp_spawn_protection(double seconds);
+    [[nodiscard]] double pvp_spawn_protect_remaining() const noexcept;
+    [[nodiscard]] bool is_network_peer_protected(std::uint32_t peerId) const noexcept;
+    [[nodiscard]] std::string network_peer_user_id(std::uint32_t peerId) const;
     [[nodiscard]] std::vector<NetworkHitDealt> drain_network_hits();
     bool apply_network_damage(double damage, Vec3 fromOrigin, HitZone zone, bool godMode = false);
     void pvp_respawn_at(Vec3 pos, double yawRad);

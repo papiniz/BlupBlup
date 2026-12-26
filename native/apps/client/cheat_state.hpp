@@ -541,6 +541,7 @@ struct EspTarget {
     bool carrying_spike = false;
     bool planting_spike = false;
     bool is_ally = false;
+    bool spawn_protected = false;
     double health = 100.0;
     double max_health = 100.0;
     double armor = 0.0;
@@ -560,9 +561,14 @@ struct EspTarget {
 struct MpHudInfo {
     bool active = false;
     bool connected = false;
+    bool is_idm = false;
+    int idm_players = 1;
+    int idm_max_players = 10;
+    double spawn_protect_remaining = 0.0;
     bool local_dead = false;
     double respawn_remaining = 0.0;
     int my_kills = 0;
+    int my_score = 0;
     int peer_kills = 0;
     float rtt_ms = 0.0f;
     std::string peer_name;

@@ -470,6 +470,23 @@ nlohmann::json run(const Options& options, const Settings& settings,
     bool blup_match_reported = false;
     std::string blup_active_map = "ascent";
     std::string blup_active_mode = "5v5";
+    bool idm_active = false;
+    bool idm_connected = false;
+    std::string idm_my_user_id;
+    std::string idm_top_name = "TOP";
+    int idm_my_kills = 0;
+    int idm_my_deaths = 0;
+    int idm_my_score = 0;
+    int idm_top_score = 0;
+    int idm_pending_spawn_slot = -1;
+    double idm_pending_protect_sec = 0.0;
+    double idm_send_accum = 0.0;
+    float idm_rtt_ms = 0.0f;
+    struct IdmDamageEvent { double amount{}; av::sim::Vec3 from{}; av::sim::HitZone zone{av::sim::HitZone::body}; };
+    std::vector<IdmDamageEvent> idm_damage_queue;
+    std::vector<av::sim::NetworkPeerSnapshot> idm_peers;
+    std::unordered_map<std::string, double> idm_walk_times;
+    std::unordered_map<std::string, std::uint64_t> idm_shot_serials;
     {
         MpStatusSnapshot init_st{};
         init_st.local_ips = mp_cached_ips;
@@ -2807,14 +2824,28 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 ? message->value("mpMode", std::string("5v5"))
                 : kind;
             blup_match_reported = false;
+            const bool is_idm = (kind == "infinite_dm");
+            const bool mp_host = message->value("mpHost", false);
+            const bool mp_join = message->value("mpJoin", false);
+            idm_active = is_idm;
+            idm_connected = false;
+            idm_peers.clear();
+            idm_damage_queue.clear();
+            idm_walk_times.clear();
+            idm_shot_serials.clear();
+            idm_my_kills = 0;
+            idm_my_deaths = 0;
+            idm_my_score = 0;
+            idm_top_score = 0;
+            idm_send_accum = 0.0;
+            idm_pending_spawn_slot = is_idm ? message->value("spawnSlot", 0) : -1;
+            idm_pending_protect_sec = is_idm ? 3.0 : 0.0;
             const int b_count = std::clamp(message->value("botCount", kind == "5v5" ? 5 : 6), 1, 10);
             const int b_rank = std::clamp(message->value("rankIndex", 5), 0, 9);
             const int b_site = std::clamp(message->value("targetSite", 0), 0, 2);
             const int b_wep = std::clamp(message->value("weaponMode", 0), 0, 4);
-            const bool mp_host = message->value("mpHost", false);
-            const bool mp_join = message->value("mpJoin", false);
             cheat_store.mutate([&](CheatSettings& s) {
-                if (mp_host || mp_join) {
+                if (mp_host || mp_join || is_idm) {
                     s.bm_enabled = false;
                 } else {
                     s.bm_enabled = true;
@@ -2832,7 +2863,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 c.port = static_cast<std::uint16_t>(std::clamp(message->value("port", 27015), 1024, 65535));
                 c.password = message->value("password", std::string{});
                 c.server_name = message->value("serverName", c.server_name);
-                c.mp_mode = message->value("mpMode", c.mp_mode);
+                c.mp_mode = is_idm ? std::string("infinite_dm") : message->value("mpMode", c.mp_mode);
                 c.blup_tag = message->value("blupTag", c.blup_tag);
                 c.rank_tier = std::clamp(message->value("rankTier", c.rank_tier), 0, 9);
                 c.rank_rr = std::clamp(message->value("rankRr", c.rank_rr), 0, 100);
@@ -2842,10 +2873,80 @@ nlohmann::json run(const Options& options, const Settings& settings,
             else mp_bridge.push_action(MpBridge::Action::disconnect);
             return MenuAction::none;
         }
+        if (type == "idm-sync") {
+            idm_active = true;
+            idm_connected = message->value("connected", false);
+            if (message->contains("selfId") && message->at("selfId").is_string()) {
+                idm_my_user_id = message->at("selfId").get<std::string>();
+            }
+            idm_my_kills = message->value("myKills", idm_my_kills);
+            idm_my_deaths = message->value("myDeaths", idm_my_deaths);
+            idm_my_score = message->value("myScore", idm_my_score);
+            idm_top_score = message->value("topScore", idm_top_score);
+            if (message->contains("topName") && message->at("topName").is_string()) {
+                idm_top_name = message->at("topName").get<std::string>();
+            }
+            idm_rtt_ms = message->value("rttMs", idm_rtt_ms);
+            if (message->contains("respawnSlot") && message->at("respawnSlot").is_number_integer()) {
+                const int rs = message->at("respawnSlot").get<int>();
+                if (rs >= 0) idm_pending_spawn_slot = rs;
+            }
+            if (message->contains("spawnProtectMs") && message->at("spawnProtectMs").is_number()) {
+                const double ms = message->at("spawnProtectMs").get<double>();
+                if (ms > 0.0) idm_pending_protect_sec = std::max(idm_pending_protect_sec, ms / 1000.0);
+            }
+            if (message->contains("damageEvents") && message->at("damageEvents").is_array()) {
+                for (const auto& ev : message->at("damageEvents")) {
+                    if (!ev.is_object()) continue;
+                    IdmDamageEvent d{};
+                    d.amount = ev.value("damage", 0.0);
+                    d.from = {ev.value("x", 0.0), ev.value("y", 0.0), ev.value("z", 0.0)};
+                    d.zone = ev.value("headshot", false) ? av::sim::HitZone::head : av::sim::HitZone::body;
+                    if (d.amount > 0.0) idm_damage_queue.push_back(d);
+                }
+            }
+            if (message->contains("peers") && message->at("peers").is_array()) {
+                std::vector<av::sim::NetworkPeerSnapshot> next_peers;
+                std::uint32_t next_slot = 0;
+                for (const auto& p : message->at("peers")) {
+                    if (!p.is_object() || next_slot >= av::sim::kMaxNetPeers) continue;
+                    const std::string pid = p.value("userId", std::string{});
+                    if (pid.empty() || (!idm_my_user_id.empty() && pid == idm_my_user_id)) continue;
+                    av::sim::NetworkPeerSnapshot snap{};
+                    snap.peerId = av::sim::kNetPeerBotId + next_slot++;
+                    snap.id = pid;
+                    snap.active = true;
+                    snap.position = {p.value("x", 0.0), p.value("y", 0.0), p.value("z", 0.0)};
+                    snap.yaw = p.value("yaw", 0.0);
+                    snap.pitch = p.value("pitch", 0.0);
+                    snap.crouch = p.value("crouch", false) ? 1.0 : 0.0;
+                    snap.alive = p.value("alive", true);
+                    snap.health = p.value("hp", 100.0);
+                    snap.armor = 50.0;
+                    snap.spawnProtected = p.value("spawnProtected", false);
+                    snap.spawnProtectSeconds = p.value("spawnProtectMs", 0.0) / 1000.0;
+                    snap.name = p.value("username", std::string("Player"));
+                    snap.look = p.value("look", std::string("jett"));
+                    const int widx = p.value("weapon", 0);
+                    snap.weapon = (widx == 1) ? "ghost" : (widx == 2) ? "knife" : "vandal";
+                    if (p.value("firing", false)) {
+                        snap.shotSerial = ++idm_shot_serials[pid];
+                    } else {
+                        snap.shotSerial = idm_shot_serials[pid];
+                    }
+                    next_peers.push_back(std::move(snap));
+                }
+                idm_peers = std::move(next_peers);
+            }
+            return MenuAction::none;
+        }
         if (type == "quit-round") {
             if (host_phase == HostPhase::loading || host_phase == HostPhase::playing) {
                 return refuse("quit-round is only valid while ready or paused");
             }
+            idm_active = false;
+            idm_connected = false;
+            idm_peers.clear();
             cancel_skin_preparation();
             if (audio) {
                 audio->stop_ambience();
@@ -4171,8 +4272,37 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     }
                 }
                 const bool mp_on = !drill->playback() && mp_session.mode() != MpMode::offline;
-                drill->round_mut().set_network_mode(mp_on, mp_cfg.hide_ai_bots);
-                if (mp_on) {
+                const bool idm_on = !drill->playback() && idm_active;
+                drill->round_mut().set_network_mode(mp_on || idm_on, idm_on ? true : mp_cfg.hide_ai_bots);
+                drill->round_mut().set_pvp_spawn_protect_duration(idm_on ? 3.0 : 0.0);
+                if (idm_on) {
+                    sandbox_modded_round = true;
+                    if (idm_pending_spawn_slot >= 0) {
+                        const auto& sps = drill->round().spawns();
+                        av::sim::Vec3 chosen_pos{};
+                        double chosen_yaw = 0.0;
+                        if (!sps.empty()) {
+                            const auto& sp = sps[static_cast<std::size_t>(idm_pending_spawn_slot) % sps.size()];
+                            chosen_pos = {sp.position.x, sp.position.y, sp.position.z};
+                            const auto& psp = drill->drill_file().doc.playerSpawn;
+                            const double dx = psp.position.x - chosen_pos.x;
+                            const double dz = psp.position.z - chosen_pos.z;
+                            chosen_yaw = (std::hypot(dx, dz) > 1e-3) ? std::atan2(-dx, -dz) : psp.yaw;
+                        } else {
+                            const auto& sp = drill->drill_file().doc.playerSpawn;
+                            chosen_pos = {sp.position.x, sp.position.y, sp.position.z};
+                            chosen_yaw = sp.yaw;
+                        }
+                        drill->pvp_respawn_at(chosen_pos, chosen_yaw);
+                        drill->round_mut().activate_pvp_spawn_protection(3.0);
+                        idm_pending_spawn_slot = -1;
+                        idm_pending_protect_sec = 0.0;
+                    } else if (idm_pending_protect_sec > 0.0) {
+                        drill->round_mut().activate_pvp_spawn_protection(idm_pending_protect_sec);
+                        idm_pending_protect_sec = 0.0;
+                    }
+                    drill->round_mut().set_network_peers(idm_peers);
+                } else if (mp_on) {
                     sandbox_modded_round = true;
                     if (mp_session.consume_just_connected() && !mp_session.is_host() && mp_cfg.opposite_spawn) {
                         const auto& psp = drill->drill_file().doc.playerSpawn;
@@ -4192,7 +4322,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 } else {
                     drill->round_mut().set_network_peer(std::nullopt);
                 }
-                if (!drill->playback() && !mp_on) {
+                if (!drill->playback() && !mp_on && !idm_on) {
                     av::sim::BotMatchConfig bm_want{};
                     bm_want.enabled = cheat_cfg.bm_enabled;
                     bm_want.botCount = std::clamp(cheat_cfg.bm_bot_count, 1, 10);
@@ -4258,7 +4388,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     : base_elapsed;
                 drill->advance(drill->playback() ? (replay_paused ? 0.0 : base_elapsed * replay_speed) : step_elapsed,
                                audio ? &*audio : nullptr);
-                if (!drill->playback() && cheat_cfg.bm_enabled && mp_session.mode() == MpMode::offline) {
+                if (!drill->playback() && cheat_cfg.bm_enabled && mp_session.mode() == MpMode::offline && !idm_active) {
                     drill->sync_bot_match_spawn();
                 }
                 // studio-take-native-v1: a Studio recording round streams its take to the page
@@ -4267,7 +4397,63 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     if (auto chunk = drill->take_drain()) host->send("studio-take", std::move(*chunk));
                 }
                 fired = drill->fired();
-                if (!drill->playback() && mp_session.mode() != MpMode::offline) {
+                if (!drill->playback() && idm_active) {
+                    const auto mp_cfg = mp_bridge.config_snapshot();
+                    auto hits_dealt = drill->round_mut().drain_network_hits();
+                    for (const auto& hd : hits_dealt) {
+                        if (host && !hd.targetId.empty()) {
+                            host->send("idm-hit", {
+                                {"targetUserId", hd.targetId},
+                                {"damage", hd.damage},
+                                {"headshot", hd.zone == av::sim::HitZone::head},
+                            });
+                        }
+                    }
+                    for (const auto& ev : idm_damage_queue) {
+                        drill->round_mut().apply_network_damage(ev.amount, ev.from, ev.zone, cheat_cfg.god_mode);
+                    }
+                    idm_damage_queue.clear();
+
+                    idm_send_accum += base_elapsed;
+                    if (host && idm_send_accum >= 0.033) {
+                        idm_send_accum = 0.0;
+                        const auto& pl = drill->round().player();
+                        const int slot_w = drill->active_slot();
+                        host->send("idm-state", {
+                            {"x", pl.position.x},
+                            {"y", pl.position.y},
+                            {"z", pl.position.z},
+                            {"yaw", pl.view.yaw + std::numbers::pi + ((cheat_cfg.aa_enabled && resolved_binds.aa) ? aa_frame_rel_yaw_rad : 0.0)},
+                            {"pitch", (cheat_cfg.aa_enabled && resolved_binds.aa) ? aa_frame_pitch_rad : pl.view.pitch},
+                            {"weapon", slot_w},
+                            {"crouch", pl.crouchAmount > 0.35},
+                            {"firing", !drill->round().pellets().empty()},
+                            {"alive", !drill->round().pvp_dead()},
+                        });
+                    }
+
+                    frame.network_stats.show_rtt = idm_connected;
+                    frame.network_stats.rtt_ms = idm_connected ? std::optional<double>(idm_rtt_ms) : std::nullopt;
+                    frame.network_stats.room_code = std::format("IDM {}/10", std::min(10, static_cast<int>(idm_peers.size()) + 1));
+
+                    frame.esp.mp.active = true;
+                    frame.esp.mp.connected = idm_connected;
+                    frame.esp.mp.is_idm = true;
+                    frame.esp.mp.idm_players = std::min(10, static_cast<int>(idm_peers.size()) + 1);
+                    frame.esp.mp.idm_max_players = 10;
+                    frame.esp.mp.spawn_protect_remaining = drill->round().pvp_spawn_protect_remaining();
+                    frame.esp.mp.local_dead = drill->round().pvp_dead();
+                    frame.esp.mp.respawn_remaining = drill->round().pvp_respawn_remaining();
+                    frame.esp.mp.my_kills = idm_my_kills;
+                    frame.esp.mp.my_score = idm_my_score;
+                    frame.esp.mp.peer_kills = idm_top_score;
+                    frame.esp.mp.rtt_ms = idm_rtt_ms;
+                    frame.esp.mp.my_name = mp_cfg.player_name;
+                    frame.esp.mp.peer_name = idm_top_name;
+                    frame.esp.mp.my_rank_tier = mp_cfg.rank_tier;
+                    frame.esp.mp.my_rank_rr = mp_cfg.rank_rr;
+                    frame.esp.mp.mp_mode = "infinite_dm";
+                } else if (!drill->playback() && mp_session.mode() != MpMode::offline) {
                     const auto mp_cfg = mp_bridge.config_snapshot();
                     auto hits_dealt = drill->round_mut().drain_network_hits();
                     const bool now_dead = drill->round().pvp_dead();
@@ -4533,7 +4719,10 @@ nlohmann::json run(const Options& options, const Settings& settings,
                         target.reloading = bot.reloading;
                         target.airborne = (bot.airPhase != 0);
                         target.scoped = (bot.body->weaponPose == "ads");
-                        if (!drill->playback() && cheat_cfg.bm_enabled && mp_session.mode() == MpMode::offline) {
+                        if (av::sim::is_net_peer_id(bot.id)) {
+                            if (!bot.spawnerId.empty()) target.name = bot.spawnerId;
+                            target.spawn_protected = drill->round().is_network_peer_protected(bot.id);
+                        } else if (!drill->playback() && cheat_cfg.bm_enabled && mp_session.mode() == MpMode::offline && !idm_active) {
                             const auto bms = drill->bot_match_status();
                             target.carrying_spike = (bms.active && !bms.spikePlanted && !bms.spikeDropped && bms.carrierBotId == bot.id);
                             target.planting_spike = (bms.active && bms.planting && bms.planterBotId == bot.id);
@@ -4705,7 +4894,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
             frame.esp.local_max_health = 100.0;
             frame.esp.local_armor = drill->round().armor().value_or(0.0);
             frame.esp.local_max_armor = std::max(50.0, drill->round().armor_max());
-            frame.esp.local_invuln = cheat_cfg.god_mode || drill->round().abilities().reynaDismissing;
+            frame.esp.local_invuln = cheat_cfg.god_mode
+                || drill->round().abilities().reynaDismissing
+                || drill->round().pvp_spawn_protect_remaining() > 0.0;
             frame.esp.local_dead = drill->round().pvp_dead() || drill->round().result().playerDied;
             for (const auto& imp : drill->recent_impacts(2.0)) {
                 frame.esp.impacts.push_back({imp.point, imp.hit_bot, static_cast<float>(imp.timestamp)});
@@ -5017,6 +5208,10 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     mh.is_mp = mp.active;
                     mh.mp_connected = mp.connected;
                     if (mp.active) {
+                        mh.is_idm = mp.is_idm;
+                        mh.idm_players = mp.idm_players;
+                        mh.idm_max_players = mp.idm_max_players;
+                        mh.spawn_protect_remaining = mp.spawn_protect_remaining;
                         mh.mode = 4;
                         mh.ally_score = mp.my_kills;
                         mh.enemy_score = mp.peer_kills;

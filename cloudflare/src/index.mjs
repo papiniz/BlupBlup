@@ -239,6 +239,54 @@ export async function handleRequest(request, env) {
     return jsonResp({ ok: true, service: "blupblup-api", encrypted: true });
   }
 
+  if (method === "GET" && path === "/idm/status") {
+    const scores = await fetchIdmLeaderboard(db, 20);
+    if (!env.IDM_ROOM) {
+      return jsonResp({
+        ok: true,
+        status: "idle",
+        players: 0,
+        maxPlayers: IDM_MAX_PLAYERS,
+        bots: IDM_BOTS,
+        map: IDM_MAP,
+        spawnProtectSeconds: IDM_SPAWN_PROTECT_MS / 1000,
+        idleAfterMs: IDM_IDLE_MS,
+        scores,
+      });
+    }
+    const stub = env.IDM_ROOM.get(env.IDM_ROOM.idFromName("global-idm-1"));
+    const roomRes = await stub.fetch("https://idm.internal/status");
+    const roomData = await roomRes.json();
+    return jsonResp({ ...roomData, scores });
+  }
+
+  if (method === "GET" && path === "/idm/leaderboard") {
+    const scores = await fetchIdmLeaderboard(db, 50);
+    return jsonResp({ ok: true, scores });
+  }
+
+  if (method === "GET" && path === "/idm/ws") {
+    if (!env.IDM_ROOM) {
+      return jsonResp({ ok: false, error: "Infinite Deathmatch room binding unavailable." }, 503);
+    }
+    const authHdr = request.headers.get("Authorization") || "";
+    const qsToken = url.searchParams.get("token") || "";
+    const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : qsToken.trim();
+    const claims = await verifyJwt(bearer, env.JWT_SECRET);
+    if (!claims) {
+      return jsonResp({ ok: false, error: "Unauthorized. Valid session token required." }, 401);
+    }
+    const user = await db.prepare("SELECT id, username, banned FROM users WHERE id = ?").bind(claims.sub).first();
+    if (!user || user.banned) {
+      return jsonResp({ ok: false, error: "Account not active." }, 403);
+    }
+    const headers = new Headers(request.headers);
+    headers.set("X-Blup-User-Id", user.id);
+    headers.set("X-Blup-Username", user.username);
+    const stub = env.IDM_ROOM.get(env.IDM_ROOM.idFromName("global-idm-1"));
+    return stub.fetch(new Request("https://idm.internal/ws", { method: "GET", headers }));
+  }
+
   // Register account (strict A-Za-z0-9 3-16 chars, XSS closed, PBKDF2-HMAC-SHA256 + AES-256-GCM profile)
   if (method === "POST" && path === "/auth/register") {
     if (!(await checkRateLimit(db, `reg:${ip}`, 10, 15 * 60_000))) {
@@ -522,7 +570,510 @@ export async function handleRequest(request, env) {
     return jsonResp({ ok: true, id });
   }
 
+  if (method === "POST" && path === "/idm/wake") {
+    if (!env.IDM_ROOM) {
+      return jsonResp({ ok: false, error: "Infinite Deathmatch room binding unavailable." }, 503);
+    }
+    const stub = env.IDM_ROOM.get(env.IDM_ROOM.idFromName("global-idm-1"));
+    const roomRes = await stub.fetch("https://idm.internal/wake", {
+      method: "POST",
+      headers: { "X-Blup-User-Id": uid, "X-Blup-Username": claims.usr || "Player" },
+    });
+    const roomData = await roomRes.json();
+    const scores = await fetchIdmLeaderboard(db, 20);
+    return jsonResp({ ...roomData, scores }, roomRes.status);
+  }
+
   return jsonResp({ ok: false, error: "Not found." }, 404);
+}
+
+export const IDM_MAX_PLAYERS = 10;
+export const IDM_BOTS = 0;
+export const IDM_IDLE_MS = 300_000; // 5 minutes idle before auto-sleep
+export const IDM_SPAWN_PROTECT_MS = 3000; // 3 seconds spawn protection
+export const IDM_RESPAWN_MS = 2000;
+export const IDM_MAP = "ascent";
+
+async function fetchIdmLeaderboard(db, limit = 25) {
+  if (!db) return [];
+  const { results } = await db
+    .prepare(
+      "SELECT user_id, username, kills, deaths, headshots, score, best_streak, updated_at FROM idm_scores ORDER BY score DESC, kills DESC, updated_at DESC LIMIT ?"
+    )
+    .bind(Math.max(1, Math.min(50, limit)))
+    .all();
+  return results || [];
+}
+
+async function upsertIdmScore(db, player, now = Date.now()) {
+  if (!db || !player?.userId) return;
+  await db
+    .prepare(
+      `INSERT INTO idm_scores (user_id, username, kills, deaths, headshots, score, best_streak, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         username = excluded.username,
+         kills = excluded.kills,
+         deaths = excluded.deaths,
+         headshots = excluded.headshots,
+         score = excluded.score,
+         best_streak = MAX(idm_scores.best_streak, excluded.best_streak),
+         updated_at = excluded.updated_at`
+    )
+    .bind(
+      player.userId,
+      sanitizeCleanText(player.username, 16, "Player"),
+      Math.max(0, Math.round(player.kills || 0)),
+      Math.max(0, Math.round(player.deaths || 0)),
+      Math.max(0, Math.round(player.headshots || 0)),
+      Math.max(0, Math.round(player.score || 0)),
+      Math.max(0, Math.round(player.bestStreak || 0)),
+      now
+    )
+    .run();
+}
+
+export class InfiniteDmRoom {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.metaCache = null;
+    this.spawnCounter = 0;
+  }
+
+  _now() {
+    return typeof this.env?.__now === "function" ? this.env.__now() : Date.now();
+  }
+
+  async _loadMeta() {
+    if (this.metaCache) return this.metaCache;
+    const saved = (await this.ctx.storage.get("roomMeta")) || null;
+    const now = this._now();
+    this.metaCache = saved || {
+      status: "idle",
+      lastActiveAt: now - IDM_IDLE_MS,
+      wakeCount: 0,
+      map: IDM_MAP,
+    };
+    return this.metaCache;
+  }
+
+  async _saveMeta(meta) {
+    this.metaCache = meta;
+    await this.ctx.storage.put("roomMeta", meta);
+  }
+
+  _readPlayer(ws) {
+    try {
+      return typeof ws.deserializeAttachment === "function" ? ws.deserializeAttachment() : ws.__attachment || null;
+    } catch {
+      return ws.__attachment || null;
+    }
+  }
+
+  _writePlayer(ws, state) {
+    ws.__attachment = state;
+    if (typeof ws.serializeAttachment === "function") {
+      try {
+        ws.serializeAttachment(state);
+      } catch {}
+    }
+  }
+
+  _activePlayers() {
+    const sockets = this.ctx.getWebSockets();
+    const list = [];
+    for (const ws of sockets) {
+      if (ws.__closed || ws.readyState === 3 || ws.readyState === 2) continue;
+      const p = this._readPlayer(ws);
+      if (p && p.userId) list.push({ ws, state: p });
+    }
+    return list;
+  }
+
+  async _wakeRoom(now) {
+    const meta = await this._loadMeta();
+    const wasIdle = meta.status === "idle" || (this._activePlayers().length === 0 && now - meta.lastActiveAt >= IDM_IDLE_MS);
+    meta.status = "active";
+    meta.lastActiveAt = now;
+    if (wasIdle) meta.wakeCount = (meta.wakeCount || 0) + 1;
+    await this._saveMeta(meta);
+    if (typeof this.ctx.storage.setAlarm === "function") {
+      await this.ctx.storage.setAlarm(now + IDM_IDLE_MS);
+    }
+    return { meta, wokeUp: wasIdle };
+  }
+
+  _buildSnapshot(now, active) {
+    return {
+      type: "snapshot",
+      status: "active",
+      map: IDM_MAP,
+      bots: IDM_BOTS,
+      maxPlayers: IDM_MAX_PLAYERS,
+      spawnProtectMs: IDM_SPAWN_PROTECT_MS,
+      serverTime: now,
+      peers: active.map(({ state: p }) => ({
+        userId: p.userId,
+        username: p.username,
+        peerSlot: p.peerSlot,
+        x: p.x || 0,
+        y: p.y || 0,
+        z: p.z || 0,
+        yaw: p.yaw || 0,
+        pitch: p.pitch || 0,
+        weapon: p.weapon || 0,
+        crouch: !!p.crouch,
+        firing: !!p.firing,
+        hp: p.hp,
+        alive: p.alive,
+        spawnProtected: p.alive && now < (p.spawnProtectedUntil || 0),
+        spawnProtectMs: p.alive ? Math.max(0, Math.round((p.spawnProtectedUntil || 0) - now)) : 0,
+        kills: p.kills || 0,
+        deaths: p.deaths || 0,
+        headshots: p.headshots || 0,
+        score: p.score || 0,
+        streak: p.streak || 0,
+        bestStreak: p.bestStreak || 0,
+      })),
+    };
+  }
+
+  _broadcast(payload, exceptUserId = null) {
+    const wire = JSON.stringify(payload);
+    for (const { ws, state } of this._activePlayers()) {
+      if (exceptUserId && state.userId === exceptUserId) continue;
+      try {
+        ws.send(wire);
+      } catch {}
+    }
+  }
+
+  _send(ws, payload) {
+    try {
+      ws.send(JSON.stringify(payload));
+    } catch {}
+  }
+
+  async _loadPersistentStats(userId) {
+    if (!this.env?.DB) return null;
+    try {
+      return await this.env.DB
+        .prepare("SELECT kills, deaths, headshots, score, best_streak FROM idm_scores WHERE user_id = ?")
+        .bind(userId)
+        .first();
+    } catch {
+      return null;
+    }
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const now = this._now();
+    const meta = await this._loadMeta();
+    const active = this._activePlayers();
+
+    if (active.length === 0 && meta.status !== "idle" && now - meta.lastActiveAt >= IDM_IDLE_MS) {
+      meta.status = "idle";
+      await this._saveMeta(meta);
+    }
+
+    if (url.pathname === "/status") {
+      return jsonResp({
+        ok: true,
+        status: active.length > 0 ? "active" : meta.status,
+        players: active.length,
+        maxPlayers: IDM_MAX_PLAYERS,
+        bots: IDM_BOTS,
+        map: IDM_MAP,
+        spawnProtectSeconds: IDM_SPAWN_PROTECT_MS / 1000,
+        idleAfterMs: IDM_IDLE_MS,
+        lastActiveAt: meta.lastActiveAt,
+        wakeCount: meta.wakeCount || 0,
+      });
+    }
+
+    if (url.pathname === "/wake") {
+      const { meta: updated, wokeUp } = await this._wakeRoom(now);
+      return jsonResp({
+        ok: true,
+        status: updated.status,
+        wokeUp,
+        players: active.length,
+        maxPlayers: IDM_MAX_PLAYERS,
+        bots: IDM_BOTS,
+        map: IDM_MAP,
+        spawnProtectSeconds: IDM_SPAWN_PROTECT_MS / 1000,
+        idleAfterMs: IDM_IDLE_MS,
+        lastActiveAt: updated.lastActiveAt,
+        wakeCount: updated.wakeCount,
+      });
+    }
+
+    if (url.pathname === "/ws") {
+      const upgrade = (request.headers.get("Upgrade") || "").toLowerCase();
+      if (upgrade !== "websocket") {
+        return jsonResp({ ok: false, error: "Expected WebSocket upgrade." }, 426);
+      }
+      const userId = request.headers.get("X-Blup-User-Id") || "";
+      const username = sanitizeCleanText(request.headers.get("X-Blup-Username"), 16, "Player");
+      if (!userId) return jsonResp({ ok: false, error: "Missing player identity." }, 401);
+
+      // Reconnecting player replaces prior stale socket; otherwise enforce strict 10-player cap & 0 bots.
+      const existing = active.filter((p) => p.state.userId !== userId);
+      if (existing.length >= IDM_MAX_PLAYERS) {
+        return jsonResp({
+          ok: false,
+          error: `Infinite Deathmatch server is full (${IDM_MAX_PLAYERS}/${IDM_MAX_PLAYERS} players).`,
+        }, 409);
+      }
+
+      for (const old of active.filter((p) => p.state.userId === userId)) {
+        try { old.ws.close(1000, "Replaced by new session"); } catch {}
+      }
+
+      const { wokeUp } = await this._wakeRoom(now);
+      const saved = await this._loadPersistentStats(userId);
+      const usedSlots = new Set(existing.map((p) => p.state.peerSlot));
+      let peerSlot = 1;
+      while (usedSlots.has(peerSlot) && peerSlot <= IDM_MAX_PLAYERS) peerSlot += 1;
+
+      const spawnSlot = this.spawnCounter++ % 16;
+      const playerState = {
+        userId,
+        username,
+        peerSlot,
+        spawnSlot,
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        pitch: 0,
+        weapon: 0,
+        crouch: false,
+        firing: false,
+        hp: 100,
+        alive: true,
+        respawnAt: 0,
+        spawnProtectedUntil: now + IDM_SPAWN_PROTECT_MS,
+        kills: Number(saved?.kills) || 0,
+        deaths: Number(saved?.deaths) || 0,
+        headshots: Number(saved?.headshots) || 0,
+        score: Number(saved?.score) || 0,
+        streak: 0,
+        bestStreak: Number(saved?.best_streak) || 0,
+      };
+
+      const pair = typeof WebSocketPair !== "undefined" ? new WebSocketPair() : null;
+      if (!pair) return jsonResp({ ok: false, error: "WebSocketPair unavailable." }, 500);
+      const [client, server] = Object.values(pair);
+
+      this.ctx.acceptWebSocket(server);
+      this._writePlayer(server, playerState);
+      await upsertIdmScore(this.env?.DB, playerState, now);
+
+      const updatedActive = this._activePlayers();
+      this._send(server, {
+        type: "welcome",
+        wokeUp,
+        self: {
+          userId,
+          username,
+          peerSlot,
+          spawnSlot,
+          spawnProtectMs: IDM_SPAWN_PROTECT_MS,
+          kills: playerState.kills,
+          deaths: playerState.deaths,
+          headshots: playerState.headshots,
+          score: playerState.score,
+          bestStreak: playerState.bestStreak,
+        },
+        snapshot: this._buildSnapshot(now, updatedActive),
+      });
+      this._broadcast(this._buildSnapshot(now, updatedActive), userId);
+
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    return jsonResp({ ok: false, error: "Not found." }, 404);
+  }
+
+  async webSocketMessage(ws, raw) {
+    const now = this._now();
+    const state = this._readPlayer(ws);
+    if (!state) return;
+
+    let msg;
+    try {
+      const txt = typeof raw === "string" ? raw : td.decode(raw);
+      msg = JSON.parse(txt);
+    } catch {
+      return;
+    }
+
+    const meta = await this._loadMeta();
+    meta.status = "active";
+    meta.lastActiveAt = now;
+    await this._saveMeta(meta);
+
+    if (msg.type === "ping") {
+      this._send(ws, { type: "pong", serverTime: now, spawnProtectMs: Math.max(0, (state.spawnProtectedUntil || 0) - now) });
+      return;
+    }
+
+    if (msg.type === "state") {
+      if (!state.alive && state.respawnAt > 0 && now >= state.respawnAt) {
+        state.alive = true;
+        state.hp = 100;
+        state.respawnAt = 0;
+        state.spawnSlot = this.spawnCounter++ % 16;
+        state.spawnProtectedUntil = now + IDM_SPAWN_PROTECT_MS;
+        this._send(ws, {
+          type: "spawn",
+          spawnSlot: state.spawnSlot,
+          spawnProtectMs: IDM_SPAWN_PROTECT_MS,
+        });
+      }
+      state.x = Number.isFinite(msg.x) ? msg.x : state.x;
+      state.y = Number.isFinite(msg.y) ? msg.y : state.y;
+      state.z = Number.isFinite(msg.z) ? msg.z : state.z;
+      state.yaw = Number.isFinite(msg.yaw) ? msg.yaw : state.yaw;
+      state.pitch = Number.isFinite(msg.pitch) ? msg.pitch : state.pitch;
+      state.weapon = Number.isFinite(msg.weapon) ? msg.weapon : state.weapon;
+      state.crouch = !!msg.crouch;
+      state.firing = !!msg.firing;
+      this._writePlayer(ws, state);
+
+      const snap = this._buildSnapshot(now, this._activePlayers());
+      this._broadcast(snap);
+      return;
+    }
+
+    if (msg.type === "respawn") {
+      if (!state.alive && now >= (state.respawnAt || 0)) {
+        state.alive = true;
+        state.hp = 100;
+        state.respawnAt = 0;
+        state.spawnSlot = this.spawnCounter++ % 16;
+        state.spawnProtectedUntil = now + IDM_SPAWN_PROTECT_MS;
+        this._writePlayer(ws, state);
+        this._send(ws, {
+          type: "spawn",
+          spawnSlot: state.spawnSlot,
+          spawnProtectMs: IDM_SPAWN_PROTECT_MS,
+        });
+        this._broadcast(this._buildSnapshot(now, this._activePlayers()));
+      }
+      return;
+    }
+
+    if (msg.type === "hit") {
+      if (!state.alive) return;
+      const targetId = typeof msg.targetUserId === "string" ? msg.targetUserId : "";
+      const damage = Math.max(0, Math.min(200, Math.round(Number(msg.damage) || 0)));
+      if (!targetId || targetId === state.userId || damage <= 0) return;
+
+      const active = this._activePlayers();
+      const targetEntry = active.find((p) => p.state.userId === targetId);
+      if (!targetEntry) return;
+      const victim = targetEntry.state;
+      if (!victim.alive) return;
+
+      // Authoritative 3-second spawn protection: invulnerable for 3000ms after spawn/respawn
+      if (now < (victim.spawnProtectedUntil || 0)) {
+        this._send(ws, {
+          type: "hit-blocked",
+          targetUserId: victim.userId,
+          reason: "spawn-protection",
+          remainingMs: Math.max(1, Math.round(victim.spawnProtectedUntil - now)),
+        });
+        return;
+      }
+
+      const headshot = !!msg.headshot;
+      victim.hp = Math.max(0, victim.hp - damage);
+      if (victim.hp <= 0) {
+        victim.alive = false;
+        victim.respawnAt = now + IDM_RESPAWN_MS;
+        victim.deaths = (victim.deaths || 0) + 1;
+        victim.streak = 0;
+
+        state.kills = (state.kills || 0) + 1;
+        if (headshot) state.headshots = (state.headshots || 0) + 1;
+        state.streak = (state.streak || 0) + 1;
+        state.bestStreak = Math.max(state.bestStreak || 0, state.streak);
+        state.score = (state.score || 0) + (headshot ? 150 : 100);
+
+        this._writePlayer(ws, state);
+        this._writePlayer(targetEntry.ws, victim);
+
+        await upsertIdmScore(this.env?.DB, state, now);
+        await upsertIdmScore(this.env?.DB, victim, now);
+
+        this._broadcast({
+          type: "kill",
+          killerId: state.userId,
+          killerName: state.username,
+          victimId: victim.userId,
+          victimName: victim.username,
+          headshot,
+          killerScore: state.score,
+          killerStreak: state.streak,
+        });
+      } else {
+        this._writePlayer(targetEntry.ws, victim);
+        this._send(targetEntry.ws, {
+          type: "damage",
+          fromUserId: state.userId,
+          fromName: state.username,
+          damage,
+          hp: victim.hp,
+          headshot,
+        });
+      }
+
+      this._broadcast(this._buildSnapshot(now, this._activePlayers()));
+    }
+  }
+
+  async webSocketClose(ws) {
+    const now = this._now();
+    const state = this._readPlayer(ws);
+    if (state) {
+      await upsertIdmScore(this.env?.DB, state, now);
+    }
+    try { ws.close(); } catch {}
+    const remaining = this._activePlayers();
+    const meta = await this._loadMeta();
+    meta.lastActiveAt = now;
+    if (remaining.length === 0) {
+      meta.status = "active";
+      if (typeof this.ctx.storage.setAlarm === "function") {
+        await this.ctx.storage.setAlarm(now + IDM_IDLE_MS);
+      }
+    } else {
+      this._broadcast(this._buildSnapshot(now, remaining));
+    }
+    await this._saveMeta(meta);
+  }
+
+  async webSocketError(ws) {
+    await this.webSocketClose(ws);
+  }
+
+  async alarm() {
+    const now = this._now();
+    const remaining = this._activePlayers();
+    const meta = await this._loadMeta();
+    if (remaining.length === 0 && now - (meta.lastActiveAt || 0) >= IDM_IDLE_MS - 50) {
+      meta.status = "idle";
+      await this._saveMeta(meta);
+      return;
+    }
+    if (remaining.length === 0 && typeof this.ctx.storage.setAlarm === "function") {
+      await this.ctx.storage.setAlarm((meta.lastActiveAt || now) + IDM_IDLE_MS);
+    }
+  }
 }
 
 export default {

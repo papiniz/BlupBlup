@@ -1917,10 +1917,13 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
             text.draw(23.f * u, {cx - tw * .5f, top_y + 9.f * u}, IM_COL32_WHITE, ttxt, 0.f, true, 160);
         }
 
-        // Sub-tag under top scoreboard (Round / Site / Rank)
+        // Sub-tag under top scoreboard (Round / Site / Rank / Infinite DM)
         const char* r_abbr = kRankAbbr[std::clamp(mh.is_mp ? mh.my_rank_tier : mh.rank_index, 0, 9)];
         const std::string sub = mh.is_mp
-            ? std::format("ONLINE  ·  [{}]", r_abbr)
+            ? (mh.is_idm
+                ? std::format("INFINITE DM  ·  {}/{} PLAYERS  ·  0 BOTS  ·  [{}]",
+                              std::clamp(mh.idm_players, 1, mh.idm_max_players), mh.idm_max_players, r_abbr)
+                : std::format("ONLINE  ·  [{}]", r_abbr))
             : (mh.mode == 2
                 ? std::format("FFA DEATHMATCH  ·  ALIVE {}  ·  [{}]", mh.enemies_alive + 1, r_abbr)
                 : std::format("ROUND {}  ·  SITE {}  ·  [{}]", mh.round_number, mh.active_site, r_abbr));
@@ -1972,6 +1975,18 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
                 "RESPAWNING",
                 std::format("BACK IN {:.1f} SECONDS", std::max(0.0, mh.respawn_remaining)),
                 web_rgba(68, 22, 32, .80f), web_rgba(24, 10, 14, .82f), IM_COL32(255, 118, 132, 255));
+        } else if (mh.is_mp && mh.spawn_protect_remaining > 0.0) {
+            const std::string sp_txt = std::format("SPAWN PROTECTION  ·  {:.1f}S INVULNERABLE",
+                                                   std::max(0.0, mh.spawn_protect_remaining));
+            const float sp_w = text.width(12.5f * u, sp_txt, 1.3f * u);
+            const float sp_y = top_y + bar_h + 28.f * u;
+            dl->AddRectFilled({cx - sp_w * .5f - 16.f * u, sp_y},
+                              {cx + sp_w * .5f + 16.f * u, sp_y + 26.f * u},
+                              web_rgba(12, 46, 56, .88f));
+            dl->AddRect({cx - sp_w * .5f - 16.f * u, sp_y},
+                        {cx + sp_w * .5f + 16.f * u, sp_y + 26.f * u},
+                        teal, 0.f, 0, 1.2f * u);
+            text.draw(12.5f * u, {cx - sp_w * .5f, sp_y + 6.f * u}, teal, sp_txt, 1.3f * u, true, 120);
         } else if (!mh.is_mp && (mh.round_phase == 2 || mh.round_phase == 3)) {
             const bool won = mh.round_phase == 2;
             const std::string title = mh.match_over

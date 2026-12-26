@@ -31,3 +31,23 @@ test("Extracted minimap yellow site zones exist for all 12 Valorant maps includi
   assert.ok(zones.triad.C && zones.triad.C.cells.length >= 50, "Haven Site C cells");
   assert.ok(zones.jam.C && zones.jam.C.cells.length >= 20, "Lotus Site C cells");
 });
+
+test("BlupBlup onefile EXE config and Infinite Deathmatch IPC relay register cleanly", () => {
+  assert.equal(pkg.build.portable.artifactName, "BlupBlup.exe");
+  assert.deepEqual(pkg.build.win.target, ["portable"]);
+  const nativeRes = pkg.build.extraResources.find((r) => r.to === "native" && !r.from.includes("vc-runtime"));
+  assert.equal(nativeRes.from, "../native/build/release/apps/client");
+
+  const { register: registerIdm } = require("../app/blup-idm.js");
+  const handlers = new Map();
+  registerIdm({
+    app: { on() {} },
+    ipcMain: { handle: (ch, fn) => handlers.set(ch, fn) },
+    blupCloud: { getToken: () => "", getProfile: () => null },
+    nativeRoundApi: { loadDirect: async () => ({ ok: true }), sendCommand() {}, onMessage: () => () => {} },
+    buildDrillDoc: () => ({ item: {}, scene: { doc: {} } }),
+  });
+  for (const ch of ["blup:idm:status", "blup:idm:leaderboard", "blup:idm:join", "blup:idm:leave"]) {
+    assert.ok(handlers.has(ch), `Missing IPC handler ${ch}`);
+  }
+});

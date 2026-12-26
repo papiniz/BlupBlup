@@ -64,6 +64,7 @@
   document.head.appendChild(STYLE);
 
   const api = () => window.__aimDesktop?.blupMp;
+  const idmApi = () => window.__aimDesktop?.blupIdm;
   let root = null;
   let tab = "modes";
   let state = {
@@ -87,6 +88,7 @@
     servers: [],
     friends: [],
     invites: [],
+    idm: { status: "idle", players: 0, maxPlayers: 10, bots: 0, spawnProtectSeconds: 3, scores: [] },
     statusMsg: "",
   };
 
@@ -120,6 +122,10 @@
       const f = await mp.friends();
       state.friends = f?.friends || [];
       state.invites = f?.invites || [];
+    } catch {}
+    try {
+      const idmRes = await idmApi()?.status?.();
+      if (idmRes) state.idm = idmRes;
     } catch {}
     if (root?.classList.contains("is-open")) renderBody();
   }
@@ -159,7 +165,32 @@
     const mapOpts = MAPS.map(([id, nm]) => `<option value="${id}" ${state.map === id ? "selected" : ""}>${nm}</option>`).join("");
 
     if (tab === "modes") {
+      const idm = state.idm || {};
+      const idmOn = idm.status === "active" || (idm.players || 0) > 0;
+      const topRows = (idm.scores || []).slice(0, 6).map((r, i) => `
+        <div class="blup-srv-item" style="padding:6px 10px">
+          <b>#${i + 1} ${r.username}</b>
+          <span style="font-size:12px;color:#7dd3fc">${r.score} PTS · ${r.kills}K/${r.deaths}D (${r.headshots} HS)</span>
+        </div>`).join("") || `<p class="blup-note">${tx("No recorded Infinite DM scores yet. Join to set the first high score!", "Henüz kayıtlı Infinite DM skoru yok. İlk skoru sen yaz!")}</p>`;
+
       body.innerHTML = `
+        <div class="blup-card" style="margin-bottom:14px;border-color:${idmOn ? "rgba(52,211,153,0.45)" : "rgba(56,189,248,0.38)"};background:linear-gradient(135deg, rgba(14,32,48,0.92), rgba(14,20,34,0.96))">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div>
+              <h4 style="margin:0 0 4px;color:#38bdf8">${tx("INFINITE DEATHMATCH · CLOUDFLARE GLOBAL SERVER", "INFINITE DEATHMATCH · CLOUDFLARE GLOBAL SUNUCU")}</h4>
+              <div style="font-size:13px;color:#cbd5e1">
+                ${tx("Max 10 Real Players · 0 Bots · 3s Spawn Shield · 5-Min Auto-Sleep · Persistent D1 Scores", "Maks. 10 Gerçek Oyuncu · 0 Bot · 3 Sn Doğma Koruması · 5 Dk Boşta Uyku · Kalıcı Skorlar")}
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="blup-pill" style="background:${idmOn ? "rgba(52,211,153,0.16)" : "rgba(148,163,184,0.14)"};border-color:${idmOn ? "#34d399" : "#64748b"};color:${idmOn ? "#6ee7b7" : "#cbd5e1"}">
+                ${idmOn ? tx(`ACTIVE · ${idm.players || 0}/10`, `AKTİF · ${idm.players || 0}/10`) : tx("IDLE (AUTO-WAKE)", "BOŞTA (OTOMATİK UYANIR)")}
+              </span>
+              <button type="button" class="blup-btn" id="idm-join-btn">${idmOn ? tx("JOIN INFINITE DM", "INFINITE DM'YE GİR") : tx("WAKE & JOIN (0/10)", "UYANDIR VE GİR (0/10)")}</button>
+            </div>
+          </div>
+          <div style="margin-top:10px;display:grid;gap:5px">${topRows}</div>
+        </div>
         <div class="blup-grid-3">
           <button type="button" class="blup-mode-card ${state.modeKind === "5v5" ? "on" : ""}" data-m="5v5">
             <b>5v5 ${tx("Competitive (Spike)", "Rekabetçi (Spike)")}</b>
@@ -202,6 +233,19 @@
           </div>
         </div>
       `;
+      body.querySelector("#idm-join-btn").onclick = async () => {
+        const iApi = idmApi();
+        if (!iApi) { state.statusMsg = tx("Infinite DM relay unavailable.", "Infinite DM bağlantısı hazır değil."); renderBody(); return; }
+        state.statusMsg = tx("Waking Cloudflare server & joining Infinite Deathmatch...", "Cloudflare sunucusuna uyanma sinyali gönderiliyor...");
+        renderBody();
+        const res = await iApi.join({ storage: gatherStorage() });
+        if (res?.ok) {
+          root.classList.remove("is-open");
+        } else {
+          state.statusMsg = res?.error || tx("Could not join Infinite DM.", "Infinite DM sunucusuna girilemedi.");
+          renderBody();
+        }
+      };
       body.querySelectorAll(".blup-mode-card").forEach((el) => el.onclick = () => { state.modeKind = el.dataset.m; renderBody(); });
       body.querySelector("#bm-map").onchange = (e) => { state.map = e.target.value; };
       body.querySelector("#bm-rank").onchange = (e) => { state.rankIndex = Number(e.target.value); };

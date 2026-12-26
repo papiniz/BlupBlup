@@ -2280,13 +2280,18 @@ app.whenReady().then(async () => {
     itemFor: (code) => trainingSet.items.find((i) => i.shareCode === code)
       || [...studio.all(), ...downloadedList()].find((e) => e && e.item && e.item.shareCode === code)?.item,
   });
-  require("./blup-cloud").register({
+  const blupCloudApi = require("./blup-cloud").register({
     app, ipcMain, getWindow: () => mainWindow, updater,
     releaseRepo: "papiniz/BlupBlup",
     nativeExe: nativeMod.EXE,
   });
-  require("./mp-hub-main").register({
+  const mpHubMod = require("./mp-hub-main");
+  mpHubMod.register({
     app, ipcMain, getWindow: () => mainWindow, nativeRoundApi,
+  });
+  require("./blup-idm").register({
+    app, ipcMain, getWindow: () => mainWindow, blupCloud: blupCloudApi,
+    nativeRoundApi, buildDrillDoc: mpHubMod.buildDrillDoc,
   });
   mainWindow.on("closed", () => app.quit());
   discordStatus.setEnabled(discordStatusOn());

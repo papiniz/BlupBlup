@@ -56,6 +56,12 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
     request.resolve(ok);
   }
   let engine = null; // { child, server, sock, hello: Promise, pending }
+  const customListeners = new Set();
+  const emitCustom = (message) => {
+    for (const fn of customListeners) {
+      try { fn(message); } catch {}
+    }
+  };
   // handback-race-v1: the delayed focus re-check below must not fire once a new round has
   // started, or it pulls focus off the playing game window and the round pauses ("focus").
   let handbackTimer = null;
@@ -73,7 +79,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
       settleSkin(false);
     }
     if (ROUND_STARTERS.has(message.type)) inRound = true;
-    if (message.type === "quit-round") inRound = false;
+    if (message.type === "quit-round") { inRound = false; emitCustom({ type: "quit-round" }); }
     if (handbackTimer && ROUND_STARTERS.has(message.type)) {
       clearTimeout(handbackTimer);
       handbackTimer = null;
@@ -90,6 +96,8 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
   function onMessage(m) {
     // studio-take-native-v1: copycat recording rows come every frame; log only the start.
     if (m.type === "studio-take") { if (m.reset) log("<- studio-take (recording started)"); toPage(m); return; }
+    if (m.type === "idm-state" || m.type === "idm-hit") { emitCustom(m); return; }
+    emitCustom(m);
     // round-record-v1: the per-shot data is large (replay ~100 KB); the log keeps counts only.
     const { shootingErrors, killLog, replay, lives, killFeed, layout, preaim, frame, ...short } = m;
     if (preaim) short.preaimEncounters = preaim.encounters?.length ?? 0;
@@ -241,6 +249,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
     try { e.server.close(); } catch {}
     try { if (e.child && e.child.exitCode === null) e.child.kill(); } catch {}
     const crashed = /^engine exit (?!0(?:\D|$))/.test(reason);
+    emitCustom({ type: "closed", crashed, msg: reason });
     toPage({ type: "closed", crashed, msg: reason });
   }
 
@@ -421,6 +430,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
       return { ok: true };
     },
     sendCommand: (message) => send(message),
+    onMessage: (fn) => { customListeners.add(fn); return () => customListeners.delete(fn); },
     watch: (w) => { pendingWatch = { ...w, at: Date.now() }; },
     watching: () => watching,
     wasModded: () => lastRoundModded,

@@ -187,16 +187,23 @@ struct DrillRound::State {
     bool networkHideAi = true;
     bool pvpDead = false;
     double pvpRespawnSeconds = 0.0;
+    double pvpSpawnProtectDuration = 0.0;
+    double pvpSpawnProtectRemaining = 0.0;
     std::uint32_t pvpDeaths = 0;
     Vec3 pvpRespawnPos{};
     double pvpRespawnYaw = 0.0;
     bool hasCustomPvpSpawn = false;
-    SceneActor netPeerActor;
-    std::string netPeerName = "Peer";
-    std::string netPeerLook = "jett";
-    std::string netPeerWeapon = "vandal";
-    std::uint64_t netPeerBornGen = 1;
-    bool netPeerPrevAlive = false;
+    struct NetPeerSlot {
+        SceneActor actor;
+        std::string userId;
+        std::string name = "Peer";
+        std::string look = "jett";
+        std::string weapon = "vandal";
+        std::uint64_t bornGen = 1;
+        bool prevAlive = false;
+        bool spawnProtected = false;
+    };
+    std::array<NetPeerSlot, kMaxNetPeers> netPeers{};
     std::uint32_t netShotSeq = 0;
     std::vector<NetworkHitDealt> netHitsOut;
     // cs-bot-match-v1
@@ -1819,9 +1826,18 @@ struct DrillRound::State {
                     return;
                 }
                 hits.push_back({*hit.actor, *hit.zone, dealt});
-                if (networkMode && *hit.actor == kNetPeerBotId) {
-                    netHitsOut.push_back({++netShotSeq, *hit.zone, dealt,
-                                          pellet.origin, pellet.direction, hit.point});
+                if (networkMode && is_net_peer_id(*hit.actor)) {
+                    const std::size_t slotIdx = static_cast<std::size_t>(*hit.actor - kNetPeerBotId);
+                    if (slotIdx < kMaxNetPeers && netPeers[slotIdx].spawnProtected) {
+                        hits.back().damage = 0.0;
+                        return;
+                    }
+                    std::string targetUid;
+                    if (slotIdx < kMaxNetPeers) {
+                        targetUid = netPeers[slotIdx].userId;
+                    }
+                    netHitsOut.push_back({++netShotSeq, *hit.actor, std::move(targetUid),
+                                          *hit.zone, dealt, pellet.origin, pellet.direction, hit.point});
                 }
                 bot->view.health -= dealt;
                 if (bot->view.health <= 0) {
@@ -4029,6 +4045,9 @@ struct DrillRound::State {
         flashes.clear();
         flashThrows.clear();
         resolved.pellets.clear();
+        if (networkMode && !pvpDead && pvpSpawnProtectRemaining > 0.0) {
+            pvpSpawnProtectRemaining = std::max(0.0, pvpSpawnProtectRemaining - tick_seconds);
+        }
         if ((networkMode && pvpDead) || (botMatchCfg.enabled && !networkMode && pvpDead)) {
             move = {};
             move.view = input.movement.view;
@@ -4129,7 +4148,7 @@ struct DrillRound::State {
         if (suppressAi) {
             for (auto& bot : actors) {
                 const bool keepCs = botMatchCfg.enabled && !networkMode && is_cs_bot(bot.view.id);
-                if (bot.view.id != kNetPeerBotId && !keepCs) {
+                if (!is_net_peer_id(bot.view.id) && !keepCs) {
                     bot.view.alive = bot.view.visible = false;
                 }
             }
@@ -4138,7 +4157,7 @@ struct DrillRound::State {
         if (input.fire || input.alternate) snapshot_presented();
         if (!input.assist.freezeBots) {
             for (auto& bot : actors) {
-                if (bot.view.id == kNetPeerBotId || is_cs_bot(bot.view.id)) continue;
+                if (is_net_peer_id(bot.view.id) || is_cs_bot(bot.view.id)) continue;
                 if (suppressAi) {
                     bot.view.alive = bot.view.visible = false;
                     continue;
@@ -4458,16 +4477,29 @@ struct DrillRound::State {
             if (auraTarget) {
                 lastKnifeAuraTick = tick;
                 const double kDmg = 75.0 * std::clamp(assistDamageMult, 1.0, 20.0);
-                hits.push_back({auraTarget->view.id, HitZone::body, kDmg});
-                if (networkMode && auraTarget->view.id == kNetPeerBotId) {
-                    const Vec3 tgtPos = auraTarget->view.position + Vec3{0.0, 1.0, 0.0};
-                    const Vec3 diff = tgtPos - eye;
-                    const double dl = std::max(1e-4, glm::length(diff));
-                    netHitsOut.push_back({++netShotSeq, HitZone::body, kDmg, eye, diff / dl, tgtPos});
-                }
-                auraTarget->view.health -= kDmg;
-                if (auraTarget->view.health <= 0.0) {
-                    killed(*auraTarget);
+                if (networkMode && is_net_peer_id(auraTarget->view.id)) {
+                    const std::size_t slotIdx = static_cast<std::size_t>(auraTarget->view.id - kNetPeerBotId);
+                    if (slotIdx < kMaxNetPeers && netPeers[slotIdx].spawnProtected) {
+                        hits.push_back({auraTarget->view.id, HitZone::body, 0.0});
+                    } else {
+                        hits.push_back({auraTarget->view.id, HitZone::body, kDmg});
+                        const Vec3 tgtPos = auraTarget->view.position + Vec3{0.0, 1.0, 0.0};
+                        const Vec3 diff = tgtPos - eye;
+                        const double dl = std::max(1e-4, glm::length(diff));
+                        std::string targetUid = (slotIdx < kMaxNetPeers) ? netPeers[slotIdx].userId : std::string{};
+                        netHitsOut.push_back({++netShotSeq, auraTarget->view.id, std::move(targetUid),
+                                              HitZone::body, kDmg, eye, diff / dl, tgtPos});
+                        auraTarget->view.health -= kDmg;
+                        if (auraTarget->view.health <= 0.0) {
+                            killed(*auraTarget);
+                        }
+                    }
+                } else {
+                    hits.push_back({auraTarget->view.id, HitZone::body, kDmg});
+                    auraTarget->view.health -= kDmg;
+                    if (auraTarget->view.health <= 0.0) {
+                        killed(*auraTarget);
+                    }
                 }
             }
         }
@@ -4619,6 +4651,7 @@ struct DrillRound::State {
     {
         pvpDead = false;
         pvpRespawnSeconds = 0.0;
+        pvpSpawnProtectRemaining = pvpSpawnProtectDuration;
         pvpRespawnPos = pos;
         pvpRespawnYaw = yawRad;
         hasCustomPvpSpawn = true;
@@ -5957,9 +5990,15 @@ void DrillRound::set_network_mode(bool enabled, bool hideAiBots)
     state_->networkMode = enabled;
     state_->networkHideAi = hideAiBots;
     if (!enabled) {
-        std::erase_if(state_->actors, [](const Bot& b) { return b.view.id == kNetPeerBotId; });
+        std::erase_if(state_->actors, [](const Bot& b) { return is_net_peer_id(b.view.id); });
         state_->pvpDead = false;
         state_->pvpRespawnSeconds = 0.0;
+        state_->pvpSpawnProtectRemaining = 0.0;
+        for (auto& slot : state_->netPeers) {
+            slot.prevAlive = false;
+            slot.spawnProtected = false;
+            slot.userId.clear();
+        }
     } else if (state_->armor <= 0.0 && state_->armorMax <= 0.0) {
         state_->armor = state_->armorMax = 50.0;
         state_->armorAbsorb = 0.66;
@@ -5967,69 +6006,118 @@ void DrillRound::set_network_mode(bool enabled, bool hideAiBots)
 }
 void DrillRound::set_network_peer(const std::optional<NetworkPeerSnapshot>& peer)
 {
-    auto it = std::ranges::find_if(state_->actors, [](const Bot& b) {
-        return b.view.id == kNetPeerBotId;
-    });
     if (!peer || !peer->active) {
-        if (it != state_->actors.end()) {
-            state_->actors.erase(it);
-        }
-        state_->netPeerPrevAlive = false;
+        set_network_peers({});
         return;
     }
-    state_->netPeerName = peer->name.empty() ? "Peer" : peer->name;
-    state_->netPeerLook = peer->look.empty() ? "jett" : peer->look;
-    state_->netPeerWeapon = peer->weapon.empty() ? "vandal" : peer->weapon;
-    auto& actor = state_->netPeerActor;
-    actor.id = "net_peer";
-    actor.name = state_->netPeerName;
-    actor.body.shape = BodyShape::humanoid;
-    actor.body.headSize = 1.0;
-    actor.body.look = state_->netPeerLook;
-    actor.body.weapon = state_->netPeerWeapon;
-    actor.body.weaponPose = peer->ads ? std::string("ads") : std::string("hip");
+    NetworkPeerSnapshot single = *peer;
+    single.peerId = kNetPeerBotId;
+    set_network_peers(std::span<const NetworkPeerSnapshot>(&single, 1));
+}
+void DrillRound::set_network_peers(std::span<const NetworkPeerSnapshot> peers)
+{
+    std::array<bool, kMaxNetPeers> seen{};
+    for (std::size_t idx = 0; idx < peers.size() && idx < kMaxNetPeers; ++idx) {
+        const auto& p = peers[idx];
+        if (!p.active) continue;
+        std::size_t slotIdx = idx;
+        if (is_net_peer_id(p.peerId)) {
+            slotIdx = static_cast<std::size_t>(p.peerId - kNetPeerBotId);
+        }
+        if (slotIdx >= kMaxNetPeers) continue;
+        seen[slotIdx] = true;
+        const std::uint32_t botId = kNetPeerBotId + static_cast<std::uint32_t>(slotIdx);
+        auto& slot = state_->netPeers[slotIdx];
+        slot.userId = p.id;
+        slot.name = p.name.empty() ? std::format("Player {}", slotIdx + 1) : p.name;
+        slot.look = p.look.empty() ? "jett" : p.look;
+        slot.weapon = p.weapon.empty() ? "vandal" : p.weapon;
+        slot.spawnProtected = p.spawnProtected || p.spawnProtectSeconds > 0.0;
+        slot.actor.id = "net_peer";
+        slot.actor.name = slot.name;
+        slot.actor.body.shape = BodyShape::humanoid;
+        slot.actor.body.headSize = 1.0;
+        slot.actor.body.look = slot.look;
+        slot.actor.body.weapon = slot.weapon;
+        slot.actor.body.weaponPose = p.ads ? std::string("ads") : std::string("hip");
 
-    if (peer->alive && !state_->netPeerPrevAlive) {
-        ++state_->netPeerBornGen;
-    }
-    state_->netPeerPrevAlive = peer->alive;
+        if (p.alive && !slot.prevAlive) {
+            ++slot.bornGen;
+        }
+        slot.prevAlive = p.alive;
 
-    if (it == state_->actors.end()) {
-        Bot b;
-        b.actor = &actor;
-        b.view.id = kNetPeerBotId;
-        b.view.templateId = actor.id;
-        state_->actors.push_back(std::move(b));
-        it = std::prev(state_->actors.end());
+        auto it = std::ranges::find_if(state_->actors, [&](const Bot& b) { return b.view.id == botId; });
+        if (it == state_->actors.end()) {
+            Bot b;
+            b.actor = &slot.actor;
+            b.view.id = botId;
+            b.view.templateId = slot.actor.id;
+            state_->actors.push_back(std::move(b));
+            it = std::prev(state_->actors.end());
+        }
+        it->actor = &slot.actor;
+        auto& v = it->view;
+        v.id = botId;
+        v.templateId = slot.actor.id;
+        v.spawnerId = slot.name;
+        v.body = &slot.actor.body;
+        v.position = p.position;
+        v.home = p.position;
+        v.offset = {};
+        v.yaw = p.yaw;
+        v.pitch = p.pitch;
+        v.scale = 1.0;
+        v.crouch = std::clamp(p.crouch, 0.0, 1.0);
+        v.health = p.health;
+        v.armor = p.armor;
+        v.alive = p.alive;
+        v.visible = p.alive;
+        v.bornTick = slot.bornGen;
+        v.armed = true;
+        v.reloading = p.reloading;
+        v.airborne = !p.grounded;
+        v.airPhase = p.airPhase;
+        v.airTime = p.airTime;
+        v.poseMoving = p.moving;
+        v.poseRunning = p.moving;
+        v.walkTime = p.walkTime;
+        v.walkVelocity = p.velocity;
+        v.hasWalkVelocity = true;
+        v.shotSerial = p.shotSerial;
     }
-    it->actor = &actor;
-    auto& v = it->view;
-    v.id = kNetPeerBotId;
-    v.templateId = actor.id;
-    v.body = &actor.body;
-    v.position = peer->position;
-    v.home = peer->position;
-    v.offset = {};
-    v.yaw = peer->yaw;
-    v.pitch = peer->pitch;
-    v.scale = 1.0;
-    v.crouch = std::clamp(peer->crouch, 0.0, 1.0);
-    v.health = peer->health;
-    v.armor = peer->armor;
-    v.alive = peer->alive;
-    v.visible = peer->alive;
-    v.bornTick = state_->netPeerBornGen;
-    v.armed = true;
-    v.reloading = peer->reloading;
-    v.airborne = !peer->grounded;
-    v.airPhase = peer->airPhase;
-    v.airTime = peer->airTime;
-    v.poseMoving = peer->moving;
-    v.poseRunning = peer->moving;
-    v.walkTime = peer->walkTime;
-    v.walkVelocity = peer->velocity;
-    v.hasWalkVelocity = true;
-    v.shotSerial = peer->shotSerial;
+
+    for (std::size_t slotIdx = 0; slotIdx < kMaxNetPeers; ++slotIdx) {
+        if (seen[slotIdx]) continue;
+        const std::uint32_t botId = kNetPeerBotId + static_cast<std::uint32_t>(slotIdx);
+        std::erase_if(state_->actors, [&](const Bot& b) { return b.view.id == botId; });
+        state_->netPeers[slotIdx].prevAlive = false;
+        state_->netPeers[slotIdx].spawnProtected = false;
+        state_->netPeers[slotIdx].userId.clear();
+    }
+}
+void DrillRound::set_pvp_spawn_protect_duration(double seconds)
+{
+    state_->pvpSpawnProtectDuration = std::max(0.0, seconds);
+}
+void DrillRound::activate_pvp_spawn_protection(double seconds)
+{
+    state_->pvpSpawnProtectRemaining = std::max(state_->pvpSpawnProtectRemaining, std::max(0.0, seconds));
+}
+double DrillRound::pvp_spawn_protect_remaining() const noexcept
+{
+    return state_->pvpSpawnProtectRemaining;
+}
+bool DrillRound::is_network_peer_protected(std::uint32_t peerId) const noexcept
+{
+    if (!is_net_peer_id(peerId)) return false;
+    const std::size_t idx = static_cast<std::size_t>(peerId - kNetPeerBotId);
+    return idx < kMaxNetPeers && state_->netPeers[idx].spawnProtected;
+}
+std::string DrillRound::network_peer_user_id(std::uint32_t peerId) const
+{
+    if (!is_net_peer_id(peerId)) return {};
+    const std::size_t idx = static_cast<std::size_t>(peerId - kNetPeerBotId);
+    return idx < kMaxNetPeers ? state_->netPeers[idx].userId : std::string{};
 }
 std::vector<NetworkHitDealt> DrillRound::drain_network_hits()
 {
@@ -6039,7 +6127,7 @@ std::vector<NetworkHitDealt> DrillRound::drain_network_hits()
 }
 bool DrillRound::apply_network_damage(double damage, Vec3 fromOrigin, HitZone zone, bool godMode)
 {
-    if (!state_->networkMode || state_->pvpDead || godMode || damage <= 0.0) {
+    if (!state_->networkMode || state_->pvpDead || godMode || state_->pvpSpawnProtectRemaining > 0.0 || damage <= 0.0) {
         return false;
     }
     const double dealt = state_->take_damage(damage);
