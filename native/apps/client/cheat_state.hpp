@@ -205,6 +205,17 @@ struct CheatSettings {
     float time_scale = 1.0f;
     std::array<float, 4> tracer_color{0.98f, 0.24f, 0.45f, 1.0f};
 
+    // BlupBlup Experience: Hurt Vignette, Spectator, Weapon Chroma Studio, Wall Sprays & Custom Hero Models
+    bool hurt_vignette_enabled = true;
+    bool bm_spectate_on_death = true;
+    int weapon_skin_finish = 0; // 0=Off, 1=BlupBlup Cyan, 2=Royal Gold, 3=Crimson Ruby, 4=Plasma Violet, 5=Emerald Jade, 6=Rose Quartz, 7=Rainbow Chroma
+    bool weapon_skin_custom = false;
+    std::array<float, 4> weapon_skin_color{0.20f, 0.85f, 1.0f, 1.0f};
+    int wall_spray_style = 2; // 0=Snow Leopard, 1=Trash Can, 2=BlupBlup, 3=Radiant Crown, 4=Iron Man Core, 5=Recep Ivedik
+    Keybind kb_spray{'Y', 1};
+    int custom_agent_model = 0; // 0=Valorant Default, 1=Recep Ivedik, 2=Iron Man (Mk85), 3=Cyber Knight
+    bool custom_agent_on_bots = false;
+
     // 6. Keybinds (Aimbot & Trigger default to Hold-friendly mode when bound!)
     Keybind kb_menu{0x2D /* VK_INSERT */, 2};
     Keybind kb_aim{0, 1};

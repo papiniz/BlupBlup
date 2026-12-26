@@ -80,6 +80,8 @@ struct ViewmodelInput {
     float warmup_seconds{};
     // -1 = untinted arms, 0..7 = Glitched (Vulcan) 1P team tint index.
     int team_tint{-1};
+    // Universal weapon chroma/finish tint RGB + intensity w (0 = off, >0 = metallic tint).
+    std::array<float, 4> weapon_tint{0.f, 0.f, 0.f, 0.f};
     // A/B switch for 1P arms team tinting.
     bool tint_enabled{true};
     // A/B switch for KAY/O 1P arms model in Duels.

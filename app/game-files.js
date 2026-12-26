@@ -174,9 +174,45 @@ function explain(err, version) {
   return { title: "The download stopped", body: "Press Try again. Everything downloaded so far is kept.", detail: msg };
 }
 
-function linkCachedRoots(cacheRoot, resources) {
+function findLocalContentRoot(exeDir) {
+  if (!exeDir) return null;
+  const candidates = [
+    exeDir,
+    path.resolve(exeDir, ".."),
+    path.resolve(exeDir, "..", ".."),
+    path.resolve(exeDir, "..", "..", "app"),
+  ];
+  for (const base of candidates) {
+    const mapsDir = path.join(base, "site", "aim-maps");
+    const vmDir = path.join(base, "site", "aim-viewmodel");
+    const directMaps = path.join(base, "aim-maps");
+    const directVm = path.join(base, "aim-viewmodel");
+    const assetsDir = [
+      path.join(base, "native", "assets-local"),
+      path.join(base, "..", "native", "assets-local"),
+      path.join(base, "assets-local"),
+    ].find((p) => fs.existsSync(p));
+    if (fs.existsSync(mapsDir) && fs.existsSync(vmDir)) {
+      return {
+        "site/aim-maps": mapsDir,
+        "site/aim-viewmodel": vmDir,
+        ...(assetsDir ? { "native/assets-local": assetsDir } : {}),
+      };
+    }
+    if (fs.existsSync(directMaps) && fs.existsSync(directVm)) {
+      return {
+        "site/aim-maps": directMaps,
+        "site/aim-viewmodel": directVm,
+        ...(assetsDir ? { "native/assets-local": assetsDir } : {}),
+      };
+    }
+  }
+  return null;
+}
+
+function linkCachedRoots(cacheRoot, resources, localOverride = null) {
   for (const relRoot of CONTENT_ROOTS) {
-    const src = path.join(cacheRoot, ...relRoot.split("/"));
+    const src = (localOverride && localOverride[relRoot]) || path.join(cacheRoot, ...relRoot.split("/"));
     const dst = path.join(resources, ...relRoot.split("/"));
     if (!fs.existsSync(src) || fs.existsSync(dst)) continue;
     try {
@@ -190,8 +226,14 @@ function ensure({ app, BrowserWindow, ipcMain, resources = process.resourcesPath
   const list = readList(path.join(__dirname, "content-list.json"));
   const none = { close() {} };
   if (!list) return Promise.resolve(none);
+  const exePath = process.env.PORTABLE_EXECUTABLE_FILE || app?.getPath?.("exe") || "";
+  const localContent = exePath ? findLocalContentRoot(path.dirname(exePath)) : null;
   const isTempPortable = Boolean(app?.isPackaged && (process.env.PORTABLE_EXECUTABLE_FILE || path.resolve(resources).toLowerCase().includes(`${path.sep}temp${path.sep}`)));
   const storeRoot = isTempPortable ? path.join(app.getPath("userData"), "blup-content") : resources;
+  if (localContent) {
+    linkCachedRoots(storeRoot, resources, localContent);
+    if (missingFiles(resources, list).length === 0) return Promise.resolve(none);
+  }
   if (isTempPortable) linkCachedRoots(storeRoot, resources);
   for (const root of CONTENT_ROOTS) removeParts(path.join(storeRoot, ...root.split("/")));
   let missing = missingFiles(storeRoot, list);
@@ -204,7 +246,7 @@ function ensure({ app, BrowserWindow, ipcMain, resources = process.resourcesPath
     const version = app.getVersion();
     const win = new BrowserWindow({ width: 560, height: 390, useContentSize: true, resizable: false, maximizable: false,
       fullscreenable: false, minimizable: true, title: "BlupBlup Setup", backgroundColor: "#090e18", autoHideMenuBar: true,
-      show: false, icon: path.join(__dirname, "build", "icon.ico"),
+      show: true, icon: path.join(__dirname, "build", "icon.ico"),
       webPreferences: { preload: path.join(__dirname, "game-files-preload.js"), sandbox: true, contextIsolation: true } });
     const send = (state) => { if (!win.isDestroyed()) win.webContents.send("game-files:state", state); };
     const run = async () => {
@@ -252,7 +294,7 @@ function ensure({ app, BrowserWindow, ipcMain, resources = process.resourcesPath
     });
     win.once("ready-to-show", () => win.show());
     win.webContents.once("did-finish-load", run);
-    win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(page({ version, icon: iconData() })));
+    win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(page({ version })));
   });
 }
 

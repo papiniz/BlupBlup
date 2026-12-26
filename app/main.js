@@ -754,10 +754,23 @@ if (app.isPackaged && process.platform === "win32" && !process.env.PORTABLE_EXEC
     const { recoverInterruptedPatch } = require("./patch-apply.cjs");
     if (!recoverInterruptedPatch(path.dirname(app.getPath("exe")), app.getPath("userData"))) process.exit(0);
   } catch (error) {
-    dialog.showErrorBox("openVaim", `Could not recover the interrupted update. Run the full installer to repair the game.\n\n${error.message}`);
+    dialog.showErrorBox("BlupBlup", `Could not recover the interrupted update. Run the full installer to repair the game.\n\n${error.message}`);
     process.exit(1);
   }
 }
+
+process.on("uncaughtException", (err) => {
+  try {
+    fs.mkdirSync(app.getPath("userData"), { recursive: true });
+    fs.appendFileSync(path.join(app.getPath("userData"), "startup.log"), `[${new Date().toISOString()}] UNCAUGHT: ${err?.stack || err}\n`);
+  } catch {}
+});
+process.on("unhandledRejection", (err) => {
+  try {
+    fs.mkdirSync(app.getPath("userData"), { recursive: true });
+    fs.appendFileSync(path.join(app.getPath("userData"), "startup.log"), `[${new Date().toISOString()}] REJECTION: ${err?.stack || err}\n`);
+  } catch {}
+});
 
 // Desktop shell settings saved on this PC (Discord status). video-rows-v1 (15 Dec 2026): the VSync (desktop) row is
 // gone (it only changed how the menus are drawn, never native rounds); VSync is always off, old saves are ignored.
@@ -1374,7 +1387,7 @@ function createWindow(url) {
   const show = () => {
     if (!shown && !win.isDestroyed()) { shown = true; win.show(); applyDisplayMode(win); }
   };
-  win.once("ready-to-show", () => setTimeout(show, new URL(url).pathname.startsWith(STUDIO_PATH) ? 0 : 3000));
+  win.once("ready-to-show", () => setTimeout(show, new URL(url).pathname.startsWith(STUDIO_PATH) ? 0 : 120));
   // alt-tab-relock-v1 (16 Dec 2026): a tester could not get back into the game after Alt+Tab. When the window
   // gets the foreground back, the page gets the keyboard too (Electron can leave it with the window frame only),
   // and a window that was fullscreen before it was minimized is fullscreen again after restore.
@@ -1527,8 +1540,9 @@ ipcMain.on("aim:shell:restart", () => {
 });
 
 app.on("second-instance", () => {
-  if (!mainWindow) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
   mainWindow.focus();
 });
 

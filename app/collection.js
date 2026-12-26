@@ -10,7 +10,7 @@
   const folderImages = new Map();
   const placeholder = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='540' height='200'%3E%3Ctext x='270' y='106' font-size='20' text-anchor='middle' fill='%239aa8bc'%3EPreview pending%3C/text%3E%3C/svg%3E";
   function IMG(weapon, id) {
-    if (id === "default" && iconDefaults.has(weapon)) return "/local/equipment-icons/" + weapon + ".png";
+    if ((id === "default" || id.startsWith("finish-")) && iconDefaults.has(weapon)) return "/local/equipment-icons/" + weapon + ".png";
     const key = weapon + "--" + id;
     if (folderImages.has(key)) {
       if (folderImages.get(key)) return "/aim-ui/collection/" + key + ".png";
@@ -160,15 +160,38 @@
     ] },
   ];
 
-  // Keep the existing stock catalogs and use the lobby icon for a plain weapon.
+  // Keep the existing stock catalogs and add BlupBlup chroma finishes for every plain weapon.
+  const FINISH_PRESETS = [
+    { num: "1", name: "BlupBlup Cyan", swatch: "#1fd6ff" },
+    { num: "2", name: "Royal Gold", swatch: "#ffc733" },
+    { num: "3", name: "Crimson Ruby", swatch: "#f52947" },
+    { num: "4", name: "Plasma Violet", swatch: "#a84dfa" },
+    { num: "5", name: "Emerald Jade", swatch: "#24e680" },
+    { num: "6", name: "Rose Quartz", swatch: "#ff80bd" },
+  ];
   const weaponOrder = "classic shorty frenzy ghost bandit sheriff stinger spectre bucky judge bulldog guardian warden phantom vandal marshal outlaw operator ares odin melee".split(" ");
   const iconDefaults = new Set();
   for (const id of weaponOrder) {
     if (WEAPONS.some(w => w.id === id)) continue;
     const label = id[0].toUpperCase() + id.slice(1);
     iconDefaults.add(id);
-    WEAPONS.push({ id, label, key: "es-" + id + "-skin", global: "__aim" + label + "Skin",
-      fallback: "default", skins: [{ id: "default", name: label }] });
+    WEAPONS.push({
+      id,
+      label,
+      key: "es-" + id + "-skin",
+      global: "__aim" + label + "Skin",
+      fallback: "default",
+      skins: [
+        { id: "default", name: label },
+        ...FINISH_PRESETS.map((f) => ({
+          id: "finish-" + f.num,
+          name: "BlupBlup " + label,
+          family: "blup-finish-" + id,
+          variant: f.name,
+          swatch: f.swatch,
+        })),
+      ],
+    });
   }
   WEAPONS.sort((a, b) => weaponOrder.indexOf(a.id) - weaponOrder.indexOf(b.id));
   const stock = new Map(WEAPONS.map(w=>[w.id,w.skins.slice()]));
@@ -337,6 +360,11 @@
       try { c = localStorage.getItem(PRELUDE_CHROMA); } catch {}
       if (["green", "white", "blue"].includes(c)) v = "prelude-vandal-" + c;
     }
+    if ((!v || v === "default") && iconDefaults.has(w.id)) {
+      let fin = null;
+      try { fin = localStorage.getItem("es-" + w.id + "-finish"); } catch {}
+      if (fin && w.skins.some((s) => s.id === "finish-" + fin)) return "finish-" + fin;
+    }
     if (w.skins.some((s) => s.id === v)) return v;
     // Native starts with the stock Phantom; the Web catalog's legacy default is BlastX.
     if (w.id === "phantom" && nativeCollection()) return "default";
@@ -358,6 +386,12 @@
     if (w.id === "vandal" && /^prelude-vandal(-|$)/.test(id)) {
       try { localStorage.setItem(PRELUDE_CHROMA, id.slice("prelude-vandal-".length) || "standard"); } catch {}
       id = "prelude-vandal";
+    }
+    if (id.startsWith("finish-")) {
+      try { localStorage.setItem("es-" + w.id + "-finish", id.slice("finish-".length)); } catch {}
+      id = "default";
+    } else if (iconDefaults.has(w.id)) {
+      try { localStorage.removeItem("es-" + w.id + "-finish"); } catch {}
     }
     try { localStorage.setItem(w.key, id); } catch {}
     window[w.global] = id;
@@ -526,11 +560,12 @@
     state.preview = cur.id;
     const fam = cur.family ? w.skins.filter((s) => s.family === cur.family) : [];
     const isOn = cur.id === on;
+    const heroTint = cur.swatch ? `filter:drop-shadow(0 0 28px ${cur.swatch}) drop-shadow(0 0 8px ${cur.swatch});` : "";
     page.innerHTML = `
       ${pauseDialog ? '<button type="button" class="es-round-back">Back to pause <kbd>Esc</kbd></button>' : ""}<div class="es-col-head"><span class="es-col-kicker">Collection</span><h1>${w.label}</h1>
         <p>${w.skins.length} skin${w.skins.length === 1 ? "" : "s"} · ${pauseDialog ? "Equip now without restarting your round" : "applied the next time you start a round"}</p></div>
       ${libraryStatus()}
-      <div class="es-col-stage"><img class="es-col-hero"${cur.offer || folderImages.has(w.id + "--" + cur.id) ? ' style="width:76%;height:69%;object-fit:contain"' : ""} alt="" ${imageAttrs(w,cur)} decoding="async"></div>
+      <div class="es-col-stage"><img class="es-col-hero"${cur.offer || folderImages.has(w.id + "--" + cur.id) ? ` style="width:76%;height:69%;object-fit:contain;${heroTint}"` : heroTint ? ` style="${heroTint}"` : ""} alt="" ${imageAttrs(w,cur)} decoding="async"></div>
       <div class="es-col-info">
         <b>${cur.name}</b>
         ${cur.offer ? "" : fam.length ? `<small>Variant · ${cur.variant}</small><div class="es-col-swatches" role="radiogroup" aria-label="Variant">${fam.map((s) => `<button type="button" role="radio" aria-checked="${s.id === cur.id}" class="${s.id === cur.id ? "is-on " : ""}${s.swatch ? "" : "es-col-variant-text"}" data-skin="${s.id}" aria-label="${s.variant}" title="${s.variant}"${s.swatch ? ` style="--sw:${s.swatch}"` : ""}>${s.swatchImage ? `<img alt="" src="/aim-ui/collection/${s.swatchImage}" width="14" height="14"> ` : ""}${s.swatch ? "" : s.variant}</button>`).join("")}</div>` : `<small>${isOn ? "Equipped" : "Not equipped"}</small>`}

@@ -1826,6 +1826,18 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
         }
     }
 
+    if (data.hurt_vignette > 0.005f) {
+        const float hv = std::clamp(data.hurt_vignette, 0.f, 1.f);
+        const ImU32 edge = web_rgba(0xff, 0x12, 0x1e, hv * 0.62f);
+        const ImU32 wash = web_rgba(0xdc, 0x0a, 0x18, hv * 0.19f);
+        const float pad = std::min(W, H) * 0.18f;
+        dl->AddRectFilled({0, 0}, {W, H}, wash);
+        dl->AddRectFilledMultiColor({0, 0}, {W, pad}, edge, edge, 0, 0);
+        dl->AddRectFilledMultiColor({0, H - pad}, {W, H}, 0, 0, edge, edge);
+        dl->AddRectFilledMultiColor({0, 0}, {pad, H}, edge, 0, 0, edge);
+        dl->AddRectFilledMultiColor({W - pad, 0}, {W, H}, 0, edge, edge, 0);
+    }
+
     // --- Valorant-Style Match Scoreboard & Tactical Phase Banner (Bot Match / 5v5 / FFA / PvP) ---
     if (data.match.active) {
         const auto& mh = data.match;
@@ -1975,6 +1987,22 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
                 "RESPAWNING",
                 std::format("BACK IN {:.1f} SECONDS", std::max(0.0, mh.respawn_remaining)),
                 web_rgba(68, 22, 32, .80f), web_rgba(24, 10, 14, .82f), IM_COL32(255, 118, 132, 255));
+        } else if (!mh.is_mp && mh.spectating) {
+            const bool ended = (mh.round_phase == 2 || mh.round_phase == 3);
+            const std::string title = ended
+                ? (mh.round_phase == 2 ? "ROUND WON" : "ROUND ENDED")
+                : "SPECTATING";
+            const std::string spec = mh.spectating_name.empty() ? std::string("ALLY") : upper_ascii(mh.spectating_name);
+            const std::string footer = ended
+                ? std::format("SPECTATING {} ({} HP)  ·  NEXT IN {:.1f}S", spec, mh.spectating_hp, std::max(0.0, mh.round_end_remaining))
+                : std::format("SPECTATING {} ({} HP)  ·  [LMB / SPACE] NEXT", spec, mh.spectating_hp);
+            draw_val_banner(
+                std::format("ROUND {}  //  ELIMINATED", mh.round_number),
+                title,
+                footer,
+                ended ? web_rgba(88, 24, 34, .80f) : web_rgba(22, 42, 68, .78f),
+                web_rgba(10, 14, 22, .84f),
+                ended ? IM_COL32(255, 118, 132, 255) : IM_COL32(125, 220, 255, 255));
         } else if (mh.is_mp && mh.spawn_protect_remaining > 0.0) {
             const std::string sp_txt = std::format("SPAWN PROTECTION  ·  {:.1f}S INVULNERABLE",
                                                    std::max(0.0, mh.spawn_protect_remaining));
@@ -2442,7 +2470,7 @@ const std::array<std::vector<BuyGroup>, 5>& buy_columns()
         {{"SMGs", {"stinger", "spectre"}}, {"Shotguns", {"bucky", "judge"}}},
         {{"Rifles", {"bulldog", "guardian", "warden", "phantom", "vandal"}}},
         {{"Snipers", {"marshal", "outlaw", "operator", "tourdeforce"}}, {"Machine guns", {"ares", "odin"}}},
-        {{"Armor", {"light", "regen", "heavy"}}},
+        {{"Armor", {"light", "regen", "heavy"}}, {"Abilities", {"skill_q", "skill_e", "skill_x"}}},
     }};
     return columns;
 }
@@ -2451,7 +2479,8 @@ constexpr float buy_top = 37, buy_bottom = 630, buy_gap = 6;
 constexpr float buy_upper_end = 335, buy_lower_start = 373, buy_lower_head = 345;
 constexpr float buy_detail_x = 966, buy_detail_y = 37, buy_detail_w = 144, buy_detail_h = 593;
 
-bool buy_is_gear(std::string_view id) { return id == "light" || id == "regen" || id == "heavy"; }
+bool buy_is_skill(std::string_view id) { return id == "skill_q" || id == "skill_e" || id == "skill_x" || id == "skill_all"; }
+bool buy_is_gear(std::string_view id) { return id == "light" || id == "regen" || id == "heavy" || buy_is_skill(id); }
 
 std::string_view buy_name(std::string_view id)
 {
@@ -2463,7 +2492,8 @@ std::string_view buy_name(std::string_view id)
         {"phantom", "Phantom"}, {"vandal", "Vandal"}, {"marshal", "Marshal"},
         {"outlaw", "Outlaw"}, {"tourdeforce", "Tour de Force"}, {"operator", "Operator"},
         {"ares", "Ares"}, {"odin", "Odin"}, {"light", "Light armor"},
-        {"regen", "Regen armor"}, {"heavy", "Heavy armor"}};
+        {"regen", "Regen armor"}, {"heavy", "Heavy armor"},
+        {"skill_q", "Q Skill"}, {"skill_e", "E Signature"}, {"skill_x", "X Ultimate"}, {"skill_all", "All Skills"}};
     const auto it = names.find(id);
     return it == names.end() ? id : it->second;
 }
@@ -2632,6 +2662,9 @@ void IngameHud::draw_buy_menu(ImDrawList* dl, float W, float H, const BuyMenuHud
                      web_rgba(255, 255, 255, alpha));
     };
     const auto owned = [&](std::string_view id) {
+        if (id == "skill_q") return menu.has_skill_q;
+        if (id == "skill_e") return menu.has_skill_e;
+        if (id == "skill_x") return menu.has_skill_x;
         return buy_is_gear(id) ? menu.armor == id : menu.weapon == id;
     };
     const auto original = [&](std::string_view id) {
@@ -2671,7 +2704,12 @@ void IngameHud::draw_buy_menu(ImDrawList* dl, float W, float H, const BuyMenuHud
         }
         // .al-buy-icon: top 18%, left 12%, 76% x 44% (gear: centered, 46% x 46%), contain.
         const float alpha = (is_owned || hover) ? 1.f : .92f;
-        if (tile.gear) {
+        if (buy_is_skill(tile.id)) {
+            const std::string key = tile.id == "skill_q" ? "Q" : tile.id == "skill_e" ? "E" : "X";
+            const float bw = width_of(22.f, key);
+            put(22.f, tile.x + (tile.w - bw) * .5f, tile.y + tile.h * .26f, 24.f,
+                is_owned ? c_own : web_rgba(56, 189, 248, 1.f), key, 0.f, true);
+        } else if (tile.gear) {
             const float iw = tile.w * .46f;
             icon(tile.id, tile.x + (tile.w - iw) * .5f, tile.y + tile.h * .18f, iw, tile.h * .46f, alpha);
         } else {
@@ -2684,10 +2722,16 @@ void IngameHud::draw_buy_menu(ImDrawList* dl, float W, float H, const BuyMenuHud
         float chip_x = tile.x + 6.f;
         const float chip_y = tile.y + 6.f;
         if (is_owned) {
-            const auto label = upper(tile.gear ? "Equipped" : "In use");
+            const auto label = upper(buy_is_skill(tile.id) ? "Ready" : tile.gear ? "Equipped" : "In use");
             const float cw = width_of(10.5f, label, .08f) + 12.f;
             dl->AddRectFilled(P(chip_x, chip_y), P(chip_x + cw, chip_y + 16.f), c_own);
             put(10.5f, chip_x + 6.f, chip_y, 16.f, web_rgba(6, 35, 27, 1.f), label, .08f, true);
+            chip_x += cw + 4.f;
+        } else if (buy_is_skill(tile.id)) {
+            const auto label = upper("Buy");
+            const float cw = width_of(10.5f, label, .08f) + 12.f;
+            dl->AddRectFilled(P(chip_x, chip_y), P(chip_x + cw, chip_y + 16.f), web_rgba(56, 189, 248, .92f));
+            put(10.5f, chip_x + 6.f, chip_y, 16.f, web_rgba(6, 20, 35, 1.f), label, .08f, true);
             chip_x += cw + 4.f;
         }
         if (original(tile.id)) {
@@ -2742,7 +2786,11 @@ void IngameHud::draw_buy_menu(ImDrawList* dl, float W, float H, const BuyMenuHud
                 y += 18.f;
             }
         };
-        if (shown_gear) {
+        if (buy_is_skill(shown)) {
+            note(shown == "skill_q" ? "Refills your agent Q tactical skill charges so you can cast immediately."
+                : shown == "skill_e" ? "Refills your signature E skill charge / shield cooldown immediately."
+                : "Fills Ultimate / Blade Storm / Empress / Sniper charges.");
+        } else if (shown_gear) {
             if (const auto it = buy_armor_.find(shown); it != buy_armor_.end()) {
                 const auto& a = it->second;
                 bar("Armor Value", std::format("{} points", buy_number(a.points)), a.points / 50.0);

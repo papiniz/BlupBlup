@@ -5464,6 +5464,9 @@ void Viewmodel::Impl::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView*
         } else if (!active_mesh.arms && group.material.champions_outline) {
             cb.arm_tint = group.material.outline_params;
             cb.arm_mask_info.w = 1.f;
+        } else if (!active_mesh.arms && input.weapon_tint[3] > 0.01f) {
+            cb.arm_tint = {input.weapon_tint[0], input.weapon_tint[1], input.weapon_tint[2], input.weapon_tint[3]};
+            cb.arm_mask_info = {0.f, 0.f, 0.f, 0.f};
         }
         ID3D11ShaderResourceView* mask_srv =
             input.valorant_lighting ? group.material.valorant_arm_mask : group.material.arm_mask;

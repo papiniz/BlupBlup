@@ -22,11 +22,9 @@
   "build": {
     "appId": "local.aimtrainer.offline",
     "productName": "BlupBlup",
+    "compression": "normal",
     "directories": {
       "output": "dist"
-    },
-    "extraMetadata": {
-      "main": "worker-test-main.cjs"
     },
     "files": [
       "*.js",
@@ -39,6 +37,7 @@
       "package.json",
       "studio/**/*",
       "build/icon.ico",
+      "!worker-test-main.cjs",
       "!worker-trace-main.cjs",
       "!*.bak*",
       "!**/*.bak*",
@@ -88,7 +87,8 @@
       "icon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "BlupBlup.exe"
+      "artifactName": "BlupBlup.exe",
+      "unpackDirName": "BlupBlup-Portable"
     },
     "nsis": {
       "artifactName": "BlupBlup-Setup.exe",

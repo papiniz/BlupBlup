@@ -669,6 +669,7 @@ public:
     [[nodiscard]] double armor_max() const;
     // buy-menu-v1: web buy menu armor (light, heavy, regen). False for an unknown kind.
     bool buy_armor(std::string_view kind);
+    bool buy_skill(std::string_view kind);
     [[nodiscard]] std::string_view armor_kind() const; // Empty when the round has no armor.
     [[nodiscard]] std::span<const DrillHit> hits() const;
     [[nodiscard]] std::span<const DrillMeleeHit> melee_hits() const; // this tick only

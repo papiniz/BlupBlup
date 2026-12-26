@@ -1385,6 +1385,7 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("Bot Tactical Roster", &cfg.show_bot_roster);
             custom_toggle("FPS & Frametime Graph", &cfg.show_fps_graph);
             custom_toggle("Kill Screen Vignette Pulse", &cfg.kill_effect_tint);
+            custom_toggle("Red Screen on Bullet Hit", &cfg.hurt_vignette_enabled);
             custom_toggle("3D Bullet Impacts", &cfg.esp_bullet_impacts, &cfg.impact_color);
             custom_toggle("Hitmarker Cross", &cfg.esp_hitmarker);
             custom_toggle("Sniper Unscoped Crosshair", &cfg.sniper_crosshair);
@@ -1432,6 +1433,29 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             }
             ImGui::Spacing();
             ImGui::TextWrapped("Night Mode dims static map lighting & skybox for maximum Chams and ESP clarity.");
+            end_card();
+
+            ImGui::Spacing();
+            begin_card("SKINS, SPRAYS & HERO MODELS");
+            static constexpr const char* kFinishes[] = {
+                "Use Lobby Collection", "BlupBlup Cyan", "Royal Gold", "Crimson Ruby",
+                "Plasma Violet", "Emerald Jade", "Rose Quartz", "Rainbow Chroma"
+            };
+            ui_combo("Weapon Finish Override", &cfg.weapon_skin_finish, kFinishes, IM_ARRAYSIZE(kFinishes));
+            custom_toggle("Custom Weapon RGB Tint", &cfg.weapon_skin_custom, &cfg.weapon_skin_color);
+            static constexpr const char* kSprays[] = {
+                "Snow Leopard", "Trash Can", "BlupBlup Bubbles", "Radiant Crown",
+                "Iron Man Core", "Recep Ivedik"
+            };
+            ui_combo("Wall Spray Design", &cfg.wall_spray_style, kSprays, IM_ARRAYSIZE(kSprays));
+            keybind_row("Wall Spray Key", cfg.kb_spray, false);
+            static constexpr const char* kHeroModels[] = {
+                "Valorant Default", "Recep Ivedik", "Iron Man (Mk85)", "Cyber Knight"
+            };
+            ui_combo("Custom 3D Agent Model", &cfg.custom_agent_model, kHeroModels, IM_ARRAYSIZE(kHeroModels));
+            if (cfg.custom_agent_model > 0) {
+                custom_toggle("Apply Hero Model to Bots", &cfg.custom_agent_on_bots);
+            }
             end_card();
             ImGui::Columns(1);
         } else if (active_tab == 3) {
@@ -1522,6 +1546,7 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             keybind_row("Fake Duck", cfg.kb_fake_duck, true, 1, &cfg.fake_duck);
             keybind_row("Slow Walk", cfg.kb_slow_walk, true, 1, &cfg.slow_walk);
             keybind_row("Defuse Spike", cfg.kb_defuse);
+            keybind_row("Wall Spray", cfg.kb_spray, false);
             end_card();
 
             ImGui::NextColumn();
@@ -1612,6 +1637,7 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             ui_slider_float("Spike Fuse Timer", &cfg.bm_spike_fuse, 20.0f, 60.0f, "%.0f s");
             custom_toggle("Bots Carry & Plant Spike", &cfg.bm_bots_plant);
             custom_toggle("Teleport Spawn on Round", &cfg.bm_teleport_spawn);
+            custom_toggle("Spectator Mode on Death", &cfg.bm_spectate_on_death);
             custom_toggle("3D Site Pins & Spike Tags", &cfg.bm_show_site_markers);
             keybind_row("Defuse Spike Key", cfg.kb_defuse);
             end_card();

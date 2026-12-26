@@ -146,6 +146,9 @@ struct BuyMenuHud {
     std::string hovered;       // Tile under the cursor; the details panel shows it.
     std::string key_label{"B"};
     std::string notice;        // Red footer line (a refused buy).
+    bool has_skill_q{true};
+    bool has_skill_e{true};
+    bool has_skill_x{true};
 };
 
 struct BuyMenuTile {
@@ -303,6 +306,9 @@ struct IngameHudData {
         std::string buy_key{"B"};
         bool local_dead{};
         double respawn_remaining{};
+        bool spectating{};
+        std::string spectating_name;
+        int spectating_hp{100};
         std::string my_name;
         std::string peer_name;
         int my_rank_tier{4};
@@ -314,6 +320,7 @@ struct IngameHudData {
     MatchHud match;                  // Bot Match / 5v5 / FFA / Multiplayer HUD.
     bool threat{true};   // Web shows health/armour only when a bot can shoot (Bs).
     bool hit_flash{};    // HP turns red for 0.18 s after a hit (is-hit).
+    float hurt_vignette{}; // Full-screen red damage vignette opacity (0..1) on taking hits.
     bool blinded{};      // Flashed: the web hides the minimap (OkAdunfX.js blinded prop).
 
     double timer_seconds{};

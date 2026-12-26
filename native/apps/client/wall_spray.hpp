@@ -33,11 +33,11 @@ namespace wall_spray {
 
 using Microsoft::WRL::ComPtr;
 
-inline constexpr std::uint64_t cooldown_ns = 5'000'000'000ULL;
+inline constexpr std::uint64_t cooldown_ns = 1'500'000'000ULL;
 inline constexpr double reveal_ms = 213.02032;
 inline constexpr double size = 1.28;
 inline constexpr double art_aspect = 194.0 / 259.0;
-inline constexpr double reach = 4.0;
+inline constexpr double reach = 5.5;
 
 // Finds an aim-sprays file the same way map collision files are found (repo layers, upward).
 inline std::optional<std::filesystem::path> find_file(const std::filesystem::path& root,
@@ -55,6 +55,7 @@ struct Placement {
     std::array<std::array<float, 3>, 4> corners{}; // top-left, top-right, bottom-left, bottom-right
     std::uint64_t placed_ns = 0;
     std::uint64_t round = 0;
+    int style = 0;
 };
 
 // Wall point and normal under the crosshair from the round's collision, within reach. The normal
@@ -146,7 +147,7 @@ public:
 
     // Main thread: the wall spray key was pressed.
     void press(const av::sim::CollisionWorld& world, const av::MapCamera& camera,
-               std::uint64_t round, av::audio::Mixer* mixer)
+               std::uint64_t round, av::audio::Mixer* mixer, int style = 0)
     {
         const auto now = av::monotonic_ns();
         if (now < next_ns_) return;
@@ -157,9 +158,11 @@ public:
         next_ns_ = now + cooldown_ns;
         spray->placed_ns = now;
         spray->round = round;
+        spray->style = std::clamp(style, 0, 5);
         {
             std::lock_guard lock(mutex_);
-            current_ = *spray; // MaxAllowedSprays 1: a new spray replaces the old one.
+            sprays_.push_back(*spray);
+            if (sprays_.size() > 8) sprays_.erase(sprays_.begin());
         }
         if (mixer) {
             if (!sounds_looked) {
@@ -175,7 +178,7 @@ public:
     void clear()
     {
         std::lock_guard lock(mutex_);
-        current_.reset();
+        sprays_.clear();
         next_ns_ = 0;
     }
 
@@ -184,30 +187,14 @@ public:
               ID3D11DepthStencilView* depth, unsigned width, unsigned height,
               const av::MapCamera& camera, std::uint64_t round)
     {
-        std::optional<Placement> spray;
+        std::vector<Placement> active;
         {
             std::lock_guard lock(mutex_);
-            spray = current_;
+            active = sprays_;
         }
-        if (!spray || spray->round != round || !depth || width == 0 || height == 0) return;
+        if (active.empty() || !depth || width == 0 || height == 0) return;
         if (!ready_ && !failed_) init(device);
         if (!ready_) return;
-
-        const float upper = float(2.0 - std::min(1.0,
-            double(av::monotonic_ns() - spray->placed_ns) / 1e6 / reveal_ms));
-        struct Vertex { float x, y, z, u, v; };
-        const auto& c = spray->corners;
-        const Vertex vertices[4]{{c[0][0], c[0][1], c[0][2], 0, 0}, {c[1][0], c[1][1], c[1][2], 1, 0},
-                                 {c[2][0], c[2][1], c[2][2], 0, 1}, {c[3][0], c[3][1], c[3][2], 1, 1}};
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        if (FAILED(context->Map(vertex_buffer_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
-        std::memcpy(mapped.pData, vertices, sizeof(vertices));
-        context->Unmap(vertex_buffer_.Get(), 0);
-
-        struct Constants { DirectX::XMFLOAT4X4 view_projection; float upper; float pad[3]; } constants{};
-        constants.view_projection = view_projection(camera, width, height);
-        constants.upper = upper;
-        context->UpdateSubresource(constant_buffer_.Get(), 0, nullptr, &constants, 0, 0);
 
         const D3D11_VIEWPORT viewport{0, 0, float(width), float(height), 0, 1};
         context->RSSetViewports(1, &viewport);
@@ -216,7 +203,7 @@ public:
         context->OMSetBlendState(blend_.Get(), blend_factor, 0xffffffff);
         context->OMSetDepthStencilState(depth_state_.Get(), 0);
         context->RSSetState(raster_.Get());
-        const UINT stride = sizeof(Vertex), offset = 0;
+        const UINT stride = sizeof(float) * 5, offset = 0;
         context->IASetInputLayout(layout_.Get());
         context->IASetVertexBuffers(0, 1, vertex_buffer_.GetAddressOf(), &stride, &offset);
         context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
@@ -224,10 +211,33 @@ public:
         context->VSSetConstantBuffers(0, 1, constant_buffer_.GetAddressOf());
         context->PSSetShader(ps_.Get(), nullptr, 0);
         context->PSSetConstantBuffers(0, 1, constant_buffer_.GetAddressOf());
-        ID3D11ShaderResourceView* views[2]{art_.Get(), mask_.Get()};
-        context->PSSetShaderResources(0, 2, views);
         context->PSSetSamplers(0, 1, sampler_.GetAddressOf());
-        context->Draw(4, 0);
+
+        const auto vp = view_projection(camera, width, height);
+        for (const auto& spray : active) {
+            if (spray.round != round) continue;
+            const auto& art = arts_[static_cast<std::size_t>(std::clamp(spray.style, 0, 5))];
+            if (!art) continue;
+            const float upper = float(2.0 - std::min(1.0,
+                double(av::monotonic_ns() - spray.placed_ns) / 1e6 / reveal_ms));
+            struct Vertex { float x, y, z, u, v; };
+            const auto& c = spray.corners;
+            const Vertex vertices[4]{{c[0][0], c[0][1], c[0][2], 0, 0}, {c[1][0], c[1][1], c[1][2], 1, 0},
+                                     {c[2][0], c[2][1], c[2][2], 0, 1}, {c[3][0], c[3][1], c[3][2], 1, 1}};
+            D3D11_MAPPED_SUBRESOURCE mapped{};
+            if (FAILED(context->Map(vertex_buffer_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) continue;
+            std::memcpy(mapped.pData, vertices, sizeof(vertices));
+            context->Unmap(vertex_buffer_.Get(), 0);
+
+            struct Constants { DirectX::XMFLOAT4X4 view_projection; float upper; float pad[3]; } constants{};
+            constants.view_projection = vp;
+            constants.upper = upper;
+            context->UpdateSubresource(constant_buffer_.Get(), 0, nullptr, &constants, 0, 0);
+
+            ID3D11ShaderResourceView* views[2]{art.Get(), mask_.Get()};
+            context->PSSetShaderResources(0, 2, views);
+            context->Draw(4, 0);
+        }
         ID3D11ShaderResourceView* none[2]{};
         context->PSSetShaderResources(0, 2, none);
         context->OMSetBlendState(nullptr, blend_factor, 0xffffffff);
@@ -276,15 +286,127 @@ private:
         return view;
     }
 
+    ComPtr<ID3D11ShaderResourceView> make_procedural_spray(ID3D11Device* device, int style)
+    {
+        constexpr int W = 256, H = 256;
+        std::vector<std::uint8_t> rgba(W * H * 4, 0);
+        const auto put = [&](int x, int y, std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a = 255) {
+            if (x < 0 || x >= W || y < 0 || y >= H) return;
+            const std::size_t idx = static_cast<std::size_t>((y * W + x) * 4);
+            rgba[idx] = r; rgba[idx + 1] = g; rgba[idx + 2] = b; rgba[idx + 3] = a;
+        };
+        const auto fill_circle = [&](float cx, float cy, float rad, std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a = 255) {
+            const float r2 = rad * rad;
+            for (int y = int(cy - rad); y <= int(cy + rad); ++y) {
+                for (int x = int(cx - rad); x <= int(cx + rad); ++x) {
+                    const float dx = x - cx, dy = y - cy;
+                    if (dx * dx + dy * dy <= r2) put(x, y, r, g, b, a);
+                }
+            }
+        };
+        const auto fill_rect = [&](int x0, int y0, int x1, int y1, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+            for (int y = y0; y <= y1; ++y)
+                for (int x = x0; x <= x1; ++x)
+                    put(x, y, r, g, b, 255);
+        };
+
+        if (style == 2) {
+            // BlupBlup Double Bubbles
+            fill_circle(128, 128, 114, 10, 22, 42, 235);
+            fill_circle(102, 146, 56, 40, 175, 245, 255);
+            fill_circle(84, 124, 16, 220, 248, 255, 255);
+            fill_circle(166, 86, 36, 110, 215, 255, 255);
+            fill_circle(154, 72, 10, 235, 252, 255, 255);
+        } else if (style == 3) {
+            // Radiant Crown Emblem
+            fill_circle(128, 128, 112, 24, 12, 18, 235);
+            fill_rect(64, 152, 192, 176, 245, 195, 55);
+            for (int y = 78; y < 154; ++y) {
+                const float f = (y - 78) / 76.f;
+                fill_rect(66, y, 66 + int(28 * f), y, 250, 205, 65);
+                fill_rect(128 - int(22 * f), y, 128 + int(22 * f), y, 255, 218, 85);
+                fill_rect(190 - int(28 * f), y, 190, y, 250, 205, 65);
+            }
+            fill_circle(128, 126, 14, 255, 65, 95, 255);
+        } else if (style == 4) {
+            // Iron Man Mark 85 Helmet & Arc Reactor
+            fill_circle(128, 128, 110, 175, 22, 28, 255);
+            fill_circle(128, 128, 72, 242, 192, 58, 255);
+            fill_circle(128, 128, 52, 15, 32, 48, 255);
+            fill_circle(128, 128, 36, 95, 235, 255, 255);
+            fill_circle(128, 128, 18, 230, 252, 255, 255);
+        } else {
+            // Recep Ivedik ("BOHOHOYT!")
+            fill_circle(128, 128, 114, 235, 95, 24, 255); // Orange shirt backdrop
+            fill_circle(128, 118, 72, 226, 176, 140, 255); // Face
+            fill_rect(62, 62, 194, 88, 22, 20, 22); // Thick unibrow!
+            fill_circle(96, 106, 11, 255, 255, 255, 255);
+            fill_circle(160, 106, 11, 255, 255, 255, 255);
+            fill_circle(96, 106, 5, 18, 18, 20, 255);
+            fill_circle(160, 106, 5, 18, 18, 20, 255);
+            fill_circle(128, 166, 62, 20, 18, 20, 255); // Bushy black beard
+            fill_rect(104, 146, 152, 162, 245, 242, 240); // Big grin
+        }
+
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = W;
+        desc.Height = H;
+        desc.ArraySize = desc.MipLevels = desc.SampleDesc.Count = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        const D3D11_SUBRESOURCE_DATA data{rgba.data(), W * 4, 0};
+        ComPtr<ID3D11Texture2D> image;
+        ComPtr<ID3D11ShaderResourceView> view;
+        if (FAILED(device->CreateTexture2D(&desc, &data, &image)) ||
+            FAILED(device->CreateShaderResourceView(image.Get(), nullptr, &view)))
+            return {};
+        return view;
+    }
+
+    ComPtr<ID3D11ShaderResourceView> make_fallback_mask(ID3D11Device* device)
+    {
+        constexpr int W = 64, H = 64;
+        std::vector<std::uint8_t> rgba(W * H * 4, 255);
+        for (int y = 0; y < H; ++y) {
+            for (int x = 0; x < W; ++x) {
+                const float dx = (x - 32.f) / 32.f, dy = (y - 32.f) / 32.f;
+                const float r = std::sqrt(dx * dx + dy * dy);
+                const std::uint8_t a = static_cast<std::uint8_t>(std::clamp((1.0f - r) * 3.0f, 0.0f, 1.0f) * 255.f);
+                const std::size_t idx = static_cast<std::size_t>((y * W + x) * 4);
+                rgba[idx] = 200; rgba[idx + 1] = a; rgba[idx + 2] = 255; rgba[idx + 3] = 255;
+            }
+        }
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = W; desc.Height = H;
+        desc.ArraySize = desc.MipLevels = desc.SampleDesc.Count = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        const D3D11_SUBRESOURCE_DATA data{rgba.data(), W * 4, 0};
+        ComPtr<ID3D11Texture2D> image;
+        ComPtr<ID3D11ShaderResourceView> view;
+        if (FAILED(device->CreateTexture2D(&desc, &data, &image)) ||
+            FAILED(device->CreateShaderResourceView(image.Get(), nullptr, &view)))
+            return {};
+        return view;
+    }
+
     void init(ID3D11Device* device)
     {
         failed_ = true; // stays set if anything below throws or fails
         try {
-            const auto art_file = find_file(root_, "snow-leopard.jpg");
-            const auto mask_file = find_file(root_, "spray-reveal.png");
-            if (!art_file || !mask_file) return;
-            art_ = texture(device, *art_file);
-            mask_ = texture(device, *mask_file);
+            if (const auto f0 = find_file(root_, "snow-leopard.jpg")) arts_[0] = texture(device, *f0);
+            if (!arts_[0]) arts_[0] = make_procedural_spray(device, 2);
+            if (const auto f1 = find_file(root_, "trash-can-armor.png")) arts_[1] = texture(device, *f1);
+            if (!arts_[1]) arts_[1] = make_procedural_spray(device, 3);
+            arts_[2] = make_procedural_spray(device, 2);
+            arts_[3] = make_procedural_spray(device, 3);
+            arts_[4] = make_procedural_spray(device, 4);
+            arts_[5] = make_procedural_spray(device, 5);
+            if (const auto mask_file = find_file(root_, "spray-reveal.png")) mask_ = texture(device, *mask_file);
+            if (!mask_) mask_ = make_fallback_mask(device);
+            if (!mask_) return;
             ComPtr<ID3DBlob> vs_code, ps_code;
             if (FAILED(D3DCompile(shader, sizeof(shader) - 1, "wall spray", nullptr, nullptr, "vs",
                                   "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vs_code, nullptr)) ||
@@ -349,12 +471,13 @@ private:
 
     std::filesystem::path root_;
     std::mutex mutex_;
-    std::optional<Placement> current_;
+    std::vector<Placement> sprays_;
     std::uint64_t next_ns_ = 0;
     bool sounds_looked = false;
     std::optional<std::filesystem::path> spray_sound_, rattle_sound_;
     bool ready_ = false, failed_ = false;
-    ComPtr<ID3D11ShaderResourceView> art_, mask_;
+    std::array<ComPtr<ID3D11ShaderResourceView>, 6> arts_;
+    ComPtr<ID3D11ShaderResourceView> mask_;
     ComPtr<ID3D11VertexShader> vs_;
     ComPtr<ID3D11PixelShader> ps_;
     ComPtr<ID3D11InputLayout> layout_;

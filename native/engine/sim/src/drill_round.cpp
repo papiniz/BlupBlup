@@ -293,6 +293,100 @@ struct DrillRound::State {
         armorPool = armorReserve = it->second[2];
         return true;
     }
+
+    bool buy_skill(std::string_view kind)
+    {
+        bool changed = false;
+        if (ability.agent == AgentId::none) {
+            ability.agent = AgentId::jett;
+            changed = true;
+        }
+        if (!ability.enabled) {
+            ability.enabled = true;
+            changed = true;
+        }
+        const bool all = (kind == "skill_all");
+        const bool q = all || (kind == "skill_q");
+        const bool e = all || (kind == "skill_e");
+        const bool x = all || (kind == "skill_x");
+        if (!q && !e && !x) return false;
+        if (q) {
+            auto refill = [&](int& v, int target) {
+                if (v < target) { v = target; changed = true; }
+            };
+            switch (ability.agent) {
+            case AgentId::jett:
+                refill(ability.cloudburst.charges, 2);
+                refill(ability.updraftCharges, 2);
+                break;
+            case AgentId::reyna:
+                refill(ability.reCharges, 2);
+                break;
+            case AgentId::iso:
+                refill(ability.isoCharges, 2);
+                break;
+            case AgentId::raze:
+                refill(ability.rzCharges, 2);
+                break;
+            case AgentId::cypher:
+                refill(ability.cyCageCharges, 2);
+                refill(ability.cyTrapCharges, 2);
+                break;
+            case AgentId::chamber:
+                refill(ability.headhunterAmmo, 8);
+                break;
+            default:
+                break;
+            }
+        }
+        if (e) {
+            auto refill = [&](int& v, int target) {
+                if (v < target) { v = target; changed = true; }
+            };
+            switch (ability.agent) {
+            case AgentId::jett:
+                if (ability.tailwindCharges < 1) { ability.tailwindCharges = 1; changed = true; }
+                ability.tailwindKills = 0;
+                break;
+            case AgentId::reyna:
+                refill(ability.reCharges, 2);
+                break;
+            case AgentId::iso:
+                if (!ability.isoShield) { ability.isoShield = true; changed = true; }
+                refill(ability.isoCharges, 2);
+                break;
+            case AgentId::raze:
+                refill(ability.rzCharges, 2);
+                break;
+            case AgentId::cypher:
+                if (ability.cyCamCooldownUntilTick > tick || ability.cyDartCooldownUntilTick > tick) {
+                    ability.cyCamCooldownUntilTick = -1;
+                    ability.cyDartCooldownUntilTick = -1;
+                    changed = true;
+                }
+                break;
+            default:
+                break;
+            }
+        }
+        if (x) {
+            switch (ability.agent) {
+            case AgentId::jett:
+                if (ability.blades < 5 && !ability.bladestormActive) { ability.blades = 5; changed = true; }
+                break;
+            case AgentId::chamber:
+                if (ability.tourdeforceAmmo < 5) { ability.tourdeforceAmmo = 5; changed = true; }
+                break;
+            case AgentId::raze:
+                if (ability.rzUltUsed) { ability.rzUltUsed = false; changed = true; }
+                break;
+            default:
+                break;
+            }
+        }
+        if (changed) abilityView = ability_view(ability, abilityRules, tick);
+        return changed;
+    }
     bool tracking, trackingZones, trackPct, trackMs, botSmokes;
     std::vector<PropSmoke> propSmokes;
     std::size_t sceneSmokeCount = 0;
@@ -5959,6 +6053,7 @@ std::optional<double> DrillRound::armor() const
 }
 double DrillRound::armor_max() const { return state_->armorMax; }
 bool DrillRound::buy_armor(std::string_view kind) { return state_->buy_armor(kind); }
+bool DrillRound::buy_skill(std::string_view kind) { return state_->buy_skill(kind); }
 std::string_view DrillRound::armor_kind() const { return state_->armorKind; }
 std::span<const PelletResult> DrillRound::pellets() const { return state_->resolved.pellets; }
 std::span<const DrillHit> DrillRound::hits() const { return state_->hits; }

@@ -1343,6 +1343,9 @@ int DrillSession::auto_equip_slot(int from) const
 bool DrillSession::buy(const std::string& id)
 {
     if (id == "light" || id == "heavy" || id == "regen") { record_run_event("armor", {{"id", id}}); return round_.buy_armor(id); }
+    if (id == "skill_q" || id == "skill_e" || id == "skill_x" || id == "skill_all") {
+        return round_.buy_skill(id);
+    }
     for (int slot = 0; slot < 2; ++slot) {
         if (loadout_.weapon(slot) == id) {
             // Already carried: switch to it (the web refuses this buy with "Detained").

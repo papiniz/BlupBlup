@@ -3192,3 +3192,34 @@ TEST_CASE("Infinite Deathmatch supports 10 real players with 0 bots and 3-second
     CHECK(round.pvp_dead());
 }
 
+TEST_CASE("DrillRound buy_skill refills missing ability charges")
+{
+    const test::DrillResources resources;
+    auto file = base_drill(1);
+    file.doc.rules.agent = "jett";
+    file.doc.rules.extras["buyMenu"] = true;
+    const auto world = test::drill_world(file.doc, resources.movement.capsule().walkableNormal);
+    DrillRound round(file, test::rules, resources.bodies, resources.movement,
+                     resources.weapons, world.collision, world.projectiles,
+                     {.seed = 42, .agent = av::sim::AgentId::jett});
+
+    round.step({});
+    // Jett starts with Q updraft at 1/2 (buy_skill("skill_q") enables/refills to 2, repeat returns false).
+    CHECK(round.buy_skill("skill_q"));
+    REQUIRE(round.abilities().enabled);
+    CHECK_FALSE(round.buy_skill("skill_q"));
+    CHECK_FALSE(round.buy_skill("skill_e"));
+
+    // Also check Iso Double Tap shield & Undercut charges via buy_skill("skill_e" / "skill_q").
+    file.doc.rules.agent = "iso";
+    DrillRound iso_round(file, test::rules, resources.bodies, resources.movement,
+                         resources.weapons, world.collision, world.projectiles,
+                         {.seed = 43, .agent = av::sim::AgentId::iso});
+    iso_round.step({});
+    CHECK(iso_round.buy_skill("skill_e"));
+    CHECK(iso_round.ability_state().isoShield);
+    CHECK(iso_round.ability_state().isoCharges == 2);
+    CHECK_FALSE(iso_round.buy_skill("skill_e"));
+}
+
+
