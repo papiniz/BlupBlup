@@ -25,7 +25,7 @@
 
   const style = document.createElement("style");
   style.textContent = `
-.es-startup{position:fixed;inset:0;z-index:2147483000;overflow:hidden;isolation:isolate;background:#07090d;color:var(--es-text,#f4f5f7);font-family:var(--es-head,"Bahnschrift",sans-serif);transition:opacity .28s ease;cursor:progress}
+.es-startup{position:fixed;inset:0;z-index:2147483000;overflow:hidden;isolation:isolate;background:#07090d;color:var(--es-text,#f4f5f7);font-family:var(--es-head,"Segoe UI Variable Display","Segoe UI",sans-serif);transition:opacity .28s ease;cursor:progress}
 .es-startup *{box-sizing:border-box}
 .es-startup.is-done{opacity:0;pointer-events:none}
 /* drill-launch-screen-v1: hand over to the drill's loading screen in the very frame it first draws */
@@ -46,7 +46,7 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
 .es-startup .su-lock-txt{position:absolute;left:50%;top:calc(50% + 150px);z-index:5;transform:translateX(-50%);text-align:center;white-space:nowrap}
 .es-startup .su-lock-tag{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px;color:#c9ced6;font-size:12px;font-weight:700;letter-spacing:.18em}
 .es-startup .su-lock-tag i{width:4px;height:15px;background:var(--es-red,#ff4655);transform:skew(-16deg)}
-.es-startup .su-lock-step{color:var(--es-muted,#9aa1ae);font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-stretch:75%}
+.es-startup .su-lock-step{color:var(--es-muted,#9aa1ae);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
 .es-startup .su-grid{position:absolute;inset:0;z-index:2;pointer-events:none;background-image:linear-gradient(#7ba8b70f 1px,transparent 1px),linear-gradient(90deg,#7ba8b70f 1px,transparent 1px);background-size:48px 48px}
 .es-startup .su-vig{position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,#07090d55 0%,#07090dcc 62%,#07090d 100%)}
 /* Studio: the Studio home's wall art */
@@ -59,7 +59,7 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
 .es-startup .h-agent{position:absolute;right:-4%;bottom:-6%;z-index:4;height:104%;aspect-ratio:760/690;background:right bottom/contain no-repeat;opacity:0;transition:opacity 1.2s ease;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 35%)}
 .es-startup .h-agent.on{opacity:.9}
 .es-startup .h-agent.left{left:-4%;right:auto;background-position:left bottom;-webkit-mask-image:linear-gradient(270deg,transparent 0%,#000 35%)}
-.es-startup .h-name{position:absolute;left:56px;bottom:46px;z-index:5;font:italic 800 clamp(40px,5vw,84px)/1 var(--es-head,"Bahnschrift",sans-serif);font-stretch:condensed;letter-spacing:-.02em;color:#ffffff1c;text-transform:uppercase}
+.es-startup .h-name{position:absolute;left:56px;bottom:46px;z-index:5;font:800 clamp(40px,5vw,84px)/1 var(--es-head,"Segoe UI Variable Display","Segoe UI",sans-serif);letter-spacing:-.02em;color:#ffffff1c;text-transform:uppercase}
 /* I: strips */
 .es-startup .i-strips{position:absolute;inset:0 -6%;display:flex;gap:6px;transform:skewX(-12deg)}
 .es-startup .i-strip{position:relative;flex:1;overflow:hidden;background:#0c0f14}
@@ -68,7 +68,7 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
 .es-startup .i-strip.hi .m{filter:saturate(.9) brightness(.6)}
 .es-startup .i-strip.hi .a{filter:none}
 .es-startup .i-strip.hi:after{content:"";position:absolute;inset:0;border:2px solid var(--es-red,#ff4655)}
-.es-startup .i-strip b{position:absolute;left:0;right:0;top:9%;transform:skewX(12deg);text-align:center;font:italic 800 clamp(13px,1.3vw,22px)/1 var(--es-head,"Bahnschrift",sans-serif);color:#ffffff66;letter-spacing:.03em}
+.es-startup .i-strip b{position:absolute;left:0;right:0;top:9%;transform:skewX(12deg);text-align:center;font:800 clamp(13px,1.3vw,22px)/1 var(--es-head,"Segoe UI Variable Display","Segoe UI",sans-serif);color:#ffffff66;letter-spacing:.03em}
 .es-startup .i-strip.hi b{color:#fff}
 .es-startup.su-i .su-vig{background:radial-gradient(ellipse at center,#07090d30 0%,#07090d99 55%,#07090df0 100%)}
 /* J: agent wall */
@@ -102,7 +102,7 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
     '<div class="su-lock" aria-hidden="true"><svg viewBox="0 0 220 220">' +
     '<g fill="none" stroke="#8bcbd7" stroke-opacity=".45" stroke-width="2"><circle class="su-ring" cx="110" cy="110" r="96"/><circle class="su-ring b" cx="110" cy="110" r="64"/><circle class="su-ring c" cx="110" cy="110" r="34"/></g>' +
     '<g class="su-brk" fill="none" stroke="#38bdf8" stroke-width="3"><path d="M62 40H40v22M158 40h22v22M62 180H40v-22M158 180h22v-22"/></g></svg>' +
-    '<div class="su-v"><svg viewBox="0 0 100 100"><circle cx="38" cy="60" r="24" fill="#38bdf8" fill-opacity=".45" stroke="#bae6fd" stroke-width="4"/><circle cx="70" cy="34" r="15" fill="#7dd3fc" fill-opacity=".55" stroke="#e0f2fe" stroke-width="3.5"/></svg></div></div>' +
+    '<div class="su-v"><svg viewBox="0 0 256 256"><rect width="256" height="256" rx="44" fill="#0d1824"/><path fill="#4c96cb" d="M56 38h140v28L142 128l48 34-26 30-40-26v52H56V38Zm34 32v116h34v-46l24 16 10-12-46-32 42-42H90Z"/></svg></div></div>' +
     '<div class="su-lock-txt">' + (tag ? `<div class="su-lock-tag"><i></i>${tag}</div>` : "") + '<div class="su-lock-step"></div></div>';
   const CORNER = '<div class="su-corner"><i></i>BLUPBLUP · OPENVAIM FORK</div>';
 

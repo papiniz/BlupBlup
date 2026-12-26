@@ -1,6 +1,6 @@
 /* Esports broadcast theme, injected on every page by main.js (after ui.css).
    Near-black surfaces, one broadcast red, white, condensed uppercase headings
-   (Bahnschrift, built into Windows), sharp corners and slanted bars like a
+   ("Segoe UI Variable Display", "Inter", built into Windows), sharp corners and slanted bars like a
    tournament overlay.
    The game themes itself through CSS variables (--h-*, --local-*, --wk-*, --aim-*)
    set on html[data-aim-local] / .hall-root / .al-studio-shell, and its override
@@ -24,7 +24,7 @@
   --es-red-d: #c42f3c;
   --es-red-wash: rgba(255, 70, 85, 0.14);
   --es-green: #4ade80;
-  --es-head: "Bahnschrift", "Segoe UI", sans-serif;
+  --es-head: "Segoe UI Variable Display", "Inter", "Segoe UI", sans-serif;
   --es-slant: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
   --es-slant-sm: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
   --es-cut: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
@@ -183,7 +183,7 @@ html[data-aim-local]:not(#es) body .aim-loading-actions button {
   background: var(--es-raised) !important;
   color: var(--es-text) !important;
   font: 700 13px var(--es-head) !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   text-transform: uppercase !important;
   letter-spacing: .03em !important;
   box-shadow: none !important;
@@ -259,7 +259,7 @@ html[data-aim-local]:not(#es) body { background: var(--es-bg) !important; }
 * { scrollbar-color: var(--es-line-2) transparent; }
 
 html[data-aim-local]:not(#es) body :is(h1, h2, h3, .al-wk-hero-word, .al-wk-s-name, .hall-tab, .al-wk-chip, .al-wk-go, .al-wk-split-go, .hall-rail-quick, .hall-rail-cap, .hall-brand) {
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   text-transform: uppercase !important;
   letter-spacing: 0.02em;
 }
@@ -375,21 +375,9 @@ html[data-aim-local]:not(#es) body .hall-tab.is-active { background: var(--es-re
 
 html[data-aim-local]:not(#es) body :is(.hall-search, .aim-local-actions) { border-radius: 0 !important; }
 
-/* Lobby header logo */
-html[data-aim-local]:not(#es) body .hall-brand > img:not(.hall-brand-logo),
-html[data-aim-local]:not(#es) body .hall-brand:has(> .hall-brand-logo) > span {
+/* Lobby header logo (BlupBlup replaces legacy open-aim logo/text) */
+html[data-aim-local]:not(#es) body .hall-brand > *:not(.blup-brand-wrap) {
   display: none !important;
-}
-html[data-aim-local]:not(#es) body .hall-brand > .hall-brand-logo {
-  display: block !important;
-  /* openVaim wordmark (14 Nov 2026): fixed height only, the width follows the picture (about 6.3:1) so it can
-     never be stretched or squeezed, whatever the window size */
-  width: auto !important;
-  max-width: none !important;
-  height: 24px !important; /* 30 -> 24 (user, 14 Nov 2026): calmer top bar */
-  flex: none !important;
-  object-fit: contain !important;
-  border-radius: 0 !important;
 }
 html[data-aim-local]:not(#es) body .hall-brand::before { display: none !important; content: none !important; }
 html[data-aim-local]:not(#es) body :is(.aim-locale-toggle) { display: none !important; }
@@ -409,7 +397,7 @@ html[data-aim-local]:not(#es) body :is(.es-bar-btn, .es-bar-quick) {
   border: none !important;
   border-radius: 0 !important;
   font: 700 13px/1 var(--es-head) !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -456,7 +444,7 @@ html[data-aim-local]:not(#es) body .es-account-chip {
   border-radius: 0 !important;
   color: var(--es-muted) !important;
   font: 700 13px/1 var(--es-head) !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -498,7 +486,7 @@ html[data-aim-local]:not(#es) body .es-account-menu > button {
   background: none !important; border: none !important; border-radius: 0 !important;
   color: #fff !important;
   font: 700 12px/1 var(--es-head) !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   letter-spacing: .04em; text-transform: uppercase;
   padding: 11px 12px !important; cursor: pointer;
 }
@@ -528,7 +516,7 @@ html[data-aim-local]:not(#es) body .es-account-menu > button:hover { background:
 .aim-frame-controls button:focus-visible, .aim-meter-choice button:focus-visible { outline: 2px solid #ff4655 !important; outline-offset: 2px; }
 
 /* Single game-render counter: updated four times per second, no glass blur. */
-.aim-frame-meter { display:none;position:fixed;left:16px;top:64px;z-index:2147483000;pointer-events:none;min-width:165px;max-width:calc(100vw - 32px);padding:0;border:0;background:transparent;color:#f2f3f5;text-shadow:0 1px 3px #000,0 0 2px #000;font-family:"Bahnschrift","Segoe UI",sans-serif;font-variant-numeric:tabular-nums; }
+.aim-frame-meter { display:none;position:fixed;left:16px;top:64px;z-index:2147483000;pointer-events:none;min-width:165px;max-width:calc(100vw - 32px);padding:0;border:0;background:transparent;color:#f2f3f5;text-shadow:0 1px 3px #000,0 0 2px #000;font-family:"Segoe UI Variable Display", "Inter","Segoe UI",sans-serif;font-variant-numeric:tabular-nums; }
 body.al-training-active .aim-frame-meter { display:block; }
 .aim-frame-meter > div { display: flex; align-items: baseline; gap: 9px; }
 .aim-frame-meter b { font-size: 25px; line-height: 1.1; font-weight: 700; }
@@ -542,8 +530,8 @@ body.al-training-active .aim-frame-meter { display:block; }
   display: inline-flex; gap: 6px; align-items: baseline; flex-direction: row-reverse; justify-content: flex-end;
   padding: 2px 7px; background: rgba(0, 0, 0, 0.42);
 }
-.aim-frame-meter.is-compact b { font: 600 11px/1.35 "Segoe UI", "Bahnschrift", sans-serif; color: #fff; min-width: 3ch; }
-.aim-frame-meter.is-compact span { font: 400 11px/1.35 "Segoe UI", "Bahnschrift", sans-serif; color: rgba(255, 255, 255, 0.62); letter-spacing: .02em; }
+.aim-frame-meter.is-compact b { font: 600 11px/1.35 "Segoe UI", "Segoe UI Variable Display", "Inter", sans-serif; color: #fff; min-width: 3ch; }
+.aim-frame-meter.is-compact span { font: 400 11px/1.35 "Segoe UI", "Segoe UI Variable Display", "Inter", sans-serif; color: rgba(255, 255, 255, 0.62); letter-spacing: .02em; }
 .aim-frame-meter.is-compact small { display: none; }
 
 /* In-round minimap: see-through, no dark disc. The thin white ring, the map shrunk to 80% to sit inside it,
@@ -574,7 +562,7 @@ body.al-training-active .aim-frame-meter { display:block; }
   color: #fff;
   background: rgba(9, 11, 15, 0.85);
   backdrop-filter: blur(8px);
-  font: 700 13px "Bahnschrift", "Segoe UI", sans-serif;
+  font: 700 13px "Segoe UI Variable Display", "Inter", "Segoe UI", sans-serif;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
@@ -595,7 +583,7 @@ body.al-training-active .aim-frame-meter { display:block; }
 /* its row in Settings > Video > Stats */
 .es-shotgraph-setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .es-shotgraph-seg { display: flex; flex: none; }
-.es-shotgraph-seg button { height: 34px; padding: 0 12px; border: 1px solid #272d39; background: #171b23; color: #d6d9df; font: 700 13px "Bahnschrift", "Segoe UI", sans-serif; font-stretch: 75%; text-transform: uppercase; cursor: pointer; }
+.es-shotgraph-seg button { height: 34px; padding: 0 12px; border: 1px solid #272d39; background: #171b23; color: #d6d9df; font: 700 13px "Segoe UI Variable Display", "Inter", "Segoe UI", sans-serif; font-stretch: normal; text-transform: uppercase; cursor: pointer; }
 .es-shotgraph-seg button + button { border-left: none; }
 .es-shotgraph-seg button:hover { color: #fff; background: #1e232d; }
 .es-shotgraph-seg button.is-on { background: #ff4655; border-color: #ff4655; color: #fff; }
@@ -710,7 +698,7 @@ html[data-aim-local]:not(#es) body :is(.al-wk-chip, .al-wk-toggle, .al-wk-paddle
   border: none !important;
   box-shadow: none !important;
   font-weight: 700 !important;
-  font-stretch: 75%;
+  font-stretch: normal;
   text-transform: uppercase;
 }
 html[data-aim-local]:not(#es) body .al-wk-chip { clip-path: var(--es-slant-sm) !important; padding-inline: 14px !important; color: var(--es-muted) !important; }
@@ -753,7 +741,7 @@ html[data-aim-local]:not(#es) body .al-wk-dock .al-wk-dchips .al-wk-chip { paddi
   html[data-aim-local]:not(#es) body .al-wk-dock :is(.al-wk-dmap button, .al-wk-dchips .al-wk-chip) em { display: none !important; }
 }
 html[data-aim-local]:not(#es) body .al-wk-card :is(.al-wk-art, img) { border-radius: 0 !important; }
-html[data-aim-local]:not(#es) body .al-wk-card h3 { font-size: 19px !important; font-weight: 800 !important; line-height: 1.1 !important; font-stretch: 75%; text-transform: uppercase; }
+html[data-aim-local]:not(#es) body .al-wk-card h3 { font-size: 19px !important; font-weight: 800 !important; line-height: 1.1 !important; font-stretch: normal; text-transform: uppercase; }
 html[data-aim-local]:not(#es) body .al-wk-card-no { font-weight: 700 !important; letter-spacing: 0.08em; color: #fff !important; }
 html[data-aim-local]:not(#es) body .al-wk-tag { background: var(--es-red) !important; clip-path: var(--es-slant-sm) !important; padding-inline: 10px !important; border-radius: 0 !important; }
 html[data-aim-local]:not(#es) body .al-wk-tag * { color: #fff !important; }
@@ -795,17 +783,17 @@ html[data-aim-local]:not(#es) body :is(.hall-ball-btn-primary, .rov-btn.is-prima
   clip-path: var(--es-slant) !important;
   padding-inline: 22px !important;
   font-weight: 800 !important;
-  font-stretch: 75%;
+  font-stretch: normal;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   box-shadow: none !important;
 }
 html[data-aim-local]:not(#es) body :is(.hall-ball-btn-primary, .rov-btn.is-primary, .al-studio-go, .el-button--primary, .el-button--danger):hover { background: var(--es-red-2) !important; }
-html[data-aim-local]:not(#es) body :is(.hall-ball-btn-secondary, .rov-btn:not(.is-primary)) { font-stretch: 75%; text-transform: uppercase; font-weight: 700 !important; }
+html[data-aim-local]:not(#es) body :is(.hall-ball-btn-secondary, .rov-btn:not(.is-primary)) { font-stretch: normal; text-transform: uppercase; font-weight: 700 !important; }
 
 /* section titles on the other tabs */
 html[data-aim-local]:not(#es) body :is(.hall-ball-title, .hall-ball-head h2, .rov h2, .rov h3, .hall-lb-head, .pw h2, .pw h3) {
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   text-transform: uppercase !important;
   font-weight: 800 !important;
   font-style: italic;
@@ -825,8 +813,8 @@ html[data-aim-local]:not(#es) body .al-hud-chip {
   box-shadow: none !important;
 }
 html[data-aim-local]:not(#es) body .al-hud-chip :is(b, strong) { font-weight: 700 !important; font-size: 1.15em; letter-spacing: 0.02em; }
-html[data-aim-local]:not(#es) body .al-hud-chip :is(span, small, em) { text-transform: uppercase; font-stretch: 75%; letter-spacing: 0.06em; color: var(--es-muted) !important; }
-html[data-aim-local]:not(#es) body .al-scene-start-cue :is(h1, h2, strong, b) { font-stretch: 75% !important; text-transform: uppercase !important; font-weight: 800 !important; font-style: italic; letter-spacing: 0.03em; }
+html[data-aim-local]:not(#es) body .al-hud-chip :is(span, small, em) { text-transform: uppercase; font-stretch: normal; letter-spacing: 0.06em; color: var(--es-muted) !important; }
+html[data-aim-local]:not(#es) body .al-scene-start-cue :is(h1, h2, strong, b) { font-stretch: normal !important; text-transform: uppercase !important; font-weight: 800 !important; font-style: italic; letter-spacing: 0.03em; }
 html[data-aim-local]:not(#es) body .al-scene-start-cue :is(button, [class*="chip"], [class*="pill"]) { border-radius: 0 !important; }
 
 /* ---------- round start screen ("Click anywhere to start"): ring around the crosshair ----------
@@ -853,7 +841,7 @@ html[data-aim-local]:not(#es) body .al-scene-start-inner {
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
 }
 html[data-aim-local]:not(#es) body .al-scene-start-cue {
-  order: -1; color: #fff !important; font: 700 18px/1.2 var(--es-head) !important; font-stretch: 75% !important;
+  order: -1; color: #fff !important; font: 700 18px/1.2 var(--es-head) !important; font-stretch: normal !important;
   letter-spacing: 0.32em !important; text-transform: uppercase !important; margin-right: -0.32em; text-shadow: inherit !important;
 }
 html[data-aim-local]:not(#es) body .al-scene-start-title {
@@ -861,7 +849,7 @@ html[data-aim-local]:not(#es) body .al-scene-start-title {
   letter-spacing: 0.04em !important; text-transform: none !important;
 }
 html[data-aim-local]:not(#es) body :is(.al-scene-start-hint, .al-scene-start-note) {
-  color: rgba(255, 255, 255, 0.5) !important; font: 700 10px var(--es-head) !important; font-stretch: 75% !important;
+  color: rgba(255, 255, 255, 0.5) !important; font: 700 10px var(--es-head) !important; font-stretch: normal !important;
   letter-spacing: 0.2em !important; text-transform: uppercase !important;
 }
 html[data-aim-local]:not(#es) body .al-scene-start-hint { order: -1; }
@@ -870,7 +858,7 @@ html[data-aim-local]:not(#es) body :is(.al-scene-start-aids, .al-scene-start-pre
 html[data-aim-local]:not(#es) body :is(.al-scene-start-aids, .al-scene-start-preaim) button {
   height: 24px; padding: 0 10px !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; border-radius: 0 !important;
   background: rgba(9, 11, 15, 0.45) !important; color: rgba(255, 255, 255, 0.75) !important; box-shadow: none !important;
-  font: 700 11px var(--es-head) !important; font-stretch: 75% !important; letter-spacing: 0.12em !important; text-transform: uppercase !important;
+  font: 700 11px var(--es-head) !important; font-stretch: normal !important; letter-spacing: 0.12em !important; text-transform: uppercase !important;
 }
 html[data-aim-local]:not(#es) body :is(.al-scene-start-aids, .al-scene-start-preaim) button span { margin-left: 6px; color: var(--es-red-2) !important; }
 html[data-aim-local]:not(#es) body :is(.al-scene-start-aids, .al-scene-start-preaim) button:hover { border-color: var(--es-red) !important; color: #fff !important; }
@@ -878,7 +866,7 @@ html[data-aim-local]:not(#es) body :is(.al-scene-start-aids, .al-scene-start-pre
 html[data-aim-local]:not(#es) body .al-scene-start-back {
   height: 30px; padding: 0 12px !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; border-radius: 0 !important;
   background: rgba(9, 11, 15, 0.45) !important; color: rgba(255, 255, 255, 0.8) !important; box-shadow: none !important;
-  font: 700 11px var(--es-head) !important; font-stretch: 75% !important; letter-spacing: 0.12em !important; text-transform: uppercase !important;
+  font: 700 11px var(--es-head) !important; font-stretch: normal !important; letter-spacing: 0.12em !important; text-transform: uppercase !important;
   text-shadow: 0 1px 6px #000;
 }
 html[data-aim-local]:not(#es) body .al-scene-start-back::before { content: "‹"; margin-right: 8px; color: var(--es-red-2); font-size: 14px; }
@@ -887,7 +875,7 @@ html[data-aim-local]:not(#es) body .al-scene-start-back:hover { border-color: va
 html[data-aim-local]:not(#es) body .al-arena-tag {
   position: fixed !important; left: 40px !important; bottom: 76px !important; top: auto !important; right: auto !important;
   margin: 0 !important; padding: 0 !important; background: none !important; border: none !important; box-shadow: none !important;
-  color: rgba(255, 255, 255, 0.6) !important; font: 700 11px var(--es-head) !important; font-stretch: 75% !important;
+  color: rgba(255, 255, 255, 0.6) !important; font: 700 11px var(--es-head) !important; font-stretch: normal !important;
   letter-spacing: 0.12em !important; text-transform: uppercase !important; text-shadow: 0 1px 6px #000; white-space: nowrap;
   pointer-events: none; z-index: 5;
 }
@@ -911,15 +899,15 @@ html[data-aim-local]:not(#es) body .al-pause-lite-body h2 {
   font-size: 22px !important;
   font-weight: 800 !important;
   font-style: italic;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   letter-spacing: 0.04em !important;
 }
-html[data-aim-local]:not(#es) body .al-pause-id h1 { font-size: 20px !important; font-weight: 800 !important; font-stretch: 75% !important; text-transform: uppercase !important; font-style: italic; }
+html[data-aim-local]:not(#es) body .al-pause-id h1 { font-size: 20px !important; font-weight: 800 !important; font-stretch: normal !important; text-transform: uppercase !important; font-style: italic; }
 html[data-aim-local]:not(#es) body .al-pause-act {
   border-radius: 0 !important;
   border-left: 3px solid transparent !important;
   font-weight: 700 !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   text-transform: uppercase !important;
   letter-spacing: 0.03em;
   font-size: 15px !important;
@@ -952,17 +940,17 @@ html[data-aim-local]:not(#es) body .al-aim-aids-sheet {
   border-radius: 0 !important;
   clip-path: var(--es-cut) !important;
 }
-html[data-aim-local]:not(#es) body .al-aim-aids-sheet :is(h2, h3) { font-stretch: 75% !important; text-transform: uppercase !important; font-weight: 800 !important; font-style: italic; font-size: 22px !important; }
+html[data-aim-local]:not(#es) body .al-aim-aids-sheet :is(h2, h3) { font-stretch: normal !important; text-transform: uppercase !important; font-weight: 800 !important; font-style: italic; font-size: 22px !important; }
 html[data-aim-local]:not(#es) body .al-aim-aids-row { border-radius: 0 !important; border-left: 3px solid transparent !important; }
 html[data-aim-local]:not(#es) body .al-aim-aids-row:hover { border-left-color: var(--es-red) !important; background: var(--es-raised) !important; }
-html[data-aim-local]:not(#es) body .al-aim-aids-done { background: var(--es-red) !important; color: #fff !important; border: none !important; border-radius: 0 !important; clip-path: var(--es-slant) !important; padding-inline: 22px !important; font-weight: 800 !important; text-transform: uppercase; font-stretch: 75%; }
-html[data-aim-local]:not(#es) body .hall-train-exit { border-radius: 0 !important; clip-path: var(--es-slant-sm) !important; border: none !important; border-left: 3px solid var(--es-red) !important; text-transform: uppercase; font-stretch: 75%; font-weight: 700 !important; padding-inline: 16px !important; }
+html[data-aim-local]:not(#es) body .al-aim-aids-done { background: var(--es-red) !important; color: #fff !important; border: none !important; border-radius: 0 !important; clip-path: var(--es-slant) !important; padding-inline: 22px !important; font-weight: 800 !important; text-transform: uppercase; font-stretch: normal; }
+html[data-aim-local]:not(#es) body .hall-train-exit { border-radius: 0 !important; clip-path: var(--es-slant-sm) !important; border: none !important; border-left: 3px solid var(--es-red) !important; text-transform: uppercase; font-stretch: normal; font-weight: 700 !important; padding-inline: 16px !important; }
 html[data-aim-local]:not(#es) body .al-aimlab-root { --cyan: var(--es-red-2); --red: var(--es-red); }
 
 /* ---------- round results dialog ---------- */
 html[data-aim-local]:not(#es) body .al-result-modal { border-radius: 0 !important; border-top: 4px solid var(--es-red) !important; }
-html[data-aim-local]:not(#es) body .al-result-modal :is(h1, h2) { font-stretch: 75% !important; text-transform: uppercase !important; font-weight: 800 !important; font-style: italic; }
-html[data-aim-local]:not(#es) body .al-result-verdict > :first-child { border-radius: 0 !important; font-stretch: 75%; text-transform: uppercase; font-style: italic; font-weight: 800 !important; }
+html[data-aim-local]:not(#es) body .al-result-modal :is(h1, h2) { font-stretch: normal !important; text-transform: uppercase !important; font-weight: 800 !important; font-style: italic; }
+html[data-aim-local]:not(#es) body .al-result-verdict > :first-child { border-radius: 0 !important; font-stretch: normal; text-transform: uppercase; font-style: italic; font-weight: 800 !important; }
 html[data-aim-local]:not(#es) body .al-ps-chip { color: var(--es-red-2) !important; border-color: rgba(255, 70, 85, 0.5) !important; border-radius: 0 !important; }
 html[data-aim-local]:not(#es) body .al-result-modal button:not([class]) { color: var(--es-red-2) !important; border-color: rgba(255, 70, 85, 0.4) !important; border-radius: 0 !important; }
 html[data-aim-local]:not(#es) body .al-run-trend-score { stroke: var(--es-red) !important; }
@@ -974,7 +962,7 @@ html[data-aim-local]:not(#es) body :is(.al-primary-btn, .al-secondary-btn) {
   clip-path: var(--es-slant) !important;
   padding-inline: 26px !important;
   font-weight: 800 !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   text-transform: uppercase !important;
   letter-spacing: 0.04em;
   box-shadow: none !important;
@@ -988,32 +976,32 @@ html[data-aim-local]:not(#es) body :is(.al-wk-new, .al-wk-s-new) { background: v
 html[data-aim-local]:not(#es) body .al-studio-play {
   background: var(--es-red) !important; color: #fff !important; border: none !important; border-radius: 0 !important;
   clip-path: var(--es-slant) !important; padding-inline: 24px !important; font-weight: 800 !important; font-style: italic;
-  font-stretch: 75% !important; text-transform: uppercase !important; letter-spacing: 0.04em; box-shadow: none !important;
+  font-stretch: normal !important; text-transform: uppercase !important; letter-spacing: 0.04em; box-shadow: none !important;
 }
 html[data-aim-local]:not(#es) body :is(.al-studio-guide, .aw-launch, .al-studio-save, .al-studio-cbtn, .al-studio-scene-btn, .al-studio-iconbtn, .al-studio-back) {
   border-radius: 0 !important; box-shadow: none !important;
 }
 html[data-aim-local]:not(#es) body :is(.al-studio-guide, .aw-launch) {
   background: transparent !important; color: var(--es-text) !important; border: 1px solid var(--es-line-2) !important;
-  clip-path: var(--es-slant) !important; padding-inline: 18px !important; font-weight: 700 !important; font-stretch: 75% !important; text-transform: uppercase !important;
+  clip-path: var(--es-slant) !important; padding-inline: 18px !important; font-weight: 700 !important; font-stretch: normal !important; text-transform: uppercase !important;
 }
 html[data-aim-local]:not(#es) body :is(.al-studio-guide, .aw-launch):hover { background: var(--es-raised) !important; border-color: var(--es-red) !important; }
-html[data-aim-local]:not(#es) body .al-studio-save { background: var(--es-raised-2) !important; color: #fff !important; border: none !important; border-left: 3px solid var(--es-red) !important; font-weight: 700 !important; text-transform: uppercase; font-stretch: 75%; }
+html[data-aim-local]:not(#es) body .al-studio-save { background: var(--es-raised-2) !important; color: #fff !important; border: none !important; border-left: 3px solid var(--es-red) !important; font-weight: 700 !important; text-transform: uppercase; font-stretch: normal; }
 
 /* ---------- guided editor panel ---------- */
 html[data-aim-local]:not(#es) body .gw-panel { background: var(--es-panel) !important; border-radius: 0 !important; border-right: 1px solid var(--es-line) !important; }
 html[data-aim-local]:not(#es) body .gw-head { border-top: 3px solid var(--es-red) !important; }
-html[data-aim-local]:not(#es) body .gw-head :is(b, strong, h2, h3, .gw-brand) { font-stretch: 75% !important; text-transform: uppercase !important; font-weight: 800 !important; font-style: italic; }
-html[data-aim-local]:not(#es) body .gw-tab { border-radius: 0 !important; clip-path: var(--es-slant-sm) !important; padding-inline: 10px !important; font-weight: 700 !important; font-stretch: 75% !important; text-transform: uppercase !important; }
+html[data-aim-local]:not(#es) body .gw-head :is(b, strong, h2, h3, .gw-brand) { font-stretch: normal !important; text-transform: uppercase !important; font-weight: 800 !important; font-style: italic; }
+html[data-aim-local]:not(#es) body .gw-tab { border-radius: 0 !important; clip-path: var(--es-slant-sm) !important; padding-inline: 10px !important; font-weight: 700 !important; font-stretch: normal !important; text-transform: uppercase !important; }
 html[data-aim-local]:not(#es) body .gw-tab.is-on { background: var(--es-red) !important; color: #fff !important; }
 html[data-aim-local]:not(#es) body .gw-tab.is-on * { color: #fff !important; background-color: transparent !important; }
-html[data-aim-local]:not(#es) body .gw-section > :is(h2, h3, h4, b, strong):first-child { font-stretch: 75% !important; text-transform: uppercase !important; font-weight: 800 !important; font-style: italic; letter-spacing: 0.03em; }
+html[data-aim-local]:not(#es) body .gw-section > :is(h2, h3, h4, b, strong):first-child { font-stretch: normal !important; text-transform: uppercase !important; font-weight: 800 !important; font-style: italic; letter-spacing: 0.03em; }
 html[data-aim-local]:not(#es) body :is(.gw-card, .gw-item, .gw-look, .gw-input, .gw-pill, .gw-thumb, .gw-status, .gw-pick-banner, .gw-swatch, .gw-color, .gw-toggle, .gw-switch, .gw-tune, .gw-icon) { border-radius: 0 !important; }
 html[data-aim-local]:not(#es) body :is(.gw-card, .gw-item, .gw-look) { border-left: 3px solid transparent !important; }
 html[data-aim-local]:not(#es) body :is(.gw-card, .gw-item, .gw-look):hover { border-left-color: var(--es-red) !important; }
 html[data-aim-local]:not(#es) body :is(.gw-card, .gw-item, .gw-look, .gw-color).is-on { border-color: var(--es-red) !important; box-shadow: inset 0 0 0 1px var(--es-red) !important; background: var(--es-red-wash) !important; }
-html[data-aim-local]:not(#es) body .gw-card-title { font-stretch: 75% !important; text-transform: uppercase !important; font-weight: 800 !important; font-size: 15px !important; }
-html[data-aim-local]:not(#es) body .gw-btn { border-radius: 0 !important; font-weight: 700 !important; font-stretch: 75% !important; text-transform: uppercase !important; letter-spacing: 0.03em; }
+html[data-aim-local]:not(#es) body .gw-card-title { font-stretch: normal !important; text-transform: uppercase !important; font-weight: 800 !important; font-size: 15px !important; }
+html[data-aim-local]:not(#es) body .gw-btn { border-radius: 0 !important; font-weight: 700 !important; font-stretch: normal !important; text-transform: uppercase !important; letter-spacing: 0.03em; }
 html[data-aim-local]:not(#es) body :is(.gw-btn-primary, .gw-btn-live) { background: var(--es-red) !important; color: #fff !important; border: none !important; clip-path: var(--es-slant) !important; padding-inline: 20px !important; font-weight: 800 !important; font-style: italic; }
 html[data-aim-local]:not(#es) body .gw-btn-ghost { clip-path: var(--es-slant-sm) !important; }
 html[data-aim-local]:not(#es) body .gw-foot { border-top: 1px solid var(--es-line) !important; }
@@ -1181,7 +1169,7 @@ html[data-aim-local]:not(#es) body .al-result-verdict-splash b {
   z-index: 1;
   padding: 0 !important;
   font: 800 italic clamp(72px, 9vw, 140px)/1 var(--es-head) !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   text-transform: uppercase !important;
   letter-spacing: 0.04em !important;
   color: #fff !important;
@@ -1192,7 +1180,7 @@ html[data-aim-local]:not(#es) body .al-result-verdict-splash span {
   position: relative;
   z-index: 1;
   font: 700 18px/1.2 var(--es-head) !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   text-transform: uppercase;
   letter-spacing: 0.12em !important;
   color: var(--verdict) !important;
@@ -1219,13 +1207,13 @@ html[data-aim-local]:not(#es) body .al-mr-shade {
 }
 html[data-aim-local]:not(#es) body .al-mr-head { animation: es-mr-in 0.4s var(--es-ease) both; }
 html[data-aim-local]:not(#es) body .al-mr-head p { text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; color: var(--es-red-2) !important; }
-html[data-aim-local]:not(#es) body .al-mr-head h1 { font-weight: 800 !important; font-style: italic; font-stretch: 75% !important; text-transform: uppercase !important; letter-spacing: 0.02em !important; }
+html[data-aim-local]:not(#es) body .al-mr-head h1 { font-weight: 800 !important; font-style: italic; font-stretch: normal !important; text-transform: uppercase !important; letter-spacing: 0.02em !important; }
 html[data-aim-local]:not(#es) body .al-mr-verdict { animation: es-mr-slide 0.45s 0.08s var(--es-ease) both; }
 html[data-aim-local]:not(#es) body .al-mr-verdict b {
   position: relative;
   padding: 6px 22px 8px;
   font: 800 italic 54px/1 var(--es-head) !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   text-transform: uppercase;
   letter-spacing: 0.04em !important;
   color: #fff !important;
@@ -1246,8 +1234,8 @@ html[data-aim-local]:not(#es) body .al-mr.is-pass .al-mr-verdict b::before { bac
 html[data-aim-local]:not(#es) body .al-mr.is-time .al-mr-verdict b::before { background: #c98a1c; }
 html[data-aim-local]:not(#es) body .al-mr-verdict span { font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; animation: es-mr-in 0.35s 0.2s var(--es-ease) both !important; }
 html[data-aim-local]:not(#es) body .al-mr-clock { animation: es-mr-in 0.45s 0.18s var(--es-ease) both; }
-html[data-aim-local]:not(#es) body .al-mr-big { font: 700 180px/0.86 var(--es-head) !important; font-stretch: 75% !important; font-variant-numeric: tabular-nums; }
-html[data-aim-local]:not(#es) body .al-mr-big small { font: 700 48px var(--es-head) !important; font-stretch: 75% !important; }
+html[data-aim-local]:not(#es) body .al-mr-big { font: 700 180px/0.86 var(--es-head) !important; font-stretch: normal !important; font-variant-numeric: tabular-nums; }
+html[data-aim-local]:not(#es) body .al-mr-big small { font: 700 48px var(--es-head) !important; font-stretch: normal !important; }
 html[data-aim-local]:not(#es) body :is(.al-mr-bar, .al-mr-fill, .al-mr-pips i, .al-mr-chip, .al-mr-hs, .al-mr-tag, .al-mr-rank-say button) { border-radius: 0 !important; }
 html[data-aim-local]:not(#es) body :is(.al-mr-ts, .al-mr-stats b, .al-mr-chip, .al-mr-rank-up) { font-family: var(--es-head) !important; font-variant-numeric: tabular-nums; }
 html[data-aim-local]:not(#es) body .al-mr-stars svg.is-on { animation: es-mr-in 0.4s var(--es-ease) both !important; }
@@ -1259,7 +1247,7 @@ html[data-aim-local]:not(#es) body .al-mr-row { animation: es-mr-slide 0.4s var(
 html[data-aim-local]:not(#es) body .al-mr-row.is-dead { background: linear-gradient(90deg, rgba(255, 70, 85, 0.85), rgba(255, 70, 85, 0.35)) !important; }
 html[data-aim-local]:not(#es) body .al-mr-stats { border-top-color: var(--es-line-2) !important; animation: es-mr-in 0.45s 0.34s var(--es-ease) both; }
 html[data-aim-local]:not(#es) body .al-mr-stats span { text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px !important; }
-html[data-aim-local]:not(#es) body .al-mr-acts button { border-radius: 0 !important; clip-path: var(--es-slant); font-weight: 800 !important; font-stretch: 75%; text-transform: uppercase; }
+html[data-aim-local]:not(#es) body .al-mr-acts button { border-radius: 0 !important; clip-path: var(--es-slant); font-weight: 800 !important; font-stretch: normal; text-transform: uppercase; }
 
 /* first ~2 s of a Scenarios ending: "Round won / lost" banner over the game.
    The original backdrop-blurred the live game (bright halo at the screen edges and
@@ -1283,7 +1271,7 @@ html[data-aim-local]:not(#es) body .al-mf-band {
 html[data-aim-local]:not(#es) body .al-mf-title {
   margin-right: 0 !important;
   font: 800 italic 92px/1 var(--es-head) !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   text-transform: uppercase;
   letter-spacing: 0.04em !important;
   color: #fff !important;
@@ -1294,7 +1282,7 @@ html[data-aim-local]:not(#es) body .al-mf-line { height: 3px !important; }
 html[data-aim-local]:not(#es) body .al-mf-line::after { display: none !important; }
 html[data-aim-local]:not(#es) body .al-mf-sub {
   font: 700 22px/1 var(--es-head) !important;
-  font-stretch: 75% !important;
+  font-stretch: normal !important;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--mf-c) !important;
@@ -1332,18 +1320,18 @@ html[data-aim-local]:not(#es) body .al-trainer-shell:not(.al-session-active).es-
   outline: 1px solid rgba(255, 255, 255, 0.1);
   outline-offset: -1px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-  font-family: "Bahnschrift", "Segoe UI", sans-serif;
+  font-family: "Segoe UI Variable Display", "Inter", "Segoe UI", sans-serif;
   animation: es-tool-in 0.32s cubic-bezier(0.2, 0.9, 0.2, 1.15) both;
   scrollbar-width: thin;
   scrollbar-color: #343b4a transparent;
 }
 .es-tool-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 18px 20px 10px; }
-.es-tool-head h2 { margin: 0; font-size: 26px; font-weight: 800; font-style: italic; font-stretch: 75%; text-transform: uppercase; letter-spacing: 0.03em; }
+.es-tool-head h2 { margin: 0; font-size: 26px; font-weight: 800; font-style: italic; font-stretch: normal; text-transform: uppercase; letter-spacing: 0.03em; }
 .es-tool-head p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: #9aa1ae; }
 .es-tool-x { flex: none; width: 32px; height: 32px; color: #9aa1ae; cursor: pointer; background: transparent; border: 1px solid #343b4a; font-size: 14px; }
 .es-tool-x:hover { color: #fff; border-color: #ff4655; }
 .es-tool-body { padding: 6px 20px 20px; }
-.es-tool-body h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 700; font-stretch: 75%; text-transform: uppercase; letter-spacing: 0.1em; color: #ff6b77; }
+.es-tool-body h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 700; font-stretch: normal; text-transform: uppercase; letter-spacing: 0.1em; color: #ff6b77; }
 .es-tool-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
 .es-tool button:not(.es-tool-x) {
   height: 34px;
@@ -1353,8 +1341,8 @@ html[data-aim-local]:not(#es) body .al-trainer-shell:not(.al-session-active).es-
   background: #1e232d;
   border: none;
   border-left: 3px solid transparent;
-  font: 700 13px "Bahnschrift", sans-serif;
-  font-stretch: 75%;
+  font: 700 13px "Segoe UI Variable Display", "Inter", sans-serif;
+  font-stretch: normal;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   transition: background-color 0.15s, border-color 0.15s;
@@ -1387,7 +1375,7 @@ html[data-aim-local]:not(#es) body :is(.es-tool button.es-tool-primary, .aim-upd
   background: #10131a;
   border: 1px solid #343b4a;
   border-radius: 0;
-  font: 700 16px "Bahnschrift", sans-serif;
+  font: 700 16px "Segoe UI Variable Display", "Inter", sans-serif;
   font-variant-numeric: tabular-nums;
   outline: none;
 }
@@ -1587,7 +1575,7 @@ html[data-es-ui="performance"] .al-aimlab-root .al-scene-start-cue { animation: 
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-result-head h2 {
     margin: 0 !important;
     font: 800 italic clamp(30px, 3.1vw, 48px)/1 var(--es-head) !important;
-    font-stretch: 75% !important;
+    font-stretch: normal !important;
     letter-spacing: 0.01em !important;
     color: #fff !important;
     text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
@@ -1604,7 +1592,7 @@ html[data-es-ui="performance"] .al-aimlab-root .al-scene-start-cue { animation: 
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-result-verdict b {
     padding: 8px 30px 8px 34px !important;
     font: 800 italic 34px/1 var(--es-head) !important;
-    font-stretch: 75% !important;
+    font-stretch: normal !important;
     letter-spacing: 0.12em !important;
     color: #0a0d10 !important;
     background: var(--verdict) !important;
@@ -1639,7 +1627,7 @@ html[data-es-ui="performance"] .al-aimlab-root .al-scene-start-cue { animation: 
   }
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-big-score {
     font: 800 italic 68px/0.95 var(--es-head) !important;
-    font-stretch: 75% !important;
+    font-stretch: normal !important;
     letter-spacing: 0 !important;
     color: #fff !important;
     text-shadow: 0 0 34px rgba(255, 70, 85, 0.35);
@@ -1687,7 +1675,7 @@ html[data-es-ui="performance"] .al-aimlab-root .al-scene-start-cue { animation: 
   }
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-run-strip > div:hover { border-left-color: var(--es-red) !important; background: var(--es-raised) !important; }
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-run-strip span { margin-bottom: 4px !important; font: 600 10.5px/1.2 var(--es-head) !important; letter-spacing: 0.12em !important; text-transform: uppercase; color: var(--es-dim) !important; }
-  html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-run-strip b { font: 800 italic 22px/1.1 var(--es-head) !important; font-stretch: 85% !important; color: #fff; }
+  html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-run-strip b { font: 800 italic 22px/1.1 var(--es-head) !important; font-stretch: normal !important; color: #fff; }
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-run-strip b i { font: 700 12px/1 var(--es-head) !important; font-style: normal; }
 
   /* ---------- left: notes and buttons ---------- */
@@ -1730,7 +1718,7 @@ html[data-es-ui="performance"] .al-aimlab-root .al-scene-start-cue { animation: 
     animation: es-rx-in-map 0.75s var(--rx-ease) calc(var(--rx-d) + 0.04s) both !important;
   }
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-pm-head { display: flex; align-items: center; gap: 12px; }
-  html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-pm-head h3 { font: 800 italic 18px/1 var(--es-head) !important; font-stretch: 75% !important; letter-spacing: 0.08em; text-transform: uppercase; }
+  html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-pm-head h3 { font: 800 italic 18px/1 var(--es-head) !important; font-stretch: normal !important; letter-spacing: 0.08em; text-transform: uppercase; }
   /* The legend under the map already explains the colours. */
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-pm-head p { display: none !important; }
   /* has-style-fix-v1: .is-off (set by round-timeline-view.mjs) instead of [style*="none"]; a :has() reading the
@@ -1784,8 +1772,8 @@ html[data-es-ui="performance"] .al-aimlab-root .al-scene-start-cue { animation: 
     animation: es-rx-in-right 0.70s var(--rx-ease) calc(var(--rx-d) + 0.12s) both;
   }
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-ps-head { gap: 6px 12px !important; }
-  html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-ps-label { flex-basis: 100%; font: 800 italic 18px/1 var(--es-head) !important; font-stretch: 75% !important; letter-spacing: 0.08em !important; text-transform: uppercase; color: #fff !important; }
-  html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-ps-num { font: 800 italic 54px/1 var(--es-head) !important; font-stretch: 75% !important; color: #fff !important; }
+  html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-ps-label { flex-basis: 100%; font: 800 italic 18px/1 var(--es-head) !important; font-stretch: normal !important; letter-spacing: 0.08em !important; text-transform: uppercase; color: #fff !important; }
+  html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-ps-num { font: 800 italic 54px/1 var(--es-head) !important; font-stretch: normal !important; color: #fff !important; }
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-ps-num small { font: 700 16px/1 var(--es-head) !important; color: var(--es-dim) !important; }
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-ps-tier { padding: 3px 10px; font: 700 italic 12px/1.2 var(--es-head) !important; letter-spacing: 0.08em; text-transform: uppercase; background: var(--es-raised-2); clip-path: var(--es-slant-sm); }
   html[data-aim-local]:not(#es) body .al-result-overlay.es-has-pm .al-ps-delta { flex-basis: 100%; font: 600 12px/1.3 var(--es-head) !important; color: var(--es-muted) !important; }
@@ -2688,7 +2676,7 @@ html[data-aim-local]:not(#es) body .al-buy {
 }
 html[data-aim-local]:not(#es) body .al-buy :is(.al-buy-head, .al-buy-name, .al-buy-stat, .al-buy-chip, .al-buy-orig, .al-buy-dname, .al-buy-dcat,
   .al-buy-bar, .al-buy-bar b, .al-buy-kv, .al-buy-kv dd b, .al-buy-dmg th, .al-buy-dmg td, .al-buy-note, .al-buy-dfoot, .al-buy-foot, .al-buy-foot kbd, .al-buy-stat b) {
-  font-family: Bahnschrift, "DIN Next", "Segoe UI", sans-serif !important;
+  font-family: "Segoe UI Variable Display", "Inter", "DIN Next", "Segoe UI", sans-serif !important;
 }
 
 /* category titles: plain upper case, left aligned, no blue bar */
@@ -3401,7 +3389,7 @@ html[data-aim-local]:not(#es) body .hall-dialog .sd[data-tab="crosshair"] .hall-
   position: fixed; left: 0; right: 0; top: 64px; bottom: 48px; z-index: 40;
   display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr) auto;
   background: radial-gradient(ellipse at 45% 42%, #1d232e, #090b0f 68%);
-  color: var(--es-text, #f4f5f7); font-family: var(--es-head, "Bahnschrift", "Segoe UI", sans-serif);
+  color: var(--es-text, #f4f5f7); font-family: var(--es-head, "Segoe UI Variable Display", "Inter", "Segoe UI", sans-serif);
 }
 body.es-session-active .es-col { display: none !important; }
 dialog.es-round-collection[open] {
@@ -3973,7 +3961,7 @@ html[data-aim-local]:not(#es) body .es-board-more[hidden] { display: none; }
 .es-score-toast {
   position: fixed; top: 84px; left: 50%; z-index: 2147483600; transform: translateX(-50%); pointer-events: none;
   padding: 10px 18px; background: #10131af2; border: 1px solid #343b4a; border-top: 2px solid #9aa1ae;
-  color: white; font: 800 14px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: .04em; box-shadow: 0 10px 30px #0009;
+  color: white; font: 800 14px "Segoe UI Variable Display", "Inter", "Segoe UI", sans-serif; letter-spacing: .04em; box-shadow: 0 10px 30px #0009;
   animation: es-score-toast 4.5s ease-out forwards;
 }
 .es-score-toast.is-good { border-top-color: #ff4655; }

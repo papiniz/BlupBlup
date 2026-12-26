@@ -173,7 +173,8 @@ const KEY_LAYOUT_JS = fs.readFileSync(path.join(__dirname, "key-layout.js"), "ut
 const BUDDY_COLLECTION_JS = fs.readFileSync(path.join(__dirname, "buddy-collection.js"), "utf-8");
 // aim-rush-bots-v1: BOTS < n > row under the rank badge on the Aim Rush Layout 1 / 2 cards (aim-rush-bots-ui.js).
 const AIM_RUSH_BOTS_JS = fs.readFileSync(path.join(__dirname, "aim-rush-bots-ui.js"), "utf-8");
-const AIMVAL_CARD_JS = fs.readFileSync(path.join(__dirname, "aimval-card.js"), "utf-8"); // aimval-card-v1
+// aimval-card removed in BlupBlup
+const AIMVAL_CARD_JS = "";
 const PLAYER_TOOLS_JS = fs.readFileSync(path.join(__dirname, "player-tools.js"), "utf-8");
 
 // The Studio (studio/ folder, served at /studio/) replaces the site's own scenario editor:

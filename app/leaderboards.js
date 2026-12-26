@@ -35,12 +35,7 @@
   // perk-advert-v1 (15 Dec 2026, user picked 2A + 3 from previews/lb-board-designs/perk-advert.html): non-supporters see
   // a strip where a supporter's picker sits, with a live sample of their own name; hovering a supporter's cup dot says
   // what it is. Thank-you perks for support, cosmetic only; worded as "support", never "buy perks".
-  const KOFI = "https://ko-fi.com/openvaim";
-  const KOFI_CUP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h12A1.5 1.5 0 0 1 18 6.5V7h.5a4 4 0 0 1 0 8H18v.5A3.5 3.5 0 0 1 14.5 19h-7A4.5 4.5 0 0 1 3 14.5Zm15 2.5v4h.5a2 2 0 0 0 0-4Z"/><path fill="#ff4655" d="M10.5 15.2 7.9 12.7a1.8 1.8 0 0 1 2.6-2.5 1.8 1.8 0 0 1 2.6 2.5Z"/></svg>';
-  const teaserHtml = () => `<div class="es-lbtz"><div><span class="es-lbtz-l">Supporter perks</span><h4>Stand out on the boards</h4><p>A thank-you for supporting openVaim: coloured name, cup badge and a title, on every board.</p></div>
-      <div class="es-lbtz-demo" style="--pk1:${PERKS.violet[0]};--pk2:${PERKS.violet[1]}"><span class="es-avw"><span class="es-av is-text is-sup">${initials(state.me?.name || "you")}</span><i class="es-sup-dot">${CUP}</i></span><span class="es-who"><span class="es-pk">${esc(state.me?.name || "yourname")}</span><small class="es-ttl">Tracking main</small></span>
-        <span class="es-lbtz-sw">${["ember", "gold", "violet", "cyan", "mint"].map((k) => `<i style="--pk1:${PERKS[k][0]};--pk2:${PERKS[k][1]}"></i>`).join("")}</span></div>
-      <a class="es-lbtz-go" href="${KOFI}" target="_blank" rel="noopener noreferrer">${KOFI_CUP}<span>Support on Ko-fi</span></a></div>`;
+  const teaserHtml = () => "";
   let supTip = null, supTipHide = 0;
   function showSupTip(dot) {
     if (!supTip) {
@@ -53,7 +48,7 @@
     const holder = dot.closest(".es-lba-row, .es-lb-pod");
     const name = holder?.querySelector(".es-pk")?.textContent?.replace(/\s*\(you\)\s*$/, "") || "This player";
     const colour = getComputedStyle(dot).getPropertyValue("--pk1").trim() || "#ff8a3d";
-    supTip.innerHTML = `<b><span style="color:${colour}">${CUP}</span>Supporter</b>${esc(name)} supports openVaim on Ko-fi. Supporters get a coloured name, this badge and a title.<a href="${KOFI}" target="_blank" rel="noopener noreferrer">Buy me a Ko-fi ↗</a>`;
+    supTip.innerHTML = `<b><span style="color:${colour}">${CUP}</span>Supporter</b>${esc(name)}`;
     document.body.appendChild(supTip);
     const r = dot.getBoundingClientRect();
     supTip.style.left = Math.max(8, Math.min(window.innerWidth - supTip.offsetWidth - 8, r.left - 14)) + "px";

@@ -902,7 +902,39 @@
 <div class="es-ml-side"><button type="button" class="es-ml-banner" data-act="menu" data-val="map"></button><div class="es-ml-tabs"></div><div class="es-ml-list"></div>
 <div class="es-ml-under"><label class="es-ml-search"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="6" cy="6" r="4.4"/><path d="m9.4 9.4 4 4"/></svg><input type="text" placeholder="Search drills" aria-label="Search drills" spellcheck="false"></label><div class="es-ml-sort"></div></div></div>
 <section class="es-ml-stage"><div class="es-ml-plan"></div><div class="es-ml-foot"></div></section>
-<div class="es-ml-scene" aria-hidden="true"><i></i><img alt="" draggable="false" hidden><div><h2></h2><p></p></div></div><div class="es-ml-fanedge"></div><div class="es-ml-fan" inert></div>`;
+<div class="es-ml-scene" aria-hidden="true"><i></i><img alt="" draggable="false" hidden><div><h2></h2><p></p></div></div>
+<aside class="blup-home-mp" aria-label="BlupBlup Multiplayer">
+  <div class="blup-hmp-head">
+    <svg viewBox="0 0 256 256"><rect width="256" height="256" rx="44" fill="#0d1824"/><path fill="#4c96cb" d="M56 38h140v28L142 128l48 34-26 30-40-26v52H56V38Zm34 32v116h34v-46l24 16 10-12-46-32 42-42H90Z"/></svg>
+    <div><b>BlupBlup MULTIPLAYER</b><small>5v5 · FFA DM · Hamachi & Global</small></div>
+    <span class="blup-hmp-rank">Gold · 0 RR</span>
+  </div>
+  <div class="blup-hmp-grid">
+    <button type="button" class="blup-hmp-btn" data-mpmenu="modes"><strong>5v5 SPIKE MATCH</strong><span>4 CT + Sen vs 5 T Bot</span></button>
+    <button type="button" class="blup-hmp-btn" data-mpmenu="modes"><strong>DEATHMATCH FFA</strong><span>Herkes tek arena</span></button>
+    <button type="button" class="blup-hmp-btn" data-mpmenu="servers"><strong>SUNUCULAR & HAMACHI</strong><span>Kur / IP ile katıl</span></button>
+    <button type="button" class="blup-hmp-btn" data-mpmenu="friends"><strong>ARKADAŞLAR & RANK</strong><span>Küresel 5v5 rütbesi</span></button>
+  </div>
+</aside>
+<div class="es-ml-fanedge"></div><div class="es-ml-fan" inert></div>`;
+    const isTr = (window.__aimLang?.code || "") === "tr";
+    if (!isTr) {
+      const btns = root.querySelectorAll(".blup-hmp-btn span");
+      if (btns[0]) btns[0].textContent = "4 CT Allies + You vs 5 T";
+      if (btns[1]) btns[1].textContent = "Free-for-all arena combat";
+      if (btns[2]) { root.querySelectorAll(".blup-hmp-btn strong")[2].textContent = "SERVERS & HAMACHI"; btns[2].textContent = "Host or join via IP/LAN"; }
+      if (btns[3]) { root.querySelectorAll(".blup-hmp-btn strong")[3].textContent = "FRIENDS & RANK"; btns[3].textContent = "Global 5v5 ELO & invites"; }
+    }
+    root.querySelectorAll("[data-mpmenu]").forEach((btnEl) => {
+      btnEl.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        window.dispatchEvent(new CustomEvent("blup-open-mp", { detail: { tab: btnEl.dataset.mpmenu } }));
+      });
+    });
+    window.__aimDesktop?.blupMp?.profile?.().then((p) => {
+      const badge = root?.querySelector(".blup-hmp-rank");
+      if (badge && p) badge.textContent = `${p.tierName || "Gold"} · ${p.rr ?? 0} RR`;
+    }).catch(() => {});
     root.querySelector(".es-ml-banner").addEventListener("pointerenter", () => {
       const g = S.map && groups.find((x) => x.v.map === S.map);
       warm(g ? mapKey(g.v) : "all");

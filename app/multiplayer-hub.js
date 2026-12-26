@@ -367,7 +367,7 @@
     root.innerHTML = `
       <div class="blup-hub" role="dialog" aria-label="BlupBlup Multiplayer">
         <div class="blup-hub-top">
-          <div class="blup-hub-logo">BlupBlup // ${tx("MULTIPLAYER", "ÇOK OYUNCULU")}</div>
+          <div class="blup-hub-logo"><svg viewBox="0 0 256 256" width="24" height="24" style="border-radius:5px"><rect width="256" height="256" rx="44" fill="#0d1824"/><path fill="#4c96cb" d="M56 38h140v28L142 128l48 34-26 30-40-26v52H56V38Zm34 32v116h34v-46l24 16 10-12-46-32 42-42H90Z"/></svg>BlupBlup // ${tx("MULTIPLAYER", "ÇOK OYUNCULU")}</div>
           <div class="blup-hub-tabs">
             <button type="button" class="blup-hub-tab" data-tab="modes">${tx("Play Modes", "Oyun Modları")}</button>
             <button type="button" class="blup-hub-tab" data-tab="servers">${tx("Servers & Host", "Sunucular & Kur")}</button>

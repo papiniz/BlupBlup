@@ -1,6 +1,6 @@
 /* Optional Movement & Deadzone HUD + Map Color Grade (Settings > Video > Stats).
    Styled to match openVaim's native broadcast esports theme (theme-esports.css):
-   sharp corners, near-black panels, broadcast red (#ff4655), Bahnschrift headings,
+   sharp corners, near-black panels, broadcast red (#ff4655), "Segoe UI Variable Display", "Inter" headings,
    zero box-shadow blurs and zero JS animation loops during rounds. */
 
 html[data-es-color-grade="warm"] .al-aimlab-root canvas:not(.es-shotgraph) {
@@ -15,7 +15,7 @@ html[data-es-color-grade="highvis"] .al-aimlab-root canvas:not(.es-shotgraph) {
   inset: 0;
   pointer-events: none;
   z-index: 99980;
-  font-family: var(--es-head, "Bahnschrift", "Segoe UI", sans-serif);
+  font-family: var(--es-head, "Segoe UI Variable Display", "Inter", "Segoe UI", sans-serif);
   user-select: none;
 }
 

@@ -255,8 +255,7 @@
   }
 
   function syncBar() {
-
-    syncDiscordContact();
+    for (const old of document.querySelectorAll(".es-discord-dock, .aimval-dock")) old.remove();
     const topnavRight = document.querySelector(".hall-topnav > .hall-topnav-right");
     if (!topnavRight) return;
     const previousElement = topnavRight.previousElementSibling;
@@ -345,31 +344,18 @@
       bar.insertBefore(button, tools);
     }
 
-    // support-button-v2 (15 Dec 2026, user): "Buy me a Ko-fi" with a Ko-fi cup (style A from
-    // previews/lb-board-designs/support-button-options.html) at the left of the bar icons; opens Ko-fi in the browser
-    // (target _blank goes through main.js setWindowOpenHandler -> shell.openExternal). v1 had a smiley; user disliked it.
-    const supportLink = document.createElement("a");
-    supportLink.className = "es-bar-btn es-bar-support";
-    supportLink.href = "https://ko-fi.com/openvaim";
-    supportLink.target = "_blank";
-    supportLink.rel = "noopener noreferrer";
-    supportLink.title = "Support openVaim on Ko-fi: pays for the Workshop server and development, and unlocks supporter perks on the leaderboards";
-    supportLink.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h12A1.5 1.5 0 0 1 18 6.5V7h.5a4 4 0 0 1 0 8H18v.5A3.5 3.5 0 0 1 14.5 19h-7A4.5 4.5 0 0 1 3 14.5Zm15 2.5v4h.5a2 2 0 0 0 0-4Z"/><path class="es-kofi-heart" d="M10.5 15.2 7.9 12.7a1.8 1.8 0 0 1 2.6-2.5 1.8 1.8 0 0 1 2.6 2.5Z"/></svg><span>Buy me a Ko-fi</span>';
-    bar.prepend(supportLink);
-    perkCard(supportLink);
-
-    bar.appendChild(accountControl());
-
     // BlupBlup Home Page Multiplayer button (opens 5v5 / FFA DM / vs Bots / Servers / Rank / Friends hub).
     if (window.__aimDesktop?.blupMp) {
+      const isTr = (window.__aimLang?.code || "") === "tr";
       const mpBtn = document.createElement("button");
       mpBtn.type = "button";
       mpBtn.className = "es-bar-btn blup-mp-open-btn";
-      mpBtn.title = "Multiplayer: 5v5, Deathmatch, Servers, Rank & Friends";
-      mpBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="14" r="5"/><circle cx="17" cy="9" r="3.5"/></svg><span>MULTIPLAYER</span>';
-      mpBtn.style.cssText = "border-color:rgba(56,189,248,.42);color:#7dd3fc;";
+      mpBtn.title = isTr
+        ? "Çok Oyunculu: 5v5, Deathmatch, Sunucular, Küresel Rank ve Arkadaşlar"
+        : "Multiplayer: 5v5, Deathmatch, Servers, Rank & Friends";
+      mpBtn.innerHTML = '<svg viewBox="0 0 256 256" width="16" height="16" aria-hidden="true"><rect width="256" height="256" rx="44" fill="#0d1824"/><path fill="#4c96cb" d="M56 38h140v28L142 128l48 34-26 30-40-26v52H56V38Zm34 32v116h34v-46l24 16 10-12-46-32 42-42H90Z"/></svg><span>' + (isTr ? "ÇOK OYUNCULU" : "MULTIPLAYER") + "</span>";
       mpBtn.addEventListener("click", () => window.dispatchEvent(new CustomEvent("blup-open-mp")));
-      bar.appendChild(mpBtn);
+      bar.prepend(mpBtn);
     }
 
     // quick-start-removed-v1 (user, 14 Nov 2026): no Quick start button in the top bar.

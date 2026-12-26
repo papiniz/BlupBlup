@@ -1291,16 +1291,18 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
 
         wdl->AddRectFilled(win_pos, ImVec2(win_pos.x + win_sz.x, win_pos.y + 2.0f), accent);
 
-        // Clean minimalist left sidebar with 2 water bubbles mark
+        // Clean minimalist left sidebar with newicon geometric crest
         ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.032f, 0.042f, 0.062f, 1.0f));
         ImGui::BeginChild("##sidebar", ImVec2(176.0f, 0.0f), ImGuiChildFlags_None);
         const ImVec2 sb_pos = ImGui::GetWindowPos();
-        wdl->AddCircleFilled({sb_pos.x + 24.0f, sb_pos.y + 30.0f}, 9.5f, IM_COL32(14, 130, 200, 180), 24);
-        wdl->AddCircle({sb_pos.x + 24.0f, sb_pos.y + 30.0f}, 9.5f, IM_COL32(186, 230, 253, 220), 24, 1.4f);
-        wdl->AddCircleFilled({sb_pos.x + 20.5f, sb_pos.y + 26.5f}, 2.2f, IM_COL32(255, 255, 255, 220), 12);
-        wdl->AddCircleFilled({sb_pos.x + 36.0f, sb_pos.y + 20.5f}, 5.5f, IM_COL32(56, 189, 248, 190), 20);
-        wdl->AddCircle({sb_pos.x + 36.0f, sb_pos.y + 20.5f}, 5.5f, IM_COL32(224, 242, 254, 220), 20, 1.2f);
-        wdl->AddCircleFilled({sb_pos.x + 34.0f, sb_pos.y + 18.5f}, 1.3f, IM_COL32(255, 255, 255, 220), 10);
+        const float ix = sb_pos.x + 14.0f, iy = sb_pos.y + 14.0f, isz = 26.0f;
+        wdl->AddRectFilled({ix, iy}, {ix + isz, iy + isz}, IM_COL32(13, 24, 36, 255), 5.0f);
+        wdl->AddRect({ix, iy}, {ix + isz, iy + isz}, IM_COL32(76, 150, 203, 180), 5.0f, 0, 1.2f);
+        wdl->AddRectFilled({ix + 6.0f, iy + 5.0f}, {ix + 9.5f, iy + isz - 5.0f}, IM_COL32(76, 150, 203, 255));
+        wdl->AddRectFilled({ix + 6.0f, iy + 5.0f}, {ix + isz - 6.0f, iy + 8.5f}, IM_COL32(76, 150, 203, 255));
+        wdl->AddLine({ix + isz - 6.5f, iy + 7.5f}, {ix + 11.5f, iy + 13.0f}, IM_COL32(76, 150, 203, 255), 3.2f);
+        wdl->AddLine({ix + 11.5f, iy + 13.0f}, {ix + isz - 7.0f, iy + isz - 8.5f}, IM_COL32(76, 150, 203, 255), 3.2f);
+        wdl->AddRectFilled({ix + 6.0f, iy + isz - 8.0f}, {ix + 16.0f, iy + isz - 5.0f}, IM_COL32(76, 150, 203, 255));
 
         ImGui::SetCursorPos(ImVec2(48.0f, 16.0f));
         if (fonts.heading) ImGui::PushFont(fonts.heading);
