@@ -1,0 +1,106 @@
+{
+  "name": "blupblup",
+  "productName": "BlupBlup",
+  "version": "1.6.2",
+  "description": "BlupBlup (openVaim fork) — Tactical Aim Trainer & Custom Multiplayer Arena",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "prestart": "node ../scripts/build-scenarios.mjs",
+    "start": "electron .",
+    "prebuild": "node ../scripts/build-scenarios.mjs && node ../scripts/content-list.mjs && node ../scripts/copy-vc-runtime.mjs",
+    "build": "electron-builder --win portable nsis",
+    "build:mac": "node ../scripts/build-scenarios.mjs && electron-builder --mac --config build/mac.cjs",
+    "check": "node ../scripts/build-scenarios.mjs --check",
+    "test": "npm run check && node --test \"../scripts/test-*.cjs\""
+  },
+  "build": {
+    "appId": "local.aimtrainer.offline",
+    "productName": "BlupBlup",
+    "directories": {
+      "output": "dist"
+    },
+    "extraMetadata": {
+      "main": "worker-test-main.cjs"
+    },
+    "files": [
+      "*.js",
+      "*.cjs",
+      "*.mjs",
+      "*.css",
+      "training-set.json",
+      "content-list.json",
+      "i18n/**/*",
+      "package.json",
+      "studio/**/*",
+      "build/icon.ico",
+      "!worker-trace-main.cjs",
+      "!*.bak*",
+      "!**/*.bak*",
+      "!test-maps.mjs",
+      "!studio/__test*"
+    ],
+    "extraResources": [
+      {
+        "from": "../base",
+        "to": "base"
+      },
+      {
+        "from": "../site_meta.json",
+        "to": "site_meta.json"
+      },
+      {
+        "from": "site",
+        "to": "site",
+        "filter": [
+          "**/*",
+          "!**/source.json",
+          "!aim-maps/**",
+          "!aim-viewmodel/**"
+        ]
+      },
+      {
+        "from": "../../native-push/build/release/apps/client",
+        "to": "native",
+        "filter": [
+          "aimval-engine.exe",
+          "*.dll",
+          "data/**/*"
+        ]
+      },
+      {
+        "from": "build/vc-runtime",
+        "to": "native",
+        "filter": [
+          "*.dll"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "openVaim.exe"
+    },
+    "nsis": {
+      "artifactName": "openVaim-Setup.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "build/installer.nsh",
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "openVaim",
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^44.9.2",
+    "electron-builder": "^26.15.3"
+  }
+}
