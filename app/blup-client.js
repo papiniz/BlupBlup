@@ -646,6 +646,19 @@
     return wrap;
   }
 
+  function mountPill() {
+    if (!pill) return;
+    if (pill.parentNode && pill.parentNode.classList && pill.parentNode.classList.contains("es-bar") && pill.isConnected) return;
+    const bar = document.querySelector(".hall-topnav .es-bar") || document.querySelector(".es-bar");
+    if (bar) {
+      pill.classList.remove("is-floating");
+      if (pill.parentNode !== bar) bar.append(pill);
+    } else {
+      pill.classList.add("is-floating");
+      if (pill.parentNode !== document.body) document.body.appendChild(pill);
+    }
+  }
+
   function render() {
     if (!root) {
       root = el("div", { class: "blup-cli" });
@@ -657,14 +670,7 @@
         onClick: () => { state.open = true; refreshCloudAndReleases(); render(); },
       }, "◉ BlupBlup Client");
     }
-    const bar = document.querySelector(".es-bar-right");
-    if (bar) {
-      pill.classList.remove("is-floating");
-      if (pill.parentNode !== bar) bar.prepend(pill);
-    } else {
-      pill.classList.add("is-floating");
-      if (pill.parentNode !== document.body) document.body.appendChild(pill);
-    }
+    mountPill();
     root.classList.toggle("is-open", state.open);
     pill.style.display = state.open ? "none" : "inline-flex";
     root.replaceChildren();
@@ -672,25 +678,20 @@
     if (!state.signedIn && !state.guest) root.append(buildAuthView());
     else root.append(buildMainHub());
   }
-  window.__blupMountClientPill = () => {
-    if (!pill) return;
-    const bar = document.querySelector(".es-bar-right");
-    if (bar && pill.parentNode !== bar) {
-      pill.classList.remove("is-floating");
-      bar.prepend(pill);
-    }
-  };
+  window.__blupMountClientPill = mountPill;
 
   updApi()?.onState?.((u) => {
     state.update = u;
     if (state.open) render();
   });
 
-  // Auto-open BlupBlup Client when lobby loads
+  // Auto-open BlupBlup Client when lobby loads and snap pill into .es-bar as soon as topnav mounts
   const boot = () => {
     if (!document.body) { setTimeout(boot, 50); return; }
     render();
     refreshCloudAndReleases();
+    const obs = new MutationObserver(() => mountPill());
+    obs.observe(document.body, { childList: true, subtree: true });
   };
   boot();
 })();

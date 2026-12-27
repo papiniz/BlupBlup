@@ -45,9 +45,9 @@ function pickPort() {
   // A bad --port falls back to AIM_PORT (8137 here), then 8000.
   return ok(arg && arg.slice("--port=".length)) || ok(process.env.AIM_PORT) || DEFAULT_PORT;
 }
-const PORT = pickPort();
+let PORT = pickPort();
 const HOST = "127.0.0.1";
-const ORIGIN = `http://localhost:${PORT}`;
+let ORIGIN = `http://localhost:${PORT}`;
 const START_PATH = "/aim";
 const SELF_NAME = "__self__"; // used when a URL path is both a file and a folder
 
@@ -432,7 +432,7 @@ const WORKSHOP_READ_TIMEOUT = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::|\/|$)/i.
 const DISCORD_CLIENT_ID = "1569347030931738865";
 // Discord returns to this game's own local server, whichever port it runs on (8000 in
 // the release, 8137 in the test copy). Both are registered with the service and Discord.
-const WORKSHOP_REDIRECT = `http://127.0.0.1:${PORT}/api/local/workshop/oauth/callback`;
+let WORKSHOP_REDIRECT = `http://127.0.0.1:${PORT}/api/local/workshop/oauth/callback`;
 // An upload the moderator is trying out before deciding: listed in VALORANT Training and
 // served like a drill of their own until it is decided or the game closes.
 let reviewPreview = null;
@@ -831,6 +831,23 @@ app.commandLine.appendSwitch("force-prefers-no-reduced-motion");
 
 let meta = {};
 let mainWindow = null;
+let contentRootOverrides = null;
+
+function resolveModPath(requested) {
+  const primary = safeJoin(MODS, requested, "");
+  if (primary && isFile(primary)) return primary;
+  if (contentRootOverrides) {
+    if (requested.startsWith("/aim-maps/") && contentRootOverrides["site/aim-maps"]) {
+      const alt = safeJoin(contentRootOverrides["site/aim-maps"], requested.slice("/aim-maps/".length), "");
+      if (alt && isFile(alt)) return alt;
+    }
+    if (requested.startsWith("/aim-viewmodel/") && contentRootOverrides["site/aim-viewmodel"]) {
+      const alt = safeJoin(contentRootOverrides["site/aim-viewmodel"], requested.slice("/aim-viewmodel/".length), "");
+      if (alt && isFile(alt)) return alt;
+    }
+  }
+  return primary;
+}
 
 // path-guard-v1 (14 Nov 2026): Windows also splits paths on "\" and accepts "C:" drive parts, so a
 // request like "/%5C..%5C..%5CWindows%5Cwin.ini" used to reach any file on the PC. Split on both
@@ -1287,7 +1304,7 @@ async function handle(req, res) {
     }
   }
   if (requested.endsWith(SHOT_LOOP_FILE)) {
-    const override = safeJoin(MODS, requested, ""); // path-guard-v1
+    const override = resolveModPath(requested); // path-guard-v1
     const file = override && isFile(override) ? override : resolve(requested)[1];
     if (file) {
       const source = fs.readFileSync(file, "utf-8");
@@ -1309,7 +1326,7 @@ async function handle(req, res) {
     res.end(req.method === "HEAD" ? undefined : body);
     return;
   }
-  const mod = safeJoin(MODS, requested, ""); // path-guard-v1
+  const mod = resolveModPath(requested); // path-guard-v1
   if (mod && isFile(mod)) {
     const body = requested.endsWith(RUN_VIEW_FILE)
       ? Buffer.from(markSceneTitles(fs.readFileSync(mod, "utf-8")), "utf-8")
@@ -1353,11 +1370,29 @@ async function handle(req, res) {
 }
 
 function startServer() {
-  return new Promise((resolveStart, rejectStart) => {
+  const hasExplicitPort = process.argv.some((a) => a.startsWith("--port=")) || Boolean(process.env.AIM_PORT);
+  const candidates = hasExplicitPort ? [PORT] : [...new Set([PORT, 8137, 18137, 0])];
+  const tryListen = (p) => new Promise((resolveStart, rejectStart) => {
     const server = http.createServer(handle);
     server.once("error", rejectStart);
-    server.listen(PORT, HOST, () => resolveStart(server));
+    server.listen(p, HOST, () => {
+      PORT = server.address().port;
+      ORIGIN = `http://localhost:${PORT}`;
+      WORKSHOP_REDIRECT = `http://127.0.0.1:${PORT}/api/local/workshop/oauth/callback`;
+      resolveStart(server);
+    });
   });
+  return (async () => {
+    let lastErr = null;
+    for (const p of candidates) {
+      try { return await tryListen(p); }
+      catch (err) {
+        lastErr = err;
+        if (err && err.code !== "EACCES" && err.code !== "EADDRINUSE") throw err;
+      }
+    }
+    throw lastErr;
+  })();
 }
 
 function isLocal(url) {
@@ -2254,11 +2289,12 @@ app.whenReady().then(async () => {
     return;
   }
   // game-files-v1: the setup leaves out the big files (maps, skins, native packs); fetch any that are missing.
-  let gameFilesWindow = { close() {} };
+  let gameFilesWindow = { close() {}, roots: null };
   if (app.isPackaged && process.platform !== "darwin") { // mac-setup.js did this
     const testServer = /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(process.env.OPENVAIM_UPDATE_TEST_SERVER || "") ? process.env.OPENVAIM_UPDATE_TEST_SERVER : null;
     gameFilesWindow = await require("./game-files").ensure({ app, BrowserWindow, ipcMain,
       fetchImpl: testServer ? (url, init) => globalThis.fetch(String(url).replace("https://github.com", testServer), init) : globalThis.fetch });
+    contentRootOverrides = gameFilesWindow?.roots || null;
   }
   const skinProgress = require("./skin-progress.js").create(BrowserWindow);
   try {

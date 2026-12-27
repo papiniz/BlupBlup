@@ -4454,3 +4454,14 @@ html[data-aim-local] :is(button, a, [role="button"], [tabindex]):focus-visible {
 /* board-remove-v1: moderator-only Remove, quieter than Watch */
 .es-lba-row .es-lba-remove { background: transparent; border-color: rgba(255,255,255,.28); color: rgba(255,255,255,.7); }
 .es-lba-row .es-lba-remove:hover { background: rgba(255,70,85,.85); border-color: transparent; color: #fff; }
+
+/* BlupBlup dark shell guarantee: never expose GuestLayout's #f5f4ed cream background before or if HallView is idle */
+html, body, #app,
+html[data-aim-local]:not(#es) body,
+html[data-aim-local]:not(#es) body #app,
+html[data-aim-local]:not(#es) body .guest-shell,
+html[data-aim-local]:not(#es) body .guest-main,
+html[data-aim-local]:not(#es) body .aimlab-hall-page-root {
+  background: var(--es-bg, #090b0f) !important;
+  color: var(--es-text, #f4f5f7);
+}

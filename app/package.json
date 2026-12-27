@@ -60,7 +60,10 @@
           "**/*",
           "!**/source.json",
           "!aim-maps/**",
-          "!aim-viewmodel/**"
+          "!aim-viewmodel/**",
+          "aim-maps/*.mjs",
+          "aim-viewmodel/*.mjs",
+          "aim-viewmodel/gun-buddies.json"
         ]
       },
       {

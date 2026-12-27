@@ -19,13 +19,13 @@
   // open the Creator (window.__aimLoadingCover, below).
   const onLobby = /^\/aim\/?$/.test(location.pathname);
   const onCreator = location.pathname.startsWith("/studio/");
-  const MAX_MS = 20000;
-  const STABLE_MS = 350;
+  const MAX_MS = 7000;
+  const STABLE_MS = 90;
   const started = performance.now();
 
   const style = document.createElement("style");
   style.textContent = `
-.es-startup{position:fixed;inset:0;z-index:2147483000;overflow:hidden;isolation:isolate;background:#07090d;color:var(--es-text,#f4f5f7);font-family:var(--es-head,"Segoe UI Variable Display","Segoe UI",sans-serif);transition:opacity .28s ease;cursor:progress}
+.es-startup{position:fixed;inset:0;z-index:2147483000;overflow:hidden;isolation:isolate;background:#07090d;color:var(--es-text,#f4f5f7);font-family:var(--es-head,"Segoe UI Variable Display","Segoe UI",sans-serif);transition:opacity .18s ease;cursor:progress}
 .es-startup *{box-sizing:border-box}
 .es-startup.is-done{opacity:0;pointer-events:none}
 /* drill-launch-screen-v1: hand over to the drill's loading screen in the very frame it first draws */
@@ -98,13 +98,17 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
   const face = (a) => `/local/loading/faces/${a}.png`;
   const shuffled = (list) => list.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
 
+  const isTr = (() => {
+    try { return (window.__aimLang?.code || localStorage.getItem("aim-ui-lang") || "").startsWith("tr"); }
+    catch { return false; }
+  })();
   const LOCK = (tag) =>
     '<div class="su-lock" aria-hidden="true"><svg viewBox="0 0 220 220">' +
     '<g fill="none" stroke="#8bcbd7" stroke-opacity=".45" stroke-width="2"><circle class="su-ring" cx="110" cy="110" r="96"/><circle class="su-ring b" cx="110" cy="110" r="64"/><circle class="su-ring c" cx="110" cy="110" r="34"/></g>' +
     '<g class="su-brk" fill="none" stroke="#38bdf8" stroke-width="3"><path d="M62 40H40v22M158 40h22v22M62 180H40v-22M158 180h22v-22"/></g></svg>' +
-    '<div class="su-v"><svg viewBox="0 0 256 256"><rect width="256" height="256" rx="44" fill="#0d1824"/><path fill="#4c96cb" d="M56 38h140v28L142 128l48 34-26 30-40-26v52H56V38Zm34 32v116h34v-46l24 16 10-12-46-32 42-42H90Z"/></svg></div></div>' +
+    '<div class="su-v"><svg viewBox="0 0 64 64"><circle cx="25" cy="36" r="15" fill="#38bdf8" fill-opacity=".22" stroke="#38bdf8" stroke-width="3"/><circle cx="43" cy="21" r="9.5" fill="#7dd3fc" fill-opacity=".28" stroke="#7dd3fc" stroke-width="2.5"/></svg></div></div>' +
     '<div class="su-lock-txt">' + (tag ? `<div class="su-lock-tag"><i></i>${tag}</div>` : "") + '<div class="su-lock-step"></div></div>';
-  const CORNER = '<div class="su-corner"><i></i>BLUPBLUP · OPENVAIM FORK</div>';
+  const CORNER = '<div class="su-corner"><i></i>BLUPBLUP</div>';
 
   // The Studio home's wall art (site/local/workshop-wall.svg), without its big target.
   const STUDIO_WALL = '<svg class="sw-wall" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>' +
@@ -194,7 +198,7 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
       let k = 0;
       every(900, () => { root.querySelectorAll(".i-strip").forEach((el, i) => el.classList.toggle("hi", i === k % maps.length)); k++; });
     } else {
-      root.innerHTML = '<div class="j-faces">' + Array.from({ length: 140 }, (_, i) => `<img src="${face(agents[i % agents.length])}" alt="">`).join("") +
+      root.innerHTML = '<div class="j-faces">' + Array.from({ length: 64 }, (_, i) => `<img src="${face(agents[i % agents.length])}" alt="" decoding="async">`).join("") +
         '</div><div class="j-band"><div></div></div><div class="su-vig"></div>' + CORNER + LOCK("");
       let k = 0;
       every(1400, () => { root.querySelector(".j-band div").style.backgroundImage = `url(${cover(maps[k % maps.length][0])})`; k++; });
@@ -203,9 +207,11 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
   document.body.append(root);
   performance.mark("aim-startup-screen");
 
-  const TITLES = onCreator ? ["Opening the Creator", "Loading the Creator", "Loading your drills", "Ready"]
-    : launching ? ["Opening your drill", "Loading the game", "Loading your drill", "Ready"]
-    : ["Starting up", "Loading the interface", "Loading your training list", "Ready"];
+  const TITLES = onCreator
+    ? (isTr ? ["Editör açılıyor", "Editör yükleniyor", "Senaryolar yükleniyor", "Hazır"] : ["Opening the Creator", "Loading the Creator", "Loading your drills", "Ready"])
+    : launching
+    ? (isTr ? ["Senaryo açılıyor", "Oyun yükleniyor", "Antrenman yükleniyor", "Hazır"] : ["Opening your drill", "Loading the game", "Loading your drill", "Ready"])
+    : (isTr ? ["Başlatılıyor", "Arayüz yükleniyor", "Antrenman listesi hazırlanıyor", "Hazır"] : ["Starting up", "Loading the interface", "Loading your training list", "Ready"]);
   let step = -1;
   function show(n) {
     if (n <= step) return;
@@ -225,6 +231,7 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
   }
 
   let quietSince = 0;
+  let rootSince = 0;
   let finished = false;
   function finish() {
     if (finished) return;
@@ -235,11 +242,9 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
     // Handing over to a drill's loading screen: gone at once (the page is busy loading the drill then, and the fade's
     // timers ran up to 4 s late in tests).
     if (launching && document.querySelector(".al-wkload, .tl-wait")) { root.remove(); return; }
-    setTimeout(() => {
-      root.classList.add("is-done");
-      // The lobby keeps the style: the Creator cover above uses it later.
-      setTimeout(() => { root.remove(); if (onCreator) pageStyle.remove(); }, 320);
-    }, 180);
+    root.classList.add("is-done");
+    // The lobby keeps the style: the Creator cover above uses it later.
+    setTimeout(() => { root.remove(); if (onCreator) pageStyle.remove(); }, 200);
   }
 
   const timer = setInterval(() => {
@@ -259,11 +264,16 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
     // Creator: its home (.library) or a drill opened straight away (.editor) is on screen and nothing reads "Loading…".
     if (!document.querySelector(onCreator ? "#app > *" : ".hall-topnav")) return show(1);
     show(2);
-    if (!document.querySelector(onCreator ? ".library, .editor" : ".hall-root") || stillLoading()) {
+    if (!document.querySelector(onCreator ? ".library, .editor" : ".hall-root")) {
+      quietSince = 0;
+      return;
+    }
+    if (!rootSince) rootSince = now;
+    if (stillLoading() && now - rootSince < 1200) {
       quietSince = 0;
       return;
     }
     if (!quietSince) quietSince = now;
     else if (now - quietSince >= STABLE_MS) finish();
-  }, 100);
+  }, 50);
 })();

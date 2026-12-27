@@ -210,9 +210,29 @@ function findLocalContentRoot(exeDir) {
   return null;
 }
 
-function linkCachedRoots(cacheRoot, resources, localOverride = null) {
+function missingFromRoots(resources, localRoots, list) {
+  const missing = [];
+  for (const [rel, size] of list) {
+    let target = null;
+    if (localRoots) {
+      for (const prefix of CONTENT_ROOTS) {
+        if (rel.startsWith(prefix + "/") && localRoots[prefix]) {
+          target = path.join(localRoots[prefix], ...rel.slice(prefix.length + 1).split("/"));
+          break;
+        }
+      }
+    }
+    if (!target) target = path.join(resources, ...rel.split("/"));
+    let st = null;
+    try { st = fs.statSync(target); } catch {}
+    if (!st || !st.isFile() || st.size !== size) missing.push({ path: rel, size });
+  }
+  return missing;
+}
+
+function linkCachedRoots(cacheRoot, resources) {
   for (const relRoot of CONTENT_ROOTS) {
-    const src = (localOverride && localOverride[relRoot]) || path.join(cacheRoot, ...relRoot.split("/"));
+    const src = path.join(cacheRoot, ...relRoot.split("/"));
     const dst = path.join(resources, ...relRoot.split("/"));
     if (!fs.existsSync(src) || fs.existsSync(dst)) continue;
     try {
@@ -224,22 +244,23 @@ function linkCachedRoots(cacheRoot, resources, localOverride = null) {
 
 function ensure({ app, BrowserWindow, ipcMain, resources = process.resourcesPath, fetchImpl = globalThis.fetch }) {
   const list = readList(path.join(__dirname, "content-list.json"));
-  const none = { close() {} };
+  const none = { close() {}, roots: null };
   if (!list) return Promise.resolve(none);
   const exePath = process.env.PORTABLE_EXECUTABLE_FILE || app?.getPath?.("exe") || "";
   const localContent = exePath ? findLocalContentRoot(path.dirname(exePath)) : null;
   const isTempPortable = Boolean(app?.isPackaged && (process.env.PORTABLE_EXECUTABLE_FILE || path.resolve(resources).toLowerCase().includes(`${path.sep}temp${path.sep}`)));
   const storeRoot = isTempPortable ? path.join(app.getPath("userData"), "blup-content") : resources;
-  if (localContent) {
-    linkCachedRoots(storeRoot, resources, localContent);
-    if (missingFiles(resources, list).length === 0) return Promise.resolve(none);
+  if (localContent && missingFromRoots(resources, localContent, list).length === 0) {
+    // Serve directly from local repo/companion content folders without creating Windows junctions inside resources/
+    // (electron-builder cleanups follow junctions and can wipe source assets in app/site/).
+    return Promise.resolve({ close() {}, roots: localContent });
   }
   if (isTempPortable) linkCachedRoots(storeRoot, resources);
   for (const root of CONTENT_ROOTS) removeParts(path.join(storeRoot, ...root.split("/")));
   let missing = missingFiles(storeRoot, list);
   if (!missing.length) {
     if (isTempPortable) linkCachedRoots(storeRoot, resources);
-    return Promise.resolve(none);
+    return Promise.resolve({ close() {}, roots: isTempPortable ? { "site/aim-maps": path.join(storeRoot, "site", "aim-maps"), "site/aim-viewmodel": path.join(storeRoot, "site", "aim-viewmodel") } : null });
   }
   return new Promise((resolve) => {
     let finished = false, controller = null;
