@@ -43,7 +43,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
   };
   try { fs.writeFileSync(logFile, `${new Date().toString()}  exe ${EXE}${NL}`); } catch {}
 
-  let inRound = false, skinPaused = false, lastRoundModded = false;
+  let inRound = false, skinPaused = false, lastRoundModded = false, antiCheatLocked = false;
   let skinRequest = 0, pendingSkin = null;
   const SKIN_WEAPONS = new Set(["classic", "shorty", "frenzy", "ghost", "bandit", "sheriff",
     "stinger", "spectre", "bucky", "judge", "bulldog", "guardian", "warden", "phantom", "vandal",
@@ -201,7 +201,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
       const args = ["--host-pipe", pipeName, "--owner-hwnd", hwnd, "--app-id", appId];
       try {
         const pluginCfg = typeof getPluginConfig === "function" ? getPluginConfig() : null;
-        if (pluginCfg?.enabled && typeof pluginCfg.dllPath === "string" && pluginCfg.dllPath && fs.existsSync(pluginCfg.dllPath)) {
+        if (!antiCheatLocked && pluginCfg?.enabled && typeof pluginCfg.dllPath === "string" && pluginCfg.dllPath && fs.existsSync(pluginCfg.dllPath)) {
           args.push("--plugin", pluginCfg.dllPath);
         }
       } catch {}
@@ -442,6 +442,13 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
     },
     pluginChanged() {
       if (engine && !inRound) stop("Plugin configuration changed");
+    },
+    setAntiCheatLock(on) {
+      const next = on === true;
+      if (antiCheatLocked !== next) {
+        antiCheatLocked = next;
+        if (engine && !inRound) stop("Anti-cheat policy changed");
+      }
     },
     runDir: RUN_DIR,
     lastRun: (code) => { const r = lastRuns.get(code); return r && Date.now() - r.at < 15 * 60000 ? r.file : null; },

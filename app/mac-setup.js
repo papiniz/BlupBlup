@@ -127,7 +127,7 @@ function open({ app, BrowserWindow, ipcMain }) {
   return new Promise((resolve) => {
     let busy = null, done = false;
     const win = new BrowserWindow({ width: 560, height: 390, useContentSize: true, resizable: false, maximizable: false, fullscreenable: false,
-      title: "openVaim setup", backgroundColor: "#0f1923", show: false,
+      title: "BlupBlup setup", backgroundColor: "#0f1923", show: false,
       webPreferences: { preload: path.join(__dirname, "game-files-preload.js"), sandbox: true, contextIsolation: true } });
     const send = (s) => { if (!win.isDestroyed()) win.webContents.send("game-files:state", s); };
     const start = async () => {

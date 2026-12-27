@@ -82,3 +82,44 @@ CREATE TABLE IF NOT EXISTS idm_scores (
   updated_at INTEGER NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS leaderboard_stats (
+  user_id TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  elo INTEGER NOT NULL DEFAULT 1000,
+  tier INTEGER NOT NULL DEFAULT 4,
+  tier_name TEXT NOT NULL DEFAULT 'Gold',
+  rr INTEGER NOT NULL DEFAULT 0,
+  wins INTEGER NOT NULL DEFAULT 0,
+  losses INTEGER NOT NULL DEFAULT 0,
+  kills INTEGER NOT NULL DEFAULT 0,
+  deaths INTEGER NOT NULL DEFAULT 0,
+  headshots INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS rooms (
+  code TEXT PRIMARY KEY,
+  host_user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  host_name TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  port INTEGER NOT NULL,
+  map TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  anti_cheat INTEGER NOT NULL DEFAULT 0,
+  players INTEGER NOT NULL DEFAULT 1,
+  max_players INTEGER NOT NULL DEFAULT 10,
+  has_password INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bug_reports (
+  id TEXT PRIMARY KEY,
+  user_id TEXT,
+  username TEXT,
+  category TEXT NOT NULL,
+  message TEXT NOT NULL,
+  meta TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);

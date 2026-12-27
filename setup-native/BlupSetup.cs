@@ -34,6 +34,12 @@ namespace BlupBlupSetup
         [STAThread]
         static void Main(string[] args)
         {
+            try
+            {
+                AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
+                AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
+            }
+            catch { }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11;
             ServicePointManager.DefaultConnectionLimit = 8;
             try { SetProcessDPIAware(); } catch { }
@@ -280,9 +286,34 @@ namespace BlupBlupSetup
         }
     }
 
+    static class LongFs
+    {
+        public static string P(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return path;
+            string full = path.StartsWith(@"\\?\") ? path : Path.GetFullPath(path);
+            if (full.StartsWith(@"\\?\")) return full;
+            return full.StartsWith(@"\\") ? @"\\?\UNC\" + full.Substring(2) : @"\\?\" + full;
+        }
+        public static void EnsureDir(string dir)
+        {
+            if (string.IsNullOrEmpty(dir)) return;
+            Directory.CreateDirectory(P(dir));
+        }
+        public static bool Exists(string file) { return File.Exists(P(file)); }
+        public static long Length(string file) { return new FileInfo(P(file)).Length; }
+        public static void Delete(string file) { if (Exists(file)) File.Delete(P(file)); }
+        public static void Move(string src, string dst) { File.Move(P(src), P(dst)); }
+        public static FileStream OpenWrite(string file, int buf = 65536)
+        {
+            return new FileStream(P(file), FileMode.Create, FileAccess.Write, FileShare.None, buf, true);
+        }
+        public static void WriteBytes(string file, byte[] data) { File.WriteAllBytes(P(file), data); }
+    }
+
     static class InstallerEngine
     {
-        const string Version = "1.6.2";
+        const string Version = "1.0.0";
         const string Tag = "v" + Version;
         const string ReleaseBase = "https://github.com/papiniz/BlupBlup/releases/download/" + Tag + "/";
 
@@ -299,14 +330,14 @@ namespace BlupBlupSetup
 
         public static async Task RunAsync(string installDir, bool desktopShortcut, bool launchAfter, CancellationToken ct, Action<Dictionary<string, object>> emit)
         {
-            Directory.CreateDirectory(installDir);
+            LongFs.EnsureDir(installDir);
             StopRunningApp();
 
             string exePath = Path.Combine(installDir, "BlupBlup.exe");
             string asarPath = Path.Combine(installDir, "resources", "app.asar");
             string verMarker = Path.Combine(installDir, ".blupblup-version");
-            bool clientReady = File.Exists(exePath) && File.Exists(asarPath) &&
-                File.Exists(verMarker) && File.ReadAllText(verMarker).Trim() == Version;
+            bool clientReady = LongFs.Exists(exePath) && LongFs.Exists(asarPath) &&
+                LongFs.Exists(verMarker) && File.ReadAllText(LongFs.P(verMarker)).Trim() == Version;
 
             if (!clientReady)
             {
@@ -324,8 +355,8 @@ namespace BlupBlupSetup
                 await Task.Run(delegate
                 {
                     ExtractZipOverwrite(zipTemp, installDir, ct);
-                    try { File.Delete(zipTemp); } catch { }
-                    File.WriteAllText(verMarker, Version);
+                    try { LongFs.Delete(zipTemp); } catch { }
+                    File.WriteAllText(LongFs.P(verMarker), Version);
                 }, ct);
             }
 
@@ -378,7 +409,7 @@ namespace BlupBlupSetup
                 long done = 0;
                 long lastEmit = 0;
                 using (var src = await resp.Content.ReadAsStreamAsync())
-                using (var fs = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 131072, true))
+                using (var fs = LongFs.OpenWrite(part, 131072))
                 {
                     byte[] buf = new byte[131072];
                     int read;
@@ -392,34 +423,37 @@ namespace BlupBlupSetup
                 }
                 onProgress(done, total);
             }
-            if (File.Exists(dstPath)) File.Delete(dstPath);
-            File.Move(part, dstPath);
+            LongFs.Delete(dstPath);
+            LongFs.Move(part, dstPath);
         }
 
         static void ExtractZipOverwrite(string zipPath, string destDir, CancellationToken ct)
         {
-            using (var archive = ZipFile.OpenRead(zipPath))
+            using (var archive = ZipFile.OpenRead(LongFs.P(zipPath)))
             {
-                string fullDest = Path.GetFullPath(destDir) + Path.DirectorySeparatorChar;
+                string fullDest = Path.GetFullPath(destDir).TrimEnd('\\') + Path.DirectorySeparatorChar;
                 foreach (var entry in archive.Entries)
                 {
                     ct.ThrowIfCancellationRequested();
                     string rel = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
                     if (string.IsNullOrEmpty(entry.Name))
                     {
-                        Directory.CreateDirectory(Path.Combine(destDir, rel));
+                        LongFs.EnsureDir(Path.Combine(fullDest, rel));
                         continue;
                     }
-                    string dst = Path.GetFullPath(Path.Combine(destDir, rel));
-                    if (!dst.StartsWith(fullDest, StringComparison.OrdinalIgnoreCase)) continue;
-                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                    string part = dst + ".part";
-                    using (var es = entry.Open())
-                    using (var fs = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 65536))
+                    if (!string.IsNullOrEmpty(entry.Name))
                     {
-                        es.CopyTo(fs);
+                        if (rel.IndexOf("..", StringComparison.Ordinal) >= 0) continue;
+                        string dst = Path.Combine(fullDest, rel);
+                        LongFs.EnsureDir(Path.GetDirectoryName(dst));
+                        string part = dst + ".tmp";
+                        using (var es = entry.Open())
+                        using (var fs = new FileStream(LongFs.P(part), FileMode.Create, FileAccess.Write, FileShare.None, 65536))
+                        {
+                            es.CopyTo(fs);
+                        }
+                        ReplaceAtomic(part, dst);
                     }
-                    ReplaceAtomic(part, dst);
                 }
             }
         }
@@ -438,7 +472,7 @@ namespace BlupBlupSetup
                 string rel = Convert.ToString(row[0]);
                 long size = Convert.ToInt64(row[1]);
                 string full = Path.Combine(resourcesDir, rel.Replace('/', Path.DirectorySeparatorChar));
-                if (!File.Exists(full) || new FileInfo(full).Length != size)
+                if (!LongFs.Exists(full) || LongFs.Length(full) != size)
                     missing.Add(rel);
             }
             return missing;
@@ -590,9 +624,9 @@ namespace BlupBlupSetup
                             string hex = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
                             if (hex != f.Sha256) throw new Exception("SHA-256 doğrulama hatası: " + f.Path);
                             string target = Path.Combine(resourcesDir, f.Path.Replace('/', Path.DirectorySeparatorChar));
-                            Directory.CreateDirectory(Path.GetDirectoryName(target));
-                            string part = target + ".part";
-                            File.WriteAllBytes(part, outData);
+                            LongFs.EnsureDir(Path.GetDirectoryName(target));
+                            string part = target + ".tmp";
+                            LongFs.WriteBytes(part, outData);
                             ReplaceAtomic(part, target);
                         }
                     }
@@ -606,8 +640,8 @@ namespace BlupBlupSetup
             {
                 try
                 {
-                    if (File.Exists(dst)) File.Delete(dst);
-                    File.Move(part, dst);
+                    LongFs.Delete(dst);
+                    LongFs.Move(part, dst);
                     return;
                 }
                 catch

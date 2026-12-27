@@ -257,6 +257,50 @@ function register({ app, ipcMain, getWindow, updater, releaseRepo = "papiniz/Blu
     }
   });
 
+  ipcMain.handle("blup:cloud:leaderboard", async (event) => {
+    assertSender(event);
+    try { return await cloudFetch("/v1/leaderboard"); }
+    catch (err) { return { ok: false, error: cleanError(err), players: [] }; }
+  });
+
+  ipcMain.handle("blup:cloud:rooms", async (event) => {
+    assertSender(event);
+    try { return await cloudFetch("/v1/rooms"); }
+    catch (err) { return { ok: false, error: cleanError(err), rooms: [] }; }
+  });
+
+  ipcMain.handle("blup:cloud:createRoom", async (event, payload) => {
+    assertSender(event);
+    if (!session.token) return { ok: false, error: "Sign in to register a room code." };
+    try { return await cloudFetch("/v1/rooms/create", { method: "POST", auth: true, body: payload || {} }); }
+    catch (err) { return { ok: false, error: cleanError(err) }; }
+  });
+
+  ipcMain.handle("blup:cloud:joinCode", async (event, code) => {
+    assertSender(event);
+    try { return await cloudFetch("/v1/rooms/join", { method: "POST", body: { code: String(code || "") } }); }
+    catch (err) { return { ok: false, error: cleanError(err) }; }
+  });
+
+  ipcMain.handle("blup:cloud:bugReport", async (event, payload) => {
+    assertSender(event);
+    try {
+      const install = inspectInstallState();
+      return await cloudFetch("/v1/bug-report", {
+        method: "POST",
+        body: {
+          category: payload?.category || "general",
+          message: payload?.message || "",
+          userId: session.user?.id || "",
+          username: session.user?.username || "Guest",
+          meta: { version: install.version, platform: process.platform, engineReady: install.engineReady, maps: install.mapCount },
+        },
+      });
+    } catch (err) {
+      return { ok: false, error: cleanError(err) };
+    }
+  });
+
   return {
     isSignedIn: () => !!session.token,
     getToken: () => session.token,

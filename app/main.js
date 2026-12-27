@@ -205,6 +205,7 @@ const LANGUAGE_JS = fs.readFileSync(path.join(__dirname, "language.js"), "utf-8"
 const MULTIPLAYER_HUB_JS = fs.readFileSync(path.join(__dirname, "multiplayer-hub.js"), "utf-8");
 const BLUP_CLIENT_JS = fs.readFileSync(path.join(__dirname, "blup-client.js"), "utf-8");
 const BLUP_PAUSE_MENU_JS = fs.readFileSync(path.join(__dirname, "blup-pause-menu.js"), "utf-8");
+const BLUP_VOICE_SUMMARY_JS = fs.readFileSync(path.join(__dirname, "blup-voice-summary.js"), "utf-8");
 const LANG_CODES = ["en", "tr", "ko", "ja", "zh", "ru", "pt-BR"];
 const LANG_PACK = "/_aim_lang/";
 const LANG_DIR = path.join(__dirname, "i18n");
@@ -324,6 +325,7 @@ const UI_SCRIPTS = [
   ["MULTIPLAYER HUB", MULTIPLAYER_HUB_JS],
   ["BLUP CLIENT", BLUP_CLIENT_JS],
   ["BLUP PAUSE MENU", BLUP_PAUSE_MENU_JS],
+  ["BLUP VOICE SUMMARY", BLUP_VOICE_SUMMARY_JS],
 ];
 // The startup screen goes in on its own, straight away (see createWindow).
 // Test copy: with the recorder on, each script runs under its own name so the slow-frame
@@ -1329,8 +1331,11 @@ async function handle(req, res) {
     res.end(req.method === "HEAD" ? undefined : body);
     return;
   }
-  if (requested === "/__blup/valorant.ttf" || requested === "/__blup/sitelogo.png") {
-    const asset = path.join(__dirname, "build", path.basename(requested));
+  if (requested === "/__blup/valorant.ttf" || requested === "/__blup/sitelogo.png" ||
+      requested === "/__blup/fonts/Inter.woff2" || requested === "/__blup/fonts/SpaceGrotesk-Medium.woff2" || requested === "/__blup/fonts/SpaceGrotesk-Bold.woff2") {
+    const asset = requested.startsWith("/__blup/fonts/")
+      ? path.join(__dirname, "build", "fonts", path.basename(requested))
+      : path.join(__dirname, "build", path.basename(requested));
     if (isFile(asset)) {
       const body = fs.readFileSync(asset);
       res.writeHead(200, { "Content-Type": MIME[path.extname(asset)] || "application/octet-stream", "Content-Length": body.length, "Cache-Control": "public, max-age=3600" });

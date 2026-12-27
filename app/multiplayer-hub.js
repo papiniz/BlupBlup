@@ -21,7 +21,7 @@
   const STYLE = document.createElement("style");
   STYLE.textContent = `
     .blup-hub-back { position:fixed; inset:0; z-index:2147482000; background:rgba(6,10,18,0.82); backdrop-filter:blur(10px);
-      display:none; align-items:center; justify-content:center; padding:24px; color:#e6eef8; font-family:var(--es-body,"Segoe UI",sans-serif); }
+      display:none; align-items:center; justify-content:center; padding:24px; color:#e6eef8; font-family:"Inter",var(--es-body,"Segoe UI",sans-serif); }
     .blup-hub-back.is-open { display:flex; }
     .blup-hub { width:min(1080px, 96vw); height:min(700px, 90vh); background:#0c121e; border:1px solid rgba(56,189,248,0.24);
       border-radius:12px; display:grid; grid-template-rows:62px 1fr; overflow:hidden; box-shadow:0 28px 80px rgba(0,0,0,0.65); }
@@ -81,6 +81,10 @@
     joinIp: "",
     joinPort: 27015,
     joinPass: "",
+    joinCode: "",
+    hostAntiCheat: true,
+    pttOn: localStorage.getItem("blup-voice-ptt-v1") !== "off",
+    cloudRooms: [],
     profile: null,
     localIps: [],
     masterRunning: false,
@@ -126,6 +130,10 @@
     try {
       const idmRes = await idmApi()?.status?.();
       if (idmRes) state.idm = idmRes;
+    } catch {}
+    try {
+      const rmRes = await window.__aimDesktop?.blupCloud?.rooms?.();
+      if (rmRes?.ok) state.cloudRooms = rmRes.rooms || [];
     } catch {}
     if (root?.classList.contains("is-open")) renderBody();
   }
@@ -257,24 +265,37 @@
         botCount: state.modeKind === "5v5" ? 5 : state.botCount, weaponMode: state.weaponMode,
       });
     } else if (tab === "servers") {
-      const srvRows = state.servers.length
-        ? state.servers.map((s) => `
+      const allSrv = [
+        ...(state.servers || []),
+        ...(state.cloudRooms || []).map((r) => ({
+          name: r.name, ip: r.ip, port: r.port, mode: r.mode, map: r.map,
+          players: r.players, maxPlayers: r.max_players, hasPassword: !!r.has_password,
+          code: r.code, antiCheat: !!r.anti_cheat, cloud: true,
+        })),
+      ];
+      const srvRows = allSrv.length
+        ? allSrv.map((s) => `
           <div class="blup-srv-item">
             <div>
-              <b>${s.name} ${s.hasPassword ? "🔒" : ""}</b>
-              <small>${s.ip}:${s.port} · ${s.mode} · ${s.map} · ${s.players}/${s.maxPlayers} ${s.hamachi ? "· Hamachi" : s.lan ? "· LAN" : "· Global"}</small>
+              <b>${s.name} ${s.hasPassword ? "🔒" : ""} ${s.code ? `<span style="color:#38bdf8">[${s.code}]</span>` : ""}</b>
+              <small>${s.ip}:${s.port} · ${s.mode} · ${s.map} · ${s.players}/${s.maxPlayers} · ${s.antiCheat ? tx("Anti-Cheat", "Anti-Cheat") : "HvH"} ${s.hamachi ? "· Hamachi" : s.lan ? "· LAN" : "· Global"}</small>
             </div>
-            <button type="button" class="blup-btn" data-join="${s.ip}|${s.port}">${tx("JOIN", "KATIL")}</button>
+            <button type="button" class="blup-btn" data-join="${s.ip}|${s.port}|${s.antiCheat ? 1 : 0}">${tx("JOIN", "KATIL")}</button>
           </div>`).join("")
-        : `<p class="blup-note">${tx("No LAN/Master servers found yet. Host one on the right or join by IP/Hamachi.", "Henüz LAN/Master sunucusu bulunamadı. Sağdan sunucu kur veya doğrudan IP/Hamachi gir.")}</p>`;
+        : `<p class="blup-note">${tx("No servers found yet. Host one on the right or join by Room Code / IP.", "Henüz sunucu bulunamadı. Sağdan kur veya Oda Kodu / IP ile katıl.")}</p>`;
 
       body.innerHTML = `
         <div class="blup-grid-2">
           <div class="blup-card">
-            <h4>${tx("Server Browser (LAN / Hamachi / Master)", "Sunucu Listesi (LAN / Hamachi / Master)")}</h4>
+            <h4>${tx("Room Code & Server Browser", "Oda Kodu & Sunucu Listesi")}</h4>
             <div class="blup-row" style="margin-bottom:10px">
-              <button type="button" class="blup-btn sec" id="srv-refresh">${tx("Refresh List", "Listeyi Yenile")}</button>
+              <input class="blup-inp" id="j-code" placeholder="BLUP-XXXX" value="${state.joinCode}" style="text-transform:uppercase">
+              <button type="button" class="blup-btn" id="j-code-go">${tx("JOIN CODE", "KODLA GİR")}</button>
+              <button type="button" class="blup-btn sec" id="srv-refresh">${tx("Refresh", "Yenile")}</button>
+            </div>
+            <div class="blup-row" style="margin-bottom:10px">
               <button type="button" class="blup-btn sec" id="srv-master">${state.masterRunning ? tx("Stop Local Master (:27080)", "Local Master Durdur") : tx("Start Local Master (:27080)", "Local Master Başlat (:27080)")}</button>
+              <button type="button" class="blup-btn sec" id="ptt-tgl">${state.pttOn ? tx("Voice [V]: ON", "Ses [V]: AÇIK") : tx("Voice [V]: OFF", "Ses [V]: KAPALI")}</button>
             </div>
             <div class="blup-srv-list">${srvRows}</div>
             <hr style="border-color:rgba(148,163,184,0.14);margin:14px 0">
@@ -287,7 +308,7 @@
             </div>
           </div>
           <div class="blup-card">
-            <h4>${tx("Host Custom Server", "Kendi Sunucunu Kur")}</h4>
+            <h4>${tx("Host Custom / Dedicated Server", "Özel / Dedicated Sunucu Kur")}</h4>
             <div class="blup-row"><label>${tx("Server Name", "Sunucu Adı")}</label><input class="blup-inp" id="h-name" value="${state.serverName}"></div>
             <div class="blup-row"><label>${tx("Mode", "Mod")}</label>
               <select class="blup-sel" id="h-mode">
@@ -296,21 +317,43 @@
                 <option value="1v1" ${state.hostMode === "1v1" ? "selected" : ""}>1v1 / PvP</option>
               </select>
             </div>
+            <div class="blup-row"><label>${tx("Room Rule", "Oda Kuralı")}</label>
+              <select class="blup-sel" id="h-ac">
+                <option value="1" ${state.hostAntiCheat ? "selected" : ""}>${tx("Anti-Cheat (DLL Locked)", "Anti-Cheat (DLL Kapalı)")}</option>
+                <option value="0" ${!state.hostAntiCheat ? "selected" : ""}>${tx("HvH Arena (SDK DLL Open)", "HvH Arena (SDK DLL Serbest)")}</option>
+              </select>
+            </div>
             <div class="blup-row"><label>${tx("Map", "Harita")}</label><select class="blup-sel" id="h-map">${mapOpts}</select></div>
             <div class="blup-row"><label>${tx("UDP Port", "UDP Port")}</label><input class="blup-inp" id="h-port" value="${state.hostPort}"></div>
             <div class="blup-row"><label>${tx("Password (opt.)", "Şifre (isteğe bağlı)")}</label><input class="blup-inp" id="h-pass" type="password" value="${state.hostPass}"></div>
             <div class="blup-row"><label>${tx("Master URL (opt.)", "Master URL (isteğe bağlı)")}</label><input class="blup-inp" id="h-murl" placeholder="http://ip:27080" value="${state.masterUrl}"></div>
-            <button type="button" class="blup-btn wide" id="h-launch">${tx("HOST & LAUNCH SERVER", "SUNUCUYU KUR VE BAŞLAT")}</button>
+            <button type="button" class="blup-btn wide" id="h-launch">${tx("HOST & GENERATE ROOM CODE", "SUNUCUYU KUR & ODA KODU ÜRET")}</button>
+            <p class="blup-note">${tx("Headless Dedicated CLI:", "Headless Dedicated CLI:")} <code>node server/blupblup-dedicated.cjs --name "${state.serverName}" --anticheat ${state.hostAntiCheat ? 1 : 0}</code></p>
             <div class="blup-status-msg">${state.statusMsg}</div>
           </div>
         </div>
       `;
       body.querySelector("#srv-refresh").onclick = () => refreshAll();
       body.querySelector("#srv-master").onclick = async () => { await api()?.toggleMaster(!state.masterRunning); refreshAll(); };
+      body.querySelector("#ptt-tgl").onclick = () => {
+        state.pttOn = !state.pttOn;
+        localStorage.setItem("blup-voice-ptt-v1", state.pttOn ? "on" : "off");
+        renderBody();
+      };
+      body.querySelector("#j-code-go").onclick = async () => {
+        state.joinCode = body.querySelector("#j-code").value.trim().toUpperCase();
+        const res = await window.__aimDesktop?.blupCloud?.joinCode?.(state.joinCode);
+        if (!res?.ok || !res.room) {
+          state.statusMsg = res?.error || tx("Room code not found.", "Oda kodu bulunamadı.");
+          renderBody();
+          return;
+        }
+        launch({ kind: "mp_join", map: res.room.map, ip: res.room.ip, port: Number(res.room.port), password: state.joinPass, antiCheat: !!res.room.anti_cheat });
+      };
       body.querySelectorAll("[data-join]").forEach((btn) => {
         btn.onclick = () => {
-          const [ip, port] = btn.dataset.join.split("|");
-          launch({ kind: "mp_join", map: state.map, ip, port: Number(port), password: state.joinPass });
+          const [ip, port, ac] = btn.dataset.join.split("|");
+          launch({ kind: "mp_join", map: state.map, ip, port: Number(port), password: state.joinPass, antiCheat: ac === "1" });
         };
       });
       body.querySelector("#j-go").onclick = () => {
@@ -322,15 +365,25 @@
       body.querySelector("#h-launch").onclick = async () => {
         state.serverName = body.querySelector("#h-name").value.trim() || "BlupBlup Server";
         state.hostMode = body.querySelector("#h-mode").value;
+        state.hostAntiCheat = body.querySelector("#h-ac").value === "1";
         state.map = body.querySelector("#h-map").value;
         state.hostPort = Number(body.querySelector("#h-port").value) || 27015;
         state.hostPass = body.querySelector("#h-pass").value;
         const murl = body.querySelector("#h-murl").value.trim();
         await api()?.setProfile({ masterUrl: murl });
+        const hostIp = state.localIps?.find((x) => x.hamachi)?.ip || state.localIps?.[0]?.ip || "";
+        const rm = await window.__aimDesktop?.blupCloud?.createRoom?.({
+          name: state.serverName, ip: hostIp, port: state.hostPort, map: state.map,
+          mode: state.hostMode, antiCheat: state.hostAntiCheat, hasPassword: !!state.hostPass,
+        });
+        if (rm?.ok && rm.room?.code) {
+          state.statusMsg = tx(`Room Ready: ${rm.room.code}`, `Oda Hazır: ${rm.room.code}`);
+        }
         launch({
           kind: "mp_host", map: state.map, mpMode: state.hostMode,
           serverName: state.serverName, port: state.hostPort, password: state.hostPass,
           botCount: state.hostMode === "1v1" ? 0 : state.botCount, rankIndex: state.rankIndex,
+          antiCheat: state.hostAntiCheat,
         });
       };
     } else if (tab === "rank") {

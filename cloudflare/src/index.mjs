@@ -332,6 +332,8 @@ export async function handleRequest(request, env) {
         .bind(userId, enc.iv, enc.ciphertext, now),
       db.prepare("INSERT INTO public_roster (user_id, username, username_lower, tier, tier_name, rr, status, last_seen) VALUES (?, ?, ?, ?, ?, ?, 'Online', ?)")
         .bind(userId, uCheck.username, uCheck.lower, initialRank.tier, initialRank.tierName, initialRank.rr, now),
+      db.prepare("INSERT INTO leaderboard_stats (user_id, username, elo, tier, tier_name, rr, wins, losses, kills, deaths, headshots, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?) ON CONFLICT(user_id) DO NOTHING")
+        .bind(userId, uCheck.username, initialRank.elo, initialRank.tier, initialRank.tierName, initialRank.rr, now),
     ]);
 
     const exp = Math.floor(now / 1000) + SESSION_TTL_SEC;
@@ -377,6 +379,74 @@ export async function handleRequest(request, env) {
     const exp = Math.floor(now / 1000) + SESSION_TTL_SEC;
     const token = await signJwt({ sub: user.id, usr: user.username, exp }, env.JWT_SECRET);
     return jsonResp({ ok: true, token, user: { id: user.id, username: user.username }, profile });
+  }
+
+  if (method === "GET" && path === "/v1/leaderboard") {
+    let players = [];
+    try {
+      const { results } = await db
+        .prepare("SELECT user_id, username, elo, tier, tier_name, rr, wins, losses, kills, deaths, headshots, updated_at FROM leaderboard_stats ORDER BY elo DESC, wins DESC, kills DESC LIMIT 100")
+        .all();
+      players = results || [];
+    } catch {}
+    if (!players.length) {
+      try {
+        const { results } = await db
+          .prepare("SELECT user_id, username, tier, tier_name, rr, last_seen AS updated_at FROM public_roster ORDER BY tier DESC, rr DESC, last_seen DESC LIMIT 100")
+          .all();
+        players = (results || []).map((r) => ({ ...r, elo: 1000 + Math.max(0, (r.tier || 4) - 4) * 300 + (r.rr || 0), wins: 0, losses: 0, kills: 0, deaths: 0, headshots: 0 }));
+      } catch {}
+    }
+    return jsonResp({ ok: true, players });
+  }
+
+  if (method === "GET" && path === "/v1/rooms") {
+    const cutoff = Date.now() - 300_000;
+    try {
+      await db.prepare("DELETE FROM rooms WHERE updated_at < ?").bind(cutoff).run();
+      const { results } = await db
+        .prepare("SELECT code, name, host_name, ip, port, map, mode, anti_cheat, players, max_players, has_password, updated_at FROM rooms ORDER BY updated_at DESC LIMIT 64")
+        .all();
+      return jsonResp({ ok: true, rooms: results || [] });
+    } catch {
+      return jsonResp({ ok: true, rooms: [] });
+    }
+  }
+
+  if (method === "POST" && path === "/v1/rooms/join") {
+    let body;
+    try { body = await readJsonBody(request, 2048); } catch { return jsonResp({ ok: false, error: "Invalid JSON." }, 400); }
+    const rawCode = String(body.code || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+    const cleanCode = rawCode.startsWith("BLUP-") ? rawCode : (rawCode.length === 4 ? `BLUP-${rawCode}` : rawCode);
+    if (!/^BLUP-[A-Z0-9]{4}$/.test(cleanCode)) {
+      return jsonResp({ ok: false, error: "Room code must look like BLUP-XXXX." }, 400);
+    }
+    const cutoff = Date.now() - 300_000;
+    const room = await db
+      .prepare("SELECT code, name, host_name, ip, port, map, mode, anti_cheat, players, max_players, has_password, updated_at FROM rooms WHERE code = ? AND updated_at >= ?")
+      .bind(cleanCode, cutoff)
+      .first();
+    if (!room) return jsonResp({ ok: false, error: "Room not found or expired." }, 404);
+    return jsonResp({ ok: true, room });
+  }
+
+  if (method === "POST" && path === "/v1/bug-report") {
+    if (!(await checkRateLimit(db, `bug:${ip}`, 10, 15 * 60_000))) {
+      return jsonResp({ ok: false, error: "Too many bug reports. Wait a few minutes." }, 429);
+    }
+    let body;
+    try { body = await readJsonBody(request, 16 * 1024); } catch { return jsonResp({ ok: false, error: "Invalid JSON." }, 400); }
+    const message = sanitizeCleanText(body.message, 800, "");
+    if (message.length < 5) return jsonResp({ ok: false, error: "Describe the issue (min 5 characters)." }, 400);
+    const category = sanitizeCleanText(body.category, 32, "general");
+    const username = sanitizeCleanText(body.username, 16, "Guest");
+    const meta = sanitizeCleanText(typeof body.meta === "string" ? body.meta : JSON.stringify(body.meta || {}), 600, "{}");
+    const reportId = crypto.randomUUID();
+    await db
+      .prepare("INSERT INTO bug_reports (id, user_id, username, category, message, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(reportId, sanitizeCleanText(body.userId, 64, ""), username, category, message, meta, Date.now())
+      .run();
+    return jsonResp({ ok: true, id: reportId }, 201);
   }
 
   // Protected routes below require valid Bearer JWT!
@@ -439,6 +509,8 @@ export async function handleRequest(request, env) {
         .bind(enc.iv, enc.ciphertext, now, uid),
       db.prepare("UPDATE public_roster SET tier = ?, tier_name = ?, rr = ?, last_seen = ? WHERE user_id = ?")
         .bind(r.tier, r.tierName, r.rr, now, uid),
+      db.prepare("INSERT INTO leaderboard_stats (user_id, username, elo, tier, tier_name, rr, wins, losses, kills, deaths, headshots, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET username=excluded.username, elo=excluded.elo, tier=excluded.tier, tier_name=excluded.tier_name, rr=excluded.rr, wins=excluded.wins, losses=excluded.losses, kills=excluded.kills, deaths=excluded.deaths, headshots=excluded.headshots, updated_at=excluded.updated_at")
+        .bind(uid, profile.username || claims.usr || "Player", profile.elo, r.tier, r.tierName, r.rr, profile.wins || 0, profile.losses || 0, profile.kills || 0, profile.deaths || 0, profile.headshots || 0, now),
     ]);
     return jsonResp({ ok: true, profile, delta });
   }
@@ -532,6 +604,39 @@ export async function handleRequest(request, env) {
       .bind(invId, uid, target.id, enc.iv, enc.ciphertext, Date.now())
       .run();
     return jsonResp({ ok: true, id: invId });
+  }
+
+  if (method === "POST" && path === "/v1/rooms/create") {
+    let body;
+    try { body = await readJsonBody(request, 8192); } catch { return jsonResp({ ok: false, error: "Invalid JSON." }, 400); }
+    const port = Math.max(1024, Math.min(65535, Math.round(Number(body.port) || 27015)));
+    const srvIp = sanitizeCleanText(body.ip && body.ip !== "0.0.0.0" ? body.ip : ip, 45, ip);
+    let code = String(body.code || "").trim().toUpperCase();
+    if (!/^BLUP-[A-Z0-9]{4}$/.test(code)) {
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const rnd = crypto.getRandomValues(new Uint8Array(4));
+      code = "BLUP-" + Array.from(rnd, (x) => alphabet[x % alphabet.length]).join("");
+    }
+    const now = Date.now();
+    await db
+      .prepare("INSERT INTO rooms (code, host_user_id, name, host_name, ip, port, map, mode, anti_cheat, players, max_players, has_password, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO UPDATE SET name=excluded.name, ip=excluded.ip, port=excluded.port, map=excluded.map, mode=excluded.mode, anti_cheat=excluded.anti_cheat, players=excluded.players, max_players=excluded.max_players, has_password=excluded.has_password, updated_at=excluded.updated_at WHERE rooms.host_user_id=excluded.host_user_id")
+      .bind(
+        code,
+        uid,
+        sanitizeCleanText(body.name, 36, `${claims.usr} Arena`),
+        claims.usr || "Host",
+        srvIp,
+        port,
+        sanitizeCleanText(body.map, 20, "ascent"),
+        sanitizeCleanText(body.mode, 16, "5v5"),
+        body.antiCheat ? 1 : 0,
+        Math.max(1, Math.min(16, Math.round(Number(body.players) || 1))),
+        Math.max(2, Math.min(16, Math.round(Number(body.maxPlayers) || 10))),
+        body.hasPassword ? 1 : 0,
+        now
+      )
+      .run();
+    return jsonResp({ ok: true, room: { code, ip: srvIp, port, antiCheat: !!body.antiCheat } });
   }
 
   if (method === "GET" && path === "/api/servers") {

@@ -216,6 +216,11 @@ contextBridge.exposeInMainWorld("__aimDesktop", {
     servers: () => ipcRenderer.invoke("blup:cloud:servers"),
     matchResult: (r) => ipcRenderer.invoke("blup:cloud:matchResult", r),
     releases: () => ipcRenderer.invoke("blup:cloud:releases"),
+    leaderboard: () => ipcRenderer.invoke("blup:cloud:leaderboard"),
+    rooms: () => ipcRenderer.invoke("blup:cloud:rooms"),
+    createRoom: (p) => ipcRenderer.invoke("blup:cloud:createRoom", p),
+    joinCode: (c) => ipcRenderer.invoke("blup:cloud:joinCode", c),
+    bugReport: (p) => ipcRenderer.invoke("blup:cloud:bugReport", p),
   },
   blupIdm: {
     status: () => ipcRenderer.invoke("blup:idm:status"),

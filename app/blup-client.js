@@ -13,7 +13,11 @@
 
   const STYLE = document.createElement("style");
   STYLE.textContent = `
-    .blup-cli { position:fixed; inset:0; z-index:2147482400; display:none; font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;
+    @font-face { font-family:"Inter"; src:url("/__blup/fonts/Inter.woff2") format("woff2"); font-weight:100 900; font-display:swap; }
+    @font-face { font-family:"Space Grotesk"; src:url("/__blup/fonts/SpaceGrotesk-Medium.woff2") format("woff2"); font-weight:500; font-display:swap; }
+    @font-face { font-family:"Space Grotesk"; src:url("/__blup/fonts/SpaceGrotesk-Bold.woff2") format("woff2"); font-weight:700; font-display:swap; }
+    @font-face { font-family:"Valorant"; src:url("/__blup/valorant.ttf") format("truetype"); font-display:swap; }
+    .blup-cli { position:fixed; inset:0; z-index:2147482400; display:none; font-family:"Inter","Segoe UI",sans-serif;
       color:#f1f5f9; background:#0b1019; user-select:none; }
     .blup-cli.is-open { display:flex; }
 
@@ -71,37 +75,39 @@
     .blup-hero-grad { position:absolute; inset:0; background:linear-gradient(90deg, rgba(11,15,23,0.96) 0%, rgba(11,15,23,0.78) 48%, rgba(11,15,23,0.92) 100%); }
     .blup-hero-agent { position:absolute; right:10%; bottom:0; height:96%; object-fit:contain; opacity:.92; pointer-events:none; filter:drop-shadow(-12px 10px 40px rgba(0,0,0,0.7)); }
 
-    .blup-topbar { position:relative; z-index:3; display:flex; align-items:center; gap:26px; padding:22px 34px; }
-    .blup-wordmark { font-size:21px; font-weight:900; letter-spacing:.08em; color:#f8fafc; display:flex; align-items:center; gap:10px; }
-    .blup-wordmark small { font-size:10px; font-weight:700; letter-spacing:.12em; padding:3px 7px; border-radius:4px; background:rgba(56,189,248,0.16); color:#7dd3fc; }
-    .blup-nav { display:flex; gap:6px; background:rgba(15,20,30,0.72); border:1px solid rgba(148,163,184,0.16); border-radius:999px; padding:4px; }
-    .blup-nav-btn { background:transparent; border:none; color:#94a3b8; font:700 12.5px/1 inherit; padding:8px 16px; border-radius:999px; cursor:pointer; transition:.15s; }
+    .blup-topbar { position:relative; z-index:3; display:flex; align-items:center; gap:20px; padding:22px 34px; }
+    .blup-wordmark { font-family:"Space Grotesk","Inter",sans-serif; font-size:21px; font-weight:700; letter-spacing:.06em; color:#f8fafc; display:flex; align-items:center; gap:10px; }
+    .blup-wordmark small { font-family:"Inter",sans-serif; font-size:10px; font-weight:700; letter-spacing:.1em; padding:3px 7px; border-radius:5px; background:rgba(56,189,248,0.16); color:#7dd3fc; }
+    .blup-nav { display:flex; gap:4px; background:rgba(15,20,30,0.78); border:1px solid rgba(148,163,184,0.16); border-radius:999px; padding:4px; }
+    .blup-nav-btn { background:transparent; border:none; color:#94a3b8; font:600 12.5px/1 "Inter",sans-serif; padding:8px 15px; border-radius:999px; cursor:pointer; transition:.15s; }
     .blup-nav-btn:hover { color:#f8fafc; }
     .blup-nav-btn.on { background:rgba(255,255,255,0.12); color:#ffffff; border-bottom:2px solid #ff4655; }
 
     .blup-center { position:relative; z-index:3; flex:1; padding:18px 34px 28px; display:flex; flex-direction:column; justify-content:space-between; overflow:auto; }
-    .blup-overview-copy { max-width:520px; margin-top:34px; }
-    .blup-overview-copy h1 { margin:0 0 12px; font-size:42px; font-weight:900; letter-spacing:.02em; color:#ffffff; line-height:1.08; }
-    .blup-overview-copy p { margin:0 0 18px; font-size:14.5px; color:#cbd5e1; line-height:1.6; }
-    .blup-plat { font-size:12px; font-weight:700; color:#94a3b8; display:flex; gap:14px; align-items:center; }
+    .blup-overview-copy { max-width:540px; margin-top:30px; }
+    .blup-overview-copy h1 { margin:0 0 12px; font-family:"Space Grotesk","Inter",sans-serif; font-size:44px; font-weight:700; letter-spacing:-.01em; color:#ffffff; line-height:1.05; }
+    .blup-overview-copy p { margin:0 0 18px; font-size:14.5px; color:#cbd5e1; line-height:1.62; }
+    .blup-plat { font-size:12px; font-weight:600; color:#94a3b8; display:flex; gap:14px; align-items:center; }
 
-    .blup-cta-row { display:flex; align-items:flex-end; gap:20px; margin-top:auto; padding-top:20px; flex-wrap:wrap; }
+    .blup-cta-row { display:flex; align-items:flex-end; gap:16px; margin-top:auto; padding-top:20px; flex-wrap:wrap; }
     .blup-play-cta { min-width:225px; height:58px; border:none; border-radius:14px; padding:0 24px; cursor:pointer;
       background:linear-gradient(135deg, #ff4655 0%, #fb6270 100%); color:#ffffff; display:flex; align-items:center; gap:14px;
-      box-shadow:0 12px 32px rgba(255,70,85,0.38); transition:.16s; text-align:left; font-family:inherit; }
+      box-shadow:0 12px 32px rgba(255,70,85,0.38); transition:.16s; text-align:left; font-family:"Space Grotesk","Inter",sans-serif; }
     .blup-play-cta.is-install { background:linear-gradient(135deg, #0284c7 0%, #38bdf8 100%); box-shadow:0 12px 32px rgba(56,189,248,0.35); }
     .blup-play-cta:hover { transform:translateY(-2px); filter:brightness(1.06); }
-    .blup-play-cta b { display:block; font-size:18px; font-weight:800; letter-spacing:.02em; }
-    .blup-play-cta small { display:block; font-size:10.5px; font-weight:700; opacity:.88; letter-spacing:.06em; text-transform:uppercase; }
+    .blup-play-cta b { display:block; font-size:18px; font-weight:700; letter-spacing:.01em; }
+    .blup-play-cta small { display:block; font-family:"Inter",sans-serif; font-size:10.5px; font-weight:600; opacity:.88; letter-spacing:.06em; text-transform:uppercase; }
 
-    /* Setup / Integrity Callout Card (Screenshot 5 white pop-up card next to button) */
-    .blup-callout { width:290px; background:#ffffff; color:#0f172a; border-radius:10px; padding:18px 20px;
-      box-shadow:0 20px 50px rgba(0,0,0,0.45); position:relative; }
-    .blup-callout h4 { margin:6px 0 6px; font-size:15.5px; font-weight:800; color:#0f172a; }
-    .blup-callout p { margin:0 0 12px; font-size:12.5px; color:#475569; line-height:1.45; }
-    .blup-callout-btn { width:100%; border:none; background:#f1f5f9; color:#0f172a; font:800 11.5px/1 inherit; padding:10px;
-      border-radius:6px; cursor:pointer; letter-spacing:.06em; text-transform:uppercase; }
-    .blup-callout-btn:hover { background:#e2e8f0; }
+    /* Dark oceanic glass callout card */
+    .blup-callout { width:292px; background:rgba(10,18,32,0.92); color:#f1f5f9; border:1px solid rgba(56,189,248,0.32); border-radius:12px; padding:16px 18px;
+      box-shadow:0 20px 50px rgba(0,0,0,0.55); backdrop-filter:blur(10px); position:relative; }
+    .blup-callout h4 { margin:6px 0 5px; font-family:"Space Grotesk","Inter",sans-serif; font-size:15px; font-weight:700; color:#f8fafc; }
+    .blup-callout p { margin:0 0 12px; font-size:12px; color:#94a3b8; line-height:1.45; }
+    .blup-callout-btn { width:100%; border:1px solid rgba(56,189,248,0.3); background:rgba(56,189,248,0.14); color:#e0f2fe; font:700 11.5px/1 "Inter",sans-serif; padding:10px;
+      border-radius:8px; cursor:pointer; letter-spacing:.06em; text-transform:uppercase; transition:.15s; }
+    .blup-callout-btn:hover { background:#0284c7; border-color:#38bdf8; color:#ffffff; }
+    .blup-lb-row { display:grid; grid-template-columns:44px 1fr 96px 76px 78px; align-items:center; gap:10px; padding:9px 12px; border-radius:8px; background:rgba(9,13,22,0.78); border:1px solid rgba(148,163,184,0.12); margin-bottom:7px; font-size:12.5px; font-variant-numeric:tabular-nums; }
+    .blup-bug-ta { width:100%; min-height:92px; box-sizing:border-box; border-radius:8px; border:1px solid rgba(148,163,184,0.22); background:#090e18; color:#f1f5f9; padding:10px 12px; font:inherit; font-size:13px; resize:vertical; margin:8px 0 10px; }
 
     /* Sub-tab cards (Patch Notes, Servers, Setup) */
     .blup-panel-card { max-width:680px; background:rgba(14,19,29,0.88); border:1px solid rgba(148,163,184,0.18);
@@ -166,6 +172,10 @@
     friends: [],
     invites: [],
     servers: [],
+    leaderboard: [],
+    bugMsg: "",
+    bugCat: "crash",
+    bugStatus: "",
     idm: { status: "idle", players: 0, maxPlayers: 10, bots: 0, spawnProtectSeconds: 3, scores: [] },
     plugin: { enabled: false, dllPath: "", exists: false },
     authErr: "",
@@ -247,6 +257,10 @@
     try {
       const idm = await window.__aimDesktop?.blupIdm?.status?.();
       if (idm) state.idm = idm;
+    } catch {}
+    try {
+      const lb = await c.leaderboard?.();
+      if (lb?.ok) state.leaderboard = lb.players || [];
     } catch {}
     try {
       const plg = await pluginApi()?.get?.();
@@ -419,6 +433,14 @@
         onClick: () => { state.hubTab = "notes"; render(); },
       }, "★"),
       el("button", {
+        class: `blup-rail-btn ${state.hubTab === "leaderboard" ? "on" : ""}`, title: "Leaderboard",
+        onClick: () => { state.hubTab = "leaderboard"; render(); },
+      }, "🏆"),
+      el("button", {
+        class: `blup-rail-btn ${state.hubTab === "bug" ? "on" : ""}`, title: "Report Bug",
+        onClick: () => { state.hubTab = "bug"; render(); },
+      }, "!"),
+      el("button", {
         class: `blup-rail-btn ${state.hubTab === "setup" ? "on" : ""}`, title: "Setup & Files",
         onClick: () => { state.hubTab = "setup"; render(); },
       }, "⚙"),
@@ -450,9 +472,11 @@
       el("div", { class: "blup-wordmark" }, "BLUPBLUP", el("small", {}, "OPENVAIM FORK")),
       el("div", { class: "blup-nav" },
         navTab("overview", tx("Overview", "Genel Bakış")),
-        navTab("notes", tx("Patch Notes", "Yama Notları")),
         navTab("servers", tx("Servers & 5v5", "Sunucular & 5v5")),
-        navTab("setup", tx("Install & Updates", "Kurulum & Güncelleme"))
+        navTab("leaderboard", tx("Top 100", "Sıralama")),
+        navTab("notes", tx("Patch Notes", "Yama Notları")),
+        navTab("bug", tx("Report Bug", "Hata Bildir")),
+        navTab("setup", tx("Updates", "Kurulum"))
       )
     ));
 
@@ -466,11 +490,73 @@
           "Taktiksel nişan ve 5v5 arena. Gerçek minimap sarı bölgelerine Spike kuran akıllı botlarla kapış, Hamachi üzerinden arkadaşlarınla oda kur ve şifreli global rankta yüksel."
         )),
         el("div", { class: "blup-plat" },
-          el("span", {}, `• v${state.install?.version || "1.6.2"}`),
+          el("span", {}, `• v${state.install?.version || "1.0.0"}`),
           el("span", {}, state.install?.engineReady ? tx("• Native D3D11 Ready", "• Native Motor Hazır") : tx("• Engine Install Needed", "• Motor Kurulumu Gerekli")),
           el("span", {}, state.signedIn ? tx("• Cloudflare Encrypted Sync", "• Cloudflare Şifreli Hesap") : tx("• Offline Guest", "• Çevrimdışı Misafir"))
         )
       ));
+    } else if (state.hubTab === "leaderboard") {
+      const card = el("div", { class: "blup-panel-card" },
+        el("h3", {}, tx("Global Top 100 Leaderboard (Cloudflare D1)", "Küresel İlk 100 Sıralaması (Cloudflare D1)")),
+        el("div", { class: "blup-lb-row", style: "background:transparent;border:0;color:#7dd3fc;font-weight:700;font-size:11px;text-transform:uppercase" },
+          el("span", {}, "#"),
+          el("span", {}, tx("Player", "Oyuncu")),
+          el("span", {}, tx("Rank", "Rütbe")),
+          el("span", {}, "ELO"),
+          el("span", {}, "K/D")
+        )
+      );
+      if (!state.leaderboard.length) {
+        card.append(el("p", { style: "color:#94a3b8;font-size:13px;" }, tx("No ranked players recorded yet. Play 5v5 matches while signed in!", "Henüz sıralamaya giren oyuncu yok. Giriş yaparak 5v5 oyna!")));
+      } else {
+        state.leaderboard.slice(0, 100).forEach((pl, idx) => {
+          const kd = pl.deaths ? (Number(pl.kills || 0) / Number(pl.deaths)).toFixed(2) : String(pl.kills || 0);
+          card.append(el("div", { class: "blup-lb-row" },
+            el("b", { style: idx < 3 ? "color:#fde047" : "color:#94a3b8" }, `#${idx + 1}`),
+            el("b", { style: "color:#f8fafc" }, pl.username || "Player"),
+            el("span", { style: "color:#7dd3fc" }, `${pl.tier_name || "Gold"}`),
+            el("span", {}, String(pl.elo || 1000)),
+            el("span", {}, kd)
+          ));
+        });
+      }
+      center.append(card);
+    } else if (state.hubTab === "bug") {
+      const catSel = el("select", { class: "blup-input", style: "background:#090e18;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);margin-bottom:8px;" },
+        el("option", { value: "crash" }, tx("Crash / Setup / Engine", "Çökme / Kurulum / Motor")),
+        el("option", { value: "multiplayer" }, tx("Multiplayer / Server", "Çok Oyunculu / Sunucu")),
+        el("option", { value: "gameplay" }, tx("Gameplay / Bots / Skins", "Oynanış / Botlar / Kaplama")),
+        el("option", { value: "ui" }, tx("UI / Language / Font", "Arayüz / Dil / Yazı Tipi"))
+      );
+      catSel.value = state.bugCat;
+      catSel.addEventListener("change", () => { state.bugCat = catSel.value; });
+      const msgBox = el("textarea", {
+        class: "blup-bug-ta",
+        placeholder: tx("Describe what happened. Client version and engine state will attach automatically.", "Karşılaştığın sorunu kısaca anlat. İstemci sürümü ve motor durumu otomatik eklenir."),
+        value: state.bugMsg,
+        onInput: (e) => { state.bugMsg = e.target.value; },
+      });
+      const card = el("div", { class: "blup-panel-card" },
+        el("h3", {}, tx("One-Click Bug & Crash Report", "Tek Tuş Hata / Çökme Bildirimi")),
+        el("p", { style: "color:#94a3b8;font-size:12.5px;margin:0 0 10px;" }, tx(`Auto-attached telemetry: v${state.install?.version || "1.0.0"} · Engine: ${state.install?.engineReady ? "OK" : "Missing"} · Maps: ${state.install?.mapCount || 0}`, `Otomatik bilgi: v${state.install?.version || "1.0.0"} · Motor: ${state.install?.engineReady ? "Hazır" : "Eksik"} · Harita: ${state.install?.mapCount || 0}`)),
+        catSel,
+        msgBox,
+        el("div", { style: "display:flex;align-items:center;gap:12px;" },
+          el("button", {
+            class: "blup-play-cta is-install", style: "height:42px;min-width:190px;",
+            onClick: async () => {
+              state.bugStatus = tx("Sending report...", "Rapor gönderiliyor...");
+              render();
+              const res = await cloud().bugReport({ category: state.bugCat, message: state.bugMsg });
+              state.bugStatus = res?.ok ? tx("Report submitted! Thank you.", "Bildirim gönderildi! Teşekkürler.") : (res?.error || "Failed.");
+              if (res?.ok) state.bugMsg = "";
+              render();
+            },
+          }, el("b", { style: "font-size:13px;" }, tx("SEND REPORT", "RAPORU GÖNDER"))),
+          el("span", { style: "font-size:12.5px;color:#7dd3fc;" }, state.bugStatus || "")
+        )
+      );
+      center.append(card);
     } else if (state.hubTab === "notes") {
       const card = el("div", { class: "blup-panel-card" },
         el("h3", {}, tx("GitHub Releases (papiniz/BlupBlup)", "GitHub Sürümleri (papiniz/BlupBlup)"))

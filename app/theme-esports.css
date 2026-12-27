@@ -8,6 +8,10 @@
    redefines those variables one step more specifically, and prefixes its own rules
    with "html[data-aim-local]:not(#es) body" so they win. */
 
+@font-face { font-family: "Inter"; src: url("/__blup/fonts/Inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url("/__blup/fonts/SpaceGrotesk-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url("/__blup/fonts/SpaceGrotesk-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
 :root {
   --es-bg: #090b0f;
   --es-panel: #10131a;
@@ -24,7 +28,8 @@
   --es-red-d: #c42f3c;
   --es-red-wash: rgba(255, 70, 85, 0.14);
   --es-green: #4ade80;
-  --es-head: "Segoe UI Variable Display", "Inter", "Segoe UI", sans-serif;
+  --es-head: "Space Grotesk", "Inter", "Segoe UI", sans-serif;
+  --es-body: "Inter", "Segoe UI", sans-serif;
   --es-slant: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
   --es-slant-sm: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
   --es-cut: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);

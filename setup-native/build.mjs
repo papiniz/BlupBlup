@@ -27,10 +27,11 @@ const wv2Forms = path.join(sdkBase, "lib", "net462", "Microsoft.Web.WebView2.Win
 const wv2Loader = path.join(sdkBase, "runtimes", "win-x64", "native", "WebView2Loader.dll");
 const csc = "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe";
 const ico = path.join(root, "app", "build", "icon.ico");
+const manifest = path.join(here, "app.manifest");
 const exeOut = path.join(outDir, "BlupBlup-Setup.exe");
 
 const csSource = fs.readFileSync(path.join(here, "BlupSetup.cs"), "utf8")
-  .replace('const string Version = "1.6.2";', `const string Version = "${pkg.version}";`);
+  .replace(/const string Version = "[^"]+";/, `const string Version = "${pkg.version}";`);
 const patchedCs = path.join(outDir, "BlupSetup.gen.cs");
 fs.writeFileSync(patchedCs, csSource, "utf8");
 
@@ -40,6 +41,7 @@ execFileSync(csc, [
   "/platform:x64",
   "/target:winexe",
   `/win32icon:${ico}`,
+  `/win32manifest:${manifest}`,
   `/out:${exeOut}`,
   "/r:System.dll",
   "/r:System.Core.dll",

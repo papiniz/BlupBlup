@@ -1,7 +1,7 @@
 {
   "name": "blupblup",
   "productName": "BlupBlup",
-  "version": "1.6.2",
+  "version": "1.0.0",
   "openVaimReleaseRepository": "papiniz/BlupBlup",
   "blupCloudUrl": "https://blupblup-api.papinizbilir.workers.dev",
   "description": "BlupBlup (openVaim fork) — Tactical Aim Trainer & Custom Multiplayer Arena",
@@ -39,6 +39,7 @@
       "build/icon.ico",
       "build/sitelogo.png",
       "build/valorant.ttf",
+      "build/fonts/**/*",
       "!worker-test-main.cjs",
       "!worker-trace-main.cjs",
       "!*.bak*",

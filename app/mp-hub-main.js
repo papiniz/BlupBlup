@@ -362,6 +362,7 @@ function register({ app, ipcMain, getWindow, nativeRoundApi }) {
 
   ipcMain.handle("blup:launch", async (_ev, cfg = {}) => {
     if (!nativeRoundApi?.loadDirect) return { ok: false, error: "Native round API unavailable" };
+    nativeRoundApi.setAntiCheatLock?.(cfg.antiCheat === true);
     const mapId = String(cfg.map || "ascent");
     const kind = String(cfg.kind || "5v5"); // "5v5" | "ffa" | "vsbots" | "mp_host" | "mp_join"
     const drill = buildDrillDoc(mapId, kind.toUpperCase());
