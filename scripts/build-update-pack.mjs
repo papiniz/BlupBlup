@@ -38,7 +38,7 @@ const prevArg = args.prev || "latest";
 const contentOnly = "content-only" in args;
 const contentManifest = args["content-manifest"] ? JSON.parse(fs.readFileSync(args["content-manifest"], "utf8")) : null;
 if (contentOnly && contentManifest) throw new Error("Use --content-only or --content-manifest, not both.");
-const PART_LIMIT = 1900 * 1024 * 1024; // GitHub release assets must stay under 2 GiB
+const PART_LIMIT = (Number(args["part-mb"]) > 0 ? Number(args["part-mb"]) : 1900) * 1024 * 1024; // GitHub release assets must stay under 2 GiB
 const electron = JSON.parse(fs.readFileSync(path.join(appDir, "node_modules", "electron", "package.json"), "utf8")).version;
 
 // The packaged package.json inside app.asar must say the same version, or the game would offer the update forever.
