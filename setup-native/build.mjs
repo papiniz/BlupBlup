@@ -58,6 +58,7 @@ execFileSync(csc, [
   `/resource:${wv2Forms},Microsoft.Web.WebView2.WinForms.dll`,
   `/resource:${wv2Loader},WebView2Loader.dll`,
   `/resource:${contentListPath},content-list.json`,
+  `/resource:${ico},blupblup.ico`,
   patchedCs,
 ], { stdio: "inherit" });
 

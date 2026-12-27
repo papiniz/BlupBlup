@@ -404,6 +404,8 @@ namespace BlupBlupSetup
                 }, ct);
             }
 
+            CreateShortcutsAndUninstall(installDir, exePath, version, desktopShortcut);
+
             emit(new Dictionary<string, object> { { "status", "checking" } });
             string resourcesDir = Path.Combine(installDir, "resources");
             List<string> missing = null;
@@ -903,12 +905,26 @@ namespace BlupBlupSetup
         {
             try
             {
+                string iconPath = Path.Combine(installDir, "BlupBlup.ico");
+                try
+                {
+                    using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("blupblup.ico"))
+                    {
+                        if (s != null) LongFs.WriteBytes(iconPath, Program.ReadAll(s));
+                    }
+                }
+                catch { }
+                string iconLoc = LongFs.Exists(iconPath) ? iconPath : (exePath + ",0");
+
                 string startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "BlupBlup.lnk");
-                CreateShortcut(startMenu, exePath, installDir);
+                CreateShortcut(startMenu, exePath, installDir, iconLoc);
                 if (desktop)
                 {
-                    string deskPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "BlupBlup.lnk");
-                    CreateShortcut(deskPath, exePath, installDir);
+                    string d1 = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                    string d2 = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+                    if (!string.IsNullOrWhiteSpace(d1)) CreateShortcut(Path.Combine(d1, "BlupBlup.lnk"), exePath, installDir, iconLoc);
+                    if (!string.IsNullOrWhiteSpace(d2) && !string.Equals(d1, d2, StringComparison.OrdinalIgnoreCase))
+                        CreateShortcut(Path.Combine(d2, "BlupBlup.lnk"), exePath, installDir, iconLoc);
                 }
                 using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\BlupBlup"))
                 {
@@ -918,7 +934,7 @@ namespace BlupBlupSetup
                         key.SetValue("DisplayVersion", version);
                         key.SetValue("Publisher", "papiniz");
                         key.SetValue("InstallLocation", installDir);
-                        key.SetValue("DisplayIcon", exePath);
+                        key.SetValue("DisplayIcon", iconLoc);
                         string uninstCmd = string.Format("cmd.exe /c rmdir /s /q \"{0}\" & del /q \"{1}\"", installDir, startMenu);
                         key.SetValue("UninstallString", uninstCmd);
                         key.SetValue("NoModify", 1, RegistryValueKind.DWord);
@@ -929,7 +945,7 @@ namespace BlupBlupSetup
             catch { }
         }
 
-        static void CreateShortcut(string lnkPath, string targetPath, string workDir)
+        static void CreateShortcut(string lnkPath, string targetPath, string workDir, string iconLoc)
         {
             Type shellType = Type.GetTypeFromProgID("WScript.Shell");
             if (shellType == null) return;
@@ -937,7 +953,8 @@ namespace BlupBlupSetup
             object sc = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
             sc.GetType().InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { targetPath });
             sc.GetType().InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { workDir });
-            sc.GetType().InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { targetPath + ",0" });
+            sc.GetType().InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { iconLoc });
+            sc.GetType().InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "BlupBlup" });
             sc.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
         }
     }

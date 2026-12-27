@@ -4,10 +4,19 @@
 // Discord not running = nothing happens; it retries every 30 s while the setting is on.
 const net = require("net");
 
-const CLIENT_ID = "1579873327684653249";
-const ACTIVITY = {
-  details: "Playing BlupBlup (openVaim fork)",
+const CLIENT_ID = "1586754546737348722";
+const BASE_ACTIVITY = {
+  details: "BlupBlup Oynuyor",
+  state: "Taktiksel Nişan & 5v5 Arena",
+  assets: {
+    large_image: "logo",
+    large_text: "BlupBlup",
+  },
+  buttons: [
+    { label: "Oyna · blupblup.wtf", url: "https://blupblup.wtf" },
+  ],
 };
+let customActivity = {};
 const RETRY_MS = 30000;
 
 let enabled = false;
@@ -69,7 +78,7 @@ function connect(n = 0) {
       buffer = buffer.subarray(8 + len);
       if (op === 1 && msg?.evt === "READY") {
         ready = true;
-        if (enabled) setActivity({ ...ACTIVITY, timestamps: { start: started } });
+        if (enabled) setActivity({ ...BASE_ACTIVITY, ...customActivity, timestamps: { start: started } });
       } else if (op === 1 && msg?.evt === "ERROR") {
         console.log(`DISCORD STATUS: ${msg.data?.message || "error"}`);
       } else if (op === 2) { // Discord closed the connection (e.g. bad app id)
@@ -105,4 +114,11 @@ function setEnabled(on) {
   }
 }
 
-module.exports = { setEnabled };
+function setPresence(patch) {
+  customActivity = patch && typeof patch === "object" ? patch : {};
+  if (ready && enabled) {
+    setActivity({ ...BASE_ACTIVITY, ...customActivity, timestamps: { start: started } });
+  }
+}
+
+module.exports = { setEnabled, setPresence };
