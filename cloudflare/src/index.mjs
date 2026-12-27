@@ -8,6 +8,8 @@
 const USERNAME_RE = /^[A-Za-z0-9]{3,16}$/;
 const PBKDF2_ITERS = 100_000;
 const SESSION_TTL_SEC = 60 * 60 * 24 * 14; // 14 days
+const CHAT_RESET_MS = 300_000; // 5 minutes
+const CHAT_COOLDOWN_MS = 3000; // 3 seconds per message
 const WEAK_PASSWORDS = new Set([
   "12345678", "123456789", "1234567890", "password", "password123",
   "qwerty123", "qwertyuiop", "blupblup", "admin123", "letmein123",
@@ -78,6 +80,84 @@ export function sanitizeCleanText(raw, maxLen = 40, fallback = "") {
     .trim()
     .slice(0, maxLen);
   return cleaned || fallback;
+}
+
+const PROFANE_RE = /\b(sik\w*|amk|aq|oc|o\.c|orospu\w*|pic\w*|yarrak\w*|yarak\w*|kahpe\w*|kaltak\w*|pezevenk\w*|got\w*|fuck\w*|shit\w*|bitch\w*|cunt\w*|whore\w*|dick\w*|suck\w*)\b/;
+const RELIGION_RE = /\b(allah\w*|tanri\w*|peygamber\w*|muhammed\w*|kuran\w*|islam\w*|musluman\w*|cami\w*|kilise\w*|incil\w*|tevrat\w*|god|jesus|christ\w*|quran\w*)\b/;
+const NATION_RE = /\b(ataturk\w*|turkiye\w*|turkler\w*|turk\b|bayrak\w*|bayrag\w*|vatan\w*|millet\w*|istiklal\w*|cumhuriyet\w*|sehit\w*|asker\w*)\b/;
+const CSAM_DIRECT_RE = /\b(csam|loli\w*|shotacon\w*|pedo\w*|cp\s*link|mega\s*cp|kiddie\s*porn\w*|child\s*porn\w*|cocuk\s*porn\w*|cocuk\s*istismar\w*)\b/;
+const MINOR_TOKEN_RE = /\b(child\w*|kid\w*|minor\w*|underage|cocuk\w*|kucuk\w*|bebek\w*|18\s*alti|resit\s*olmayan)\b/;
+const EXPLICIT_TOKEN_RE = /\b(porn\w*|nude\w*|nsfw|ifsa\w*|seks\w*|sex\w*|sikis\w*|tecavuz\w*)\b/;
+
+function normalizeForSafety(raw) {
+  const trMap = { ç: "c", ğ: "g", ı: "i", İ: "i", ö: "o", ş: "s", ü: "u" };
+  const folded = String(raw || "")
+    .replace(/[çğıİöşüÇĞÖŞÜ]/g, (c) => trMap[c.toLowerCase()] || trMap[c] || c)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const leet = folded
+    .replace(/0/g, "o")
+    .replace(/[1!]/g, "i")
+    .replace(/3/g, "e")
+    .replace(/[@4]/g, "a")
+    .replace(/[$5]/g, "s")
+    .replace(/7/g, "t");
+  return {
+    rawLower: folded,
+    words: leet.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim(),
+    squashed: leet.replace(/[^a-z0-9]/g, "").replace(/(.)\1{2,}/g, "$1"),
+  };
+}
+
+function isValidTckn(digits) {
+  if (!/^[1-9]\d{10}$/.test(digits)) return false;
+  const d = digits.split("").map(Number);
+  const odd = d[0] + d[2] + d[4] + d[6] + d[8];
+  const even = d[1] + d[3] + d[5] + d[7];
+  const d10 = ((odd * 7 - even) % 10 + 10) % 10;
+  const d11 = (d.slice(0, 10).reduce((a, b) => a + b, 0)) % 10;
+  return d[9] === d10 && d[10] === d11;
+}
+
+export function analyzeChatSafety(raw) {
+  const text = String(raw || "");
+  if (!text.trim()) return { ok: false, category: "empty", error: "Empty message." };
+  const { rawLower, words, squashed } = normalizeForSafety(text);
+
+  // 1. Child exploitation / CSAM detector
+  if (CSAM_DIRECT_RE.test(words) || (MINOR_TOKEN_RE.test(words) && EXPLICIT_TOKEN_RE.test(words)) || /cocukporn|childporn|cocukistismar/.test(squashed)) {
+    return { ok: false, category: "csam", error: "Message blocked by safety filter." };
+  }
+
+  // 2. Doxing / PII detector (IPv4, TCKN, IBAN, Card, Email, Phone, Address cues)
+  const ipMatch = rawLower.match(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/);
+  const emailMatch = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/.test(rawLower);
+  const phoneMatch = /(?:\+?90[\s.-]?)?\b0?5\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}\b|\b\d{3}[\s.-]\d{3}[\s.-]\d{4}\b/.test(rawLower);
+  const ibanMatch = /\btr\d{2}[\s0-9]{14,26}\b/.test(rawLower.replace(/\s+/g, ""));
+  const ssnOrCard = /\b\d{3}-\d{2}-\d{4}\b/.test(rawLower) || /\b(?:\d[\s-]?){13,19}\b/.test(rawLower);
+  const elevenDigits = rawLower.match(/\b[1-9]\d{10}\b/g) || [];
+  const tcknMatch = elevenDigits.some((d) => isValidTckn(d) || /\b(tc|tckn|kimlik|mernis|sorgu)\b/.test(words));
+  const doxCue = /\b(ev adresi|ikametgah|annenin adi|babanin adi|telefon numarasi|mernis|sorgu panel|dox|doxx)\b/.test(words);
+  if (ipMatch || emailMatch || phoneMatch || ibanMatch || ssnOrCard || tcknMatch || doxCue) {
+    return { ok: false, category: "doxing", error: "Doxing / personal data sharing is prohibited; message blocked." };
+  }
+
+  // 3. Religious & National value profanity detector
+  if (
+    (RELIGION_RE.test(words) && PROFANE_RE.test(words)) ||
+    /(allah\w*(sik|amk|aq|oc|orospu|pic|yarrak|fuck)|peygamber\w*(sik|amk|orospu)|kitab\w*(sik|amk)|fuck(god|allah|islam))/.test(squashed)
+  ) {
+    return { ok: false, category: "religious_slur", error: "Insults toward religious values are blocked and deleted." };
+  }
+  if (
+    (NATION_RE.test(words) && PROFANE_RE.test(words)) ||
+    /(ataturk\w*(sik|amk|aq|oc|orospu|pic|yarrak)|turkiye\w*(sik|amk|orospu)|vatan\w*(sik|amk|orospu)|bayrag\w*(sik|amk|orospu))/.test(squashed)
+  ) {
+    return { ok: false, category: "national_slur", error: "Insults toward national values are blocked and deleted." };
+  }
+
+  return { ok: true };
 }
 
 const te = new TextEncoder();
@@ -205,8 +285,7 @@ function jsonResp(body, status = 200) {
   });
 }
 
-async function checkRateLimit(db, key, limit, windowMs) {
-  const now = Date.now();
+async function checkRateLimit(db, key, limit, windowMs, now = Date.now()) {
   const row = await db.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?").bind(key).first();
   if (!row || now - row.window_start > windowMs) {
     await db
@@ -464,26 +543,37 @@ export async function handleRequest(request, env) {
   }
 
   if (method === "GET" && path === "/v1/chat") {
-    const cutoff = Date.now() - 4 * 3600_000;
+    const now = typeof env?.__now === "function" ? env.__now() : Date.now();
+    const bucketStart = Math.floor(now / CHAT_RESET_MS) * CHAT_RESET_MS;
+    const nextResetAt = bucketStart + CHAT_RESET_MS;
     try {
-      await db.prepare("DELETE FROM site_chat WHERE created_at < ?").bind(cutoff).run();
+      await db.prepare("DELETE FROM site_chat WHERE created_at < ?").bind(bucketStart).run();
       const { results } = await db
         .prepare("SELECT id, sender, text, created_at FROM site_chat ORDER BY created_at DESC LIMIT 30")
         .all();
-      return jsonResp({ ok: true, messages: (results || []).reverse() });
+      return jsonResp({ ok: true, messages: (results || []).reverse(), resetAt: bucketStart, nextResetAt });
     } catch {
-      return jsonResp({ ok: true, messages: [] });
+      return jsonResp({ ok: true, messages: [], resetAt: bucketStart, nextResetAt });
     }
   }
 
   if (method === "POST" && path === "/v1/chat") {
-    const now = Date.now();
+    const now = typeof env?.__now === "function" ? env.__now() : Date.now();
+    const bucketStart = Math.floor(now / CHAT_RESET_MS) * CHAT_RESET_MS;
+    const nextResetAt = bucketStart + CHAT_RESET_MS;
+
     const muteRow = await db.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?").bind(`chatmute:${ip}`).first();
     if (muteRow && now - muteRow.window_start < 30_000) {
       const rem = Math.ceil((30_000 - (now - muteRow.window_start)) / 1000);
       return jsonResp({ ok: false, muted: true, remainingSec: rem, error: `Spam mute active (${rem}s left).` }, 429);
     }
-    if (!(await checkRateLimit(db, `chat:${ip}`, 3, 6000))) {
+    const cdRow = await db.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?").bind(`chatcd:${ip}`).first();
+    if (cdRow && now - cdRow.window_start < CHAT_COOLDOWN_MS) {
+      const retryAfterMs = CHAT_COOLDOWN_MS - (now - cdRow.window_start);
+      const sec = Math.max(1, Math.ceil(retryAfterMs / 1000));
+      return jsonResp({ ok: false, cooldown: true, retryAfterMs, error: `Cooldown active (${sec}s).` }, 429);
+    }
+    if (!(await checkRateLimit(db, `chat:${ip}`, 3, 12_000, now))) {
       await db
         .prepare("INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start")
         .bind(`chatmute:${ip}`, now)
@@ -497,6 +587,18 @@ export async function handleRequest(request, env) {
     const text = sanitizeCleanText(body.text, 220, "");
     if (!text) return jsonResp({ ok: false, error: "Empty message." }, 400);
 
+    // Pre-send content safety check (deleted/blocked before DB storage or broadcast)
+    const safety = analyzeChatSafety(text);
+    if (!safety.ok) {
+      return jsonResp({ ok: false, blocked: true, deleted: true, category: safety.category, error: safety.error }, 400);
+    }
+
+    await db
+      .prepare("INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start")
+      .bind(`chatcd:${ip}`, now)
+      .run();
+
+    await db.prepare("DELETE FROM site_chat WHERE created_at < ?").bind(bucketStart).run();
     const msgObj = { id: crypto.randomUUID(), sender, text, created_at: now };
     await db
       .prepare("INSERT INTO site_chat (id, sender, text, created_at) VALUES (?, ?, ?, ?)")
@@ -513,11 +615,11 @@ export async function handleRequest(request, env) {
         await stub.fetch("https://idm.internal/site-chat/broadcast", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type: "chat", message: msgObj }),
+          body: JSON.stringify({ type: "chat", message: msgObj, resetAt: bucketStart, nextResetAt }),
         });
       } catch {}
     }
-    return jsonResp({ ok: true, message: msgObj }, 201);
+    return jsonResp({ ok: true, message: msgObj, resetAt: bucketStart, nextResetAt }, 201);
   }
 
   if (method === "GET" && path === "/v1/chat/ws") {
@@ -1335,11 +1437,18 @@ export class InfiniteDmRoom {
 
     if (msg.type === "chat") {
       if (!Array.isArray(state.chatTimestamps)) state.chatTimestamps = [];
-      state.chatTimestamps = state.chatTimestamps.filter((ts) => now - ts <= 5000);
+      state.chatTimestamps = state.chatTimestamps.filter((ts) => now - ts <= 12_000);
       if (now < (state.mutedUntil || 0)) {
         this._send(ws, {
           type: "chat-muted",
           muteRemainingMs: Math.max(1000, Math.round(state.mutedUntil - now)),
+        });
+        return;
+      }
+      if (state.lastChatAt && now - state.lastChatAt < CHAT_COOLDOWN_MS) {
+        this._send(ws, {
+          type: "chat-cooldown",
+          retryAfterMs: Math.max(250, CHAT_COOLDOWN_MS - (now - state.lastChatAt)),
         });
         return;
       }
@@ -1350,15 +1459,24 @@ export class InfiniteDmRoom {
         this._send(ws, { type: "chat-muted", muteRemainingMs: 30000 });
         return;
       }
-      const clean = String(msg.text || "")
-        .replace(/[\u0000-\u001f\u007f<>]/g, "")
-        .trim()
-        .slice(0, 140);
+      const clean = sanitizeCleanText(msg.text, 140, "");
       if (!clean) return;
+      const safety = analyzeChatSafety(clean);
+      if (!safety.ok) {
+        this._send(ws, { type: "chat-rejected", category: safety.category, error: safety.error });
+        return;
+      }
+      state.lastChatAt = now;
       state.chatTimestamps.push(now);
       this._writePlayer(ws, state);
+      const bucketStart = Math.floor(now / CHAT_RESET_MS) * CHAT_RESET_MS;
+      if (this.chatBucket !== bucketStart) {
+        this.chatBucket = bucketStart;
+        this.chatLog = [];
+        this._broadcast({ type: "chat-reset", resetAt: bucketStart, nextResetAt: bucketStart + CHAT_RESET_MS });
+      }
       if (!Array.isArray(this.chatLog)) this.chatLog = [];
-      this.chatLog = this.chatLog.filter((entry) => now - entry.at <= 35000);
+      this.chatLog = this.chatLog.filter((entry) => entry.at >= bucketStart);
       this.chatLog.push({ sender: state.username, userId: state.userId, text: clean, at: now });
       if (this.chatLog.length > 24) this.chatLog.splice(0, this.chatLog.length - 24);
       this._broadcast({

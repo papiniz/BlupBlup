@@ -125,7 +125,7 @@ function createUpdater(options) {
     checking = (async () => {
       update({ status: "checking", error: "" });
       try {
-        const response = await fetchImpl(source.api, { headers: { Accept: "application/vnd.github+json", "User-Agent": "openVaim" }, signal: AbortSignal.timeout(15000) });
+        const response = await fetchImpl(source.api, { headers: { Accept: "application/vnd.github+json", "User-Agent": "BlupBlup" }, signal: AbortSignal.timeout(15000) });
         if (response.status === 404) release = null;
         else {
           if (!response.ok) throw new Error(response.status === 403 || response.status === 429
@@ -334,9 +334,19 @@ function register(getWindow) {
       defaultPath: updater.snapshot().directory, properties: ["openDirectory", "createDirectory"] });
     return result.canceled ? updater.snapshot() : updater.selectDirectory(result.filePaths[0]);
   });
-  // No network traffic from source checkouts, and no polling on the game loop.
-  const initial = app.isPackaged || previewVersion ? setTimeout(() => updater.check(), previewVersion ? 3000 : 10000) : null;
-  const interval = app.isPackaged ? setInterval(() => updater.check(), 6 * 60 * 60 * 1000) : null;
+  // Check quickly on launch (and every 6h) and auto-start download+install when a newer release exists.
+  let autoStartedVersion = null;
+  async function checkAndAutoUpdate() {
+    const snap = await updater.check();
+    if (app.isPackaged && snap?.status === "available" && snap.supported && snap.release?.version &&
+        autoStartedVersion !== snap.release.version) {
+      autoStartedVersion = snap.release.version;
+      updater.install().catch(() => {});
+    }
+    return snap;
+  }
+  const initial = app.isPackaged || previewVersion ? setTimeout(() => checkAndAutoUpdate(), previewVersion ? 3000 : 2500) : null;
+  const interval = app.isPackaged ? setInterval(() => checkAndAutoUpdate(), 6 * 60 * 60 * 1000) : null;
   initial?.unref(); interval?.unref();
   app.once("will-quit", () => { clearTimeout(initial); clearInterval(interval); updater.dispose(); });
   return updater;

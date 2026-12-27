@@ -59,7 +59,8 @@ function parseManifest(data, expectedVersion) {
     if (!safeRelative(f.path) || seen.has(f.path.toLowerCase()) || !/^[a-f0-9]{64}$/.test(f.sha256) ||
         !Number.isSafeInteger(f.size) || f.size < 0 || !/^v\d+\.\d+\.\d+$/.test(f.tag) ||
         !Number.isInteger(f.part) || f.part < 1 || f.part > 50 || !Number.isSafeInteger(f.offset) || f.offset < 0 ||
-        !Number.isSafeInteger(f.length) || f.length < 0 || typeof f.gz !== "boolean") throw new FallbackError("Invalid update manifest entry.");
+        !Number.isSafeInteger(f.length) || f.length < 0 || typeof f.gz !== "boolean" ||
+        (f.repo !== undefined && (typeof f.repo !== "string" || !/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]+$/i.test(f.repo)))) throw new FallbackError("Invalid update manifest entry.");
     seen.add(f.path.toLowerCase());
   }
   if (!seen.has("app.asar")) throw new FallbackError("Update manifest has no app.asar.");
@@ -108,7 +109,8 @@ function planPatch(manifest, local) {
 function groupRanges(entries) {
   const byPack = new Map();
   for (const f of entries) {
-    const key = f.tag + "/" + f.part;
+    const repo = f.repo || "";
+    const key = repo + "/" + f.tag + "/" + f.part;
     if (!byPack.has(key)) byPack.set(key, []);
     byPack.get(key).push(f);
   }
@@ -120,7 +122,7 @@ function groupRanges(entries) {
       if (cur && f.offset - cur.end <= MERGE_GAP && f.offset + f.length - cur.start <= MAX_RANGE) {
         cur.files.push(f); cur.end = Math.max(cur.end, f.offset + f.length);
       } else {
-        cur = { key, tag: f.tag, part: f.part, start: f.offset, end: f.offset + f.length, files: [f] };
+        cur = { key, repo: f.repo || null, tag: f.tag, part: f.part, start: f.offset, end: f.offset + f.length, files: [f] };
         ranges.push(cur);
       }
     }
@@ -239,7 +241,7 @@ async function downloadFiles(entries, filesDir, { fetchImpl = globalThis.fetch, 
   if (done) onProgress(done / total);
   await downloadRanges(groupRanges(todo), {
     fetchImpl, signal, retryDelay, tries: RANGE_TRIES,
-    urlFor: (range) => `${prefix}${range.tag}/openVaim-pack-${range.part}.bin`,
+    urlFor: (range) => `${range.repo ? releaseSource(range.repo).assets : prefix}${range.tag}/openVaim-pack-${range.part}.bin`,
     checkResponse: (response, start, end) => {
       if (response.status === 404) throw new FallbackError("An update pack is missing on GitHub.");
       if (response.status !== 206 || !String(response.headers.get("content-range") || "").startsWith(`bytes ${start}-${end - 1}/`)) {

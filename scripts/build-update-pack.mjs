@@ -92,7 +92,18 @@ if (contentManifest) {
   for (const f of contentEntries) if (!have.has(f.path.toLowerCase())) { files.push(f); reused += f.size; }
 } else if (!("no-content" in args)) {
   const have = new Set(sources.map(s => s.rel.toLowerCase()));
-  for (const c of contentFiles()) if (!have.has(c.rel.toLowerCase())) sources.push(c);
+  for (const c of contentFiles()) if (!have.has(c.rel.toLowerCase())) { sources.push(c); have.add(c.rel.toLowerCase()); }
+  const upPath = path.join(here, "upstream-native-content.json");
+  if (fs.existsSync(upPath)) {
+    const up = JSON.parse(fs.readFileSync(upPath, "utf8"));
+    for (const f of up.files || []) {
+      if (f?.path && !have.has(f.path.toLowerCase())) {
+        have.add(f.path.toLowerCase());
+        files.push(f);
+        reused += f.size;
+      }
+    }
+  }
   sources.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
 }
 for (const { rel, full } of sources) {

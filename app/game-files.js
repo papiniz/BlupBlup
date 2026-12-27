@@ -13,7 +13,8 @@ const patch = require("./patch-update");
 
 // Folders under resources/ that the setup leaves out (the build filters and content-list.mjs use the same list).
 const CONTENT_ROOTS = ["site/aim-maps", "site/aim-viewmodel", "native/assets-local"];
-const RELEASE_PREFIX = require("./update-release-source.cjs").releaseSource().assets;
+const { releaseSource } = require("./update-release-source.cjs");
+const RELEASE_PREFIX = releaseSource().assets;
 const RETRIES = 4;
 const STALL_MS = 60 * 1000;
 
@@ -59,7 +60,7 @@ async function download({ version, resources, missing, fetchImpl = globalThis.fe
   try {
     await patch.downloadRanges(patch.groupRanges(entries), {
       fetchImpl, signal, tries: RETRIES, stallMs: STALL_MS,
-      urlFor: (range) => `${RELEASE_PREFIX}${range.tag}/openVaim-pack-${range.part}.bin`,
+      urlFor: (range) => `${range.repo ? releaseSource(range.repo).assets : RELEASE_PREFIX}${range.tag}/openVaim-pack-${range.part}.bin`,
       checkResponse: (response) => {
         if (response.status !== 206) throw Object.assign(new Error(`GitHub answered ${response.status} for a game file.`), { kind: "server", status: response.status });
       },

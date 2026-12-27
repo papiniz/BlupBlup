@@ -313,9 +313,8 @@ namespace BlupBlupSetup
 
     static class InstallerEngine
     {
-        const string Version = "1.0.0";
-        const string Tag = "v" + Version;
-        const string ReleaseBase = "https://github.com/papiniz/BlupBlup/releases/download/" + Tag + "/";
+        const string DefaultVersion = "1.0.1";
+        const string DefaultRepo = "papiniz/BlupBlup";
 
         static readonly HttpClient Http = CreateHttpClient();
 
@@ -324,8 +323,25 @@ namespace BlupBlupSetup
             var handler = new HttpClientHandler() { AllowAutoRedirect = true, AutomaticDecompression = DecompressionMethods.None };
             var client = new HttpClient(handler);
             client.Timeout = TimeSpan.FromMinutes(30);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("BlupBlup-Setup/" + Version);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("BlupBlup-Setup/" + DefaultVersion);
             return client;
+        }
+
+        static async Task<string> ResolveLatestTagAsync(CancellationToken ct)
+        {
+            try
+            {
+                string raw = await Http.GetStringAsync("https://api.github.com/repos/" + DefaultRepo + "/releases/latest");
+                var ser = new JavaScriptSerializer();
+                var obj = ser.Deserialize<Dictionary<string, object>>(raw);
+                if (obj != null && obj.ContainsKey("tag_name"))
+                {
+                    string t = Convert.ToString(obj["tag_name"]);
+                    if (!string.IsNullOrWhiteSpace(t)) return t.Trim();
+                }
+            }
+            catch { }
+            return "v" + DefaultVersion;
         }
 
         public static async Task RunAsync(string installDir, bool desktopShortcut, bool launchAfter, CancellationToken ct, Action<Dictionary<string, object>> emit)
@@ -333,17 +349,21 @@ namespace BlupBlupSetup
             LongFs.EnsureDir(installDir);
             StopRunningApp();
 
+            string latestTag = await ResolveLatestTagAsync(ct);
+            string version = latestTag.TrimStart('v', 'V');
+            string releaseBase = "https://github.com/" + DefaultRepo + "/releases/download/" + latestTag + "/";
+
             string exePath = Path.Combine(installDir, "BlupBlup.exe");
             string asarPath = Path.Combine(installDir, "resources", "app.asar");
             string verMarker = Path.Combine(installDir, ".blupblup-version");
             bool clientReady = LongFs.Exists(exePath) && LongFs.Exists(asarPath) &&
-                LongFs.Exists(verMarker) && File.ReadAllText(LongFs.P(verMarker)).Trim() == Version;
+                LongFs.Exists(verMarker) && File.ReadAllText(LongFs.P(verMarker)).Trim() == version;
 
             if (!clientReady)
             {
                 emit(new Dictionary<string, object> { { "status", "connecting" } });
-                string zipTemp = Path.Combine(Path.GetTempPath(), "blupblup-app-" + Version + ".zip");
-                await DownloadFileAsync(ReleaseBase + "BlupBlup-App.zip", zipTemp, ct, delegate (long done, long total)
+                string zipTemp = Path.Combine(Path.GetTempPath(), "blupblup-app-" + version + ".zip");
+                await DownloadFileAsync(releaseBase + "BlupBlup-App.zip", zipTemp, ct, delegate (long done, long total)
                 {
                     emit(new Dictionary<string, object>
                     {
@@ -356,7 +376,7 @@ namespace BlupBlupSetup
                 {
                     ExtractZipOverwrite(zipTemp, installDir, ct);
                     try { LongFs.Delete(zipTemp); } catch { }
-                    File.WriteAllText(LongFs.P(verMarker), Version);
+                    File.WriteAllText(LongFs.P(verMarker), version);
                 }, ct);
             }
 
@@ -366,7 +386,7 @@ namespace BlupBlupSetup
             if (missing.Count > 0)
             {
                 emit(new Dictionary<string, object> { { "status", "connecting" } });
-                await DownloadContentAsync(resourcesDir, missing, ct, delegate (long done, long total)
+                await DownloadContentAsync(releaseBase, resourcesDir, missing, ct, delegate (long done, long total)
                 {
                     emit(new Dictionary<string, object>
                     {
@@ -375,7 +395,7 @@ namespace BlupBlupSetup
                 });
             }
 
-            CreateShortcutsAndUninstall(installDir, exePath, desktopShortcut);
+            CreateShortcutsAndUninstall(installDir, exePath, version, desktopShortcut);
 
             if (launchAfter && File.Exists(exePath))
             {
@@ -483,6 +503,7 @@ namespace BlupBlupSetup
             public string Path;
             public string Sha256;
             public long Size;
+            public string Repo;
             public string TagName;
             public int Part;
             public long Offset;
@@ -492,6 +513,7 @@ namespace BlupBlupSetup
 
         sealed class PackRange
         {
+            public string Repo;
             public string TagName;
             public int Part;
             public long Start;
@@ -499,9 +521,9 @@ namespace BlupBlupSetup
             public List<ManifestEntry> Files = new List<ManifestEntry>();
         }
 
-        static async Task DownloadContentAsync(string resourcesDir, List<string> missingPaths, CancellationToken ct, Action<long, long> onProgress)
+        static async Task DownloadContentAsync(string releaseBase, string resourcesDir, List<string> missingPaths, CancellationToken ct, Action<long, long> onProgress)
         {
-            string mText = await Http.GetStringAsync(ReleaseBase + "openVaim-manifest.json");
+            string mText = await Http.GetStringAsync(releaseBase + "openVaim-manifest.json");
             var ser = new JavaScriptSerializer() { MaxJsonLength = 64 * 1024 * 1024 };
             var mObj = ser.Deserialize<Dictionary<string, object>>(mText);
             var filesArr = mObj["files"] as object[];
@@ -515,12 +537,14 @@ namespace BlupBlupSetup
                     Path = Convert.ToString(f["path"]),
                     Sha256 = Convert.ToString(f["sha256"]).ToLowerInvariant(),
                     Size = Convert.ToInt64(f["size"]),
+                    Repo = f.ContainsKey("repo") ? Convert.ToString(f["repo"]) : DefaultRepo,
                     TagName = Convert.ToString(f["tag"]),
                     Part = Convert.ToInt32(f["part"]),
                     Offset = Convert.ToInt64(f["offset"]),
                     Length = Convert.ToInt64(f["length"]),
                     Gz = Convert.ToBoolean(f["gz"]),
                 };
+                if (string.IsNullOrWhiteSpace(me.Repo)) me.Repo = DefaultRepo;
                 byPath[me.Path] = me;
             }
 
@@ -536,7 +560,9 @@ namespace BlupBlupSetup
             }
             needed.Sort((a, b) =>
             {
-                int c = string.CompareOrdinal(a.TagName, b.TagName);
+                int c = string.CompareOrdinal(a.Repo, b.Repo);
+                if (c != 0) return c;
+                c = string.CompareOrdinal(a.TagName, b.TagName);
                 if (c != 0) return c;
                 c = a.Part.CompareTo(b.Part);
                 return c != 0 ? c : a.Offset.CompareTo(b.Offset);
@@ -544,12 +570,12 @@ namespace BlupBlupSetup
 
             var ranges = new List<PackRange>();
             const long MERGE_GAP = 1024 * 1024;
-            const long MAX_RANGE = 48L * 1024 * 1024;
+            const long MAX_RANGE = 16L * 1024 * 1024;
             foreach (var f in needed)
             {
                 var last = ranges.Count > 0 ? ranges[ranges.Count - 1] : null;
                 long fEnd = f.Offset + f.Length;
-                if (last != null && last.TagName == f.TagName && last.Part == f.Part &&
+                if (last != null && last.Repo == f.Repo && last.TagName == f.TagName && last.Part == f.Part &&
                     f.Offset - last.End <= MERGE_GAP && fEnd - last.Start <= MAX_RANGE)
                 {
                     last.End = Math.Max(last.End, fEnd);
@@ -557,7 +583,7 @@ namespace BlupBlupSetup
                 }
                 else
                 {
-                    var pr = new PackRange { TagName = f.TagName, Part = f.Part, Start = f.Offset, End = fEnd };
+                    var pr = new PackRange { Repo = f.Repo, TagName = f.TagName, Part = f.Part, Start = f.Offset, End = fEnd };
                     pr.Files.Add(f);
                     ranges.Add(pr);
                 }
@@ -568,31 +594,53 @@ namespace BlupBlupSetup
             foreach (var r in ranges)
             {
                 ct.ThrowIfCancellationRequested();
-                string url = "https://github.com/papiniz/BlupBlup/releases/download/" + r.TagName + "/openVaim-pack-" + r.Part + ".bin";
-                var req = new HttpRequestMessage(HttpMethod.Get, url);
-                req.Headers.Range = new RangeHeaderValue(r.Start, r.End - 1);
-                byte[] body;
-                using (var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct))
+                string url = "https://github.com/" + r.Repo + "/releases/download/" + r.TagName + "/openVaim-pack-" + r.Part + ".bin";
+                long len = r.End - r.Start;
+                byte[] body = null;
+                Exception lastErr = null;
+                for (int attempt = 1; attempt <= 4; attempt++)
                 {
-                    if ((int)resp.StatusCode != 206)
-                        throw new Exception("Sunucu HTTP " + (int)resp.StatusCode + " döndürdü.");
-                    long len = r.End - r.Start;
-                    body = new byte[len];
-                    int pos = 0;
-                    using (var s = await resp.Content.ReadAsStreamAsync())
+                    ct.ThrowIfCancellationRequested();
+                    long attemptRead = 0;
+                    bool shouldRetry = false;
+                    try
                     {
-                        while (pos < body.Length)
+                        var req = new HttpRequestMessage(HttpMethod.Get, url);
+                        req.Headers.Range = new RangeHeaderValue(r.Start, r.End - 1);
+                        using (var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct))
                         {
-                            int n = await s.ReadAsync(body, pos, Math.Min(131072, body.Length - pos), ct);
-                            if (n <= 0) break;
-                            pos += n;
-                            doneBytes += n;
-                            long now = Environment.TickCount;
-                            if (now - lastEmit > 160) { lastEmit = now; onProgress(doneBytes, totalBytes); }
+                            if ((int)resp.StatusCode != 206)
+                                throw new Exception("Sunucu HTTP " + (int)resp.StatusCode + " döndürdü.");
+                            byte[] tmp = new byte[len];
+                            int pos = 0;
+                            using (var s = await resp.Content.ReadAsStreamAsync())
+                            {
+                                while (pos < tmp.Length)
+                                {
+                                    int n = await s.ReadAsync(tmp, pos, Math.Min(131072, tmp.Length - pos), ct);
+                                    if (n <= 0) break;
+                                    pos += n;
+                                    attemptRead += n;
+                                    doneBytes += n;
+                                    long now = Environment.TickCount;
+                                    if (now - lastEmit > 160) { lastEmit = now; onProgress(doneBytes, totalBytes); }
+                                }
+                            }
+                            if (pos != tmp.Length) throw new Exception("Paket indirmesi yarım kesildi.");
+                            body = tmp;
+                            break;
                         }
                     }
-                    if (pos != body.Length) throw new Exception("Paket indirmesi yarım kesildi.");
+                    catch (Exception ex)
+                    {
+                        doneBytes -= attemptRead;
+                        lastErr = ex;
+                        if (attempt >= 4 || ct.IsCancellationRequested) throw;
+                        shouldRetry = true;
+                    }
+                    if (shouldRetry) await Task.Delay(1200 * attempt, ct);
                 }
+                if (body == null) throw lastErr ?? new Exception("Paket indirilemedi.");
                 onProgress(doneBytes, totalBytes);
 
                 await Task.Run(delegate
@@ -652,7 +700,7 @@ namespace BlupBlupSetup
             }
         }
 
-        static void CreateShortcutsAndUninstall(string installDir, string exePath, bool desktop)
+        static void CreateShortcutsAndUninstall(string installDir, string exePath, string version, bool desktop)
         {
             try
             {
@@ -668,7 +716,7 @@ namespace BlupBlupSetup
                     if (key != null)
                     {
                         key.SetValue("DisplayName", "BlupBlup");
-                        key.SetValue("DisplayVersion", Version);
+                        key.SetValue("DisplayVersion", version);
                         key.SetValue("Publisher", "papiniz");
                         key.SetValue("InstallLocation", installDir);
                         key.SetValue("DisplayIcon", exePath);

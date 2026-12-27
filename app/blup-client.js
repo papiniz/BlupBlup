@@ -152,6 +152,17 @@
   document.head.appendChild(STYLE);
 
   const cloud = () => window.__aimDesktop?.blupCloud;
+  const collectStorage = () => {
+    const out = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        const v = k ? localStorage.getItem(k) : null;
+        if (typeof v === "string" && v.length <= 20000) out[k] = v;
+      }
+    } catch {}
+    return out;
+  };
   const updApi = () => window.__aimDesktop?.updates;
   const pluginApi = () => window.__aimDesktop?.blupPlugin;
   let root = null;
@@ -539,7 +550,7 @@
                 state.hubStatus = tx("Opening lobby...", "Lobi açılıyor...");
                 render();
                 const res = await window.__aimDesktop?.blupIdm?.openLobby?.({
-                  name: state.lobbyName, map: state.lobbyMap, mode: state.lobbyMode, antiCheat: state.lobbyAc,
+                  name: state.lobbyName, map: state.lobbyMap, mode: state.lobbyMode, antiCheat: state.lobbyAc, storage: collectStorage(),
                 });
                 if (res?.ok) {
                   state.hubStatus = tx(`Lobby Live: ${res.room?.code || ""}`, `Lobi Açıldı: ${res.room?.code || ""}`);
@@ -561,7 +572,7 @@
               el("button", {
                 class: "blup-play-cta is-install", style: "height:40px;flex:1;min-width:0;justify-content:center;",
                 onClick: async () => {
-                  const res = await window.__aimDesktop?.blupIdm?.joinLobby?.({ code: state.lobbyCodeInp, playerName: state.user?.username || "Player" });
+                  const res = await window.__aimDesktop?.blupIdm?.joinLobby?.({ code: state.lobbyCodeInp, playerName: state.user?.username || "Player", storage: collectStorage() });
                   if (res?.ok) { state.open = false; render(); }
                   else { state.hubStatus = res?.error || tx("Lobby not found.", "Lobi bulunamadı."); render(); }
                 },
@@ -591,7 +602,7 @@
             el("button", {
               class: "blup-callout-btn", style: "padding:7px 10px;",
               onClick: async () => {
-                const res = await window.__aimDesktop?.blupIdm?.joinLobby?.({ code: r.code, playerName: state.user?.username || "Player" });
+                const res = await window.__aimDesktop?.blupIdm?.joinLobby?.({ code: r.code, playerName: state.user?.username || "Player", storage: collectStorage() });
                 if (res?.ok) { state.open = false; render(); }
                 else { state.hubStatus = res?.error || tx("Join failed.", "Katılınamadı."); render(); }
               },
@@ -690,8 +701,10 @@
           el("button", {
             class: "blup-play-cta", style: "height:40px;min-width:210px;",
             onClick: async () => {
-              const res = await window.__aimDesktop?.blupIdm?.join?.({});
-              if (res?.ok) { state.open = false; render(); }
+              state.hubStatus = tx("Connecting & launching Infinite DM...", "Infinite DM sunucusuna bağlanılıyor ve maç başlatılıyor...");
+              render();
+              const res = await window.__aimDesktop?.blupIdm?.join?.({ storage: collectStorage() });
+              if (res?.ok) { state.open = false; state.hubStatus = ""; render(); }
               else { state.hubStatus = res?.error || tx("Sign in to join Infinite DM.", "Giriş gerekli."); render(); }
             },
           }, el("b", { style: "font-size:13px;" }, tx("WAKE & JOIN INFINITE DM", "UYANDIR VE INFINITE DM'YE GİR")))
@@ -948,7 +961,7 @@
     state.lobbyCodeInp = code;
     state.hubStatus = tx(`Joining lobby ${code}...`, `${code} lobisine bağlanılıyor...`);
     render();
-    const res = await window.__aimDesktop?.blupIdm?.joinLobby?.({ code, playerName: state.user?.username || "Player" });
+    const res = await window.__aimDesktop?.blupIdm?.joinLobby?.({ code, playerName: state.user?.username || "Player", storage: collectStorage() });
     if (res?.ok) { state.open = false; render(); }
     else { state.hubStatus = res?.error || tx("Could not join lobby.", "Lobiye katılınamadı."); render(); }
   });

@@ -359,13 +359,20 @@ test("InfiniteDmRoom enforces 10-player cap, 0 bots, 5-min idle/wake lifecycle, 
     assert.equal(blockedMsg.reason, "spawn-protection");
     assert.equal(joined[1].server.__attachment.hp, 100);
 
-    // Chat rate limit + 30s spam mute + bounded TTL buffer
-    for (let m = 1; m <= 3; m++) {
+    // Check 3-second cooldown + 30s spam mute + 5-min auto reset + content safety
+    await room.webSocketMessage(joined[0].server, JSON.stringify({ type: "chat", text: "msg 1" }));
+    // Immediate 2nd message triggers 3s cooldown
+    await room.webSocketMessage(joined[0].server, JSON.stringify({ type: "chat", text: "too fast" }));
+    assert.ok(joined[0].client.messages.find((m) => m.type === "chat-cooldown"));
+
+    for (let m = 2; m <= 3; m++) {
+      fakeNow += 3100;
       await room.webSocketMessage(joined[0].server, JSON.stringify({ type: "chat", text: `msg ${m}` }));
     }
     const peerChats = joined[1].client.messages.filter((m) => m.type === "chat");
     assert.equal(peerChats.length, 3);
-    // 4th message within 5s triggers 30s mute
+    // 4th message within 12s (after 3s cooldown) triggers 30s mute
+    fakeNow += 3100;
     await room.webSocketMessage(joined[0].server, JSON.stringify({ type: "chat", text: "spam 4" }));
     const muteNotice = joined[0].client.messages.find((m) => m.type === "chat-muted");
     assert.ok(muteNotice && muteNotice.muteRemainingMs >= 29000);
@@ -451,32 +458,79 @@ test("v1 leaderboard, room codes, bug reports, and live site chat sanitize XSS &
   }), env);
   assert.equal(brRes.status, 201);
 
-  // Live site chat XSS strip + 30s spam mute
-  for (let i = 1; i <= 3; i++) {
+  // Live site chat: 3s cooldown, XSS strip, safety moderation (doxing/slurs/CSAM), 30s mute, and 5-min auto reset
+  let chatNow = 1_800_000_000_000; // exact 5-minute bucket start
+  const chatEnv = { ...env, __now: () => chatNow };
+
+  // Pre-send safety checks reject & never insert into D1
+  for (const badText of [
+    "ev adresi mahalle 05321234567",
+    "ip adresi 192.168.1.50",
+    "allahini sikeyim",
+    "ataturke soveyim amk",
+    "child porn link here",
+  ]) {
+    const blocked = await handleRequest(new Request("https://api.test/v1/chat", {
+      method: "POST",
+      headers: { "CF-Connecting-IP": "9.9.9.9" },
+      body: JSON.stringify({ sender: "BadUser", text: badText }),
+    }), chatEnv);
+    assert.equal(blocked.status, 400);
+    const bJson = await blocked.json();
+    assert.equal(bJson.blocked, true);
+    chatNow += 5000;
+  }
+  assert.equal(db.tables.site_chat.size, 0);
+
+  // Cooldown blocks < 3s consecutive message
+  const firstOk = await handleRequest(new Request("https://api.test/v1/chat", {
+    method: "POST",
+    headers: { "CF-Connecting-IP": "1.2.3.4" },
+    body: JSON.stringify({ sender: "Test<User>", text: "Merhaba <script>alert(1)</script> #1" }),
+  }), chatEnv);
+  assert.equal(firstOk.status, 201);
+  const firstJson = await firstOk.json();
+  assert.ok(!firstJson.message.text.includes("<script>"));
+  assert.equal(firstJson.message.sender, "TestUser");
+
+  const cdRes = await handleRequest(new Request("https://api.test/v1/chat", {
+    method: "POST",
+    headers: { "CF-Connecting-IP": "1.2.3.4" },
+    body: JSON.stringify({ sender: "TestUser", text: "too quick" }),
+  }), chatEnv);
+  assert.equal(cdRes.status, 429);
+  assert.equal((await cdRes.json()).cooldown, true);
+
+  for (let i = 2; i <= 3; i++) {
+    chatNow += 3100;
     const r = await handleRequest(new Request("https://api.test/v1/chat", {
       method: "POST",
       headers: { "CF-Connecting-IP": "1.2.3.4" },
-      body: JSON.stringify({ sender: "Test<User>", text: `Merhaba <script>alert(${i})</script> #${i}` }),
-    }), env);
+      body: JSON.stringify({ sender: "TestUser", text: `Clean msg #${i}` }),
+    }), chatEnv);
     assert.equal(r.status, 201);
-    const body = await r.json();
-    assert.ok(!body.message.text.includes("<script>"));
-    assert.equal(body.message.sender, "TestUser");
   }
+  chatNow += 3100;
   const spamRes = await handleRequest(new Request("https://api.test/v1/chat", {
     method: "POST",
     headers: { "CF-Connecting-IP": "1.2.3.4" },
     body: JSON.stringify({ sender: "TestUser", text: "spam 4" }),
-  }), env);
+  }), chatEnv);
   assert.equal(spamRes.status, 429);
   const spamJson = await spamRes.json();
   assert.equal(spamJson.muted, true);
   assert.equal(spamJson.remainingSec, 30);
 
-  const histRes = await handleRequest(new Request("https://api.test/v1/chat"), env);
+  const histRes = await handleRequest(new Request("https://api.test/v1/chat"), chatEnv);
   assert.equal(histRes.status, 200);
   const histJson = await histRes.json();
   assert.equal(histJson.messages.length, 3);
+
+  // Advance clock across 5-minute reset boundary -> all previous chat messages wipe cleanly!
+  chatNow += 300_000;
+  const wipedRes = await handleRequest(new Request("https://api.test/v1/chat"), chatEnv);
+  assert.equal(wipedRes.status, 200);
+  assert.equal((await wipedRes.json()).messages.length, 0);
 
   // Zero-config Essential-style relay lobby open (works even as guest or signed-in)
   const openRes = await handleRequest(new Request("https://api.test/v1/lobbies/open", {

@@ -189,10 +189,43 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
 
     const prof = blupCloud.getProfile?.();
     const drill = buildDrillDoc(mapId, label);
+
+    let unsubReady = null;
+    const readyPromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (unsubReady) { try { unsubReady(); } catch {} unsubReady = null; }
+        reject(new Error("Engine load timed out waiting for ready signal."));
+      }, 60000);
+      unsubReady = nativeRoundApi.onMessage?.((m) => {
+        if (!m) return;
+        if (m.type === "ready" || m.type === "restarted") {
+          clearTimeout(timer);
+          if (unsubReady) { try { unsubReady(); } catch {} unsubReady = null; }
+          resolve(m);
+        } else if (m.type === "error" && m.for === "load") {
+          clearTimeout(timer);
+          if (unsubReady) { try { unsubReady(); } catch {} unsubReady = null; }
+          reject(new Error(m.msg || "Map pack or drill failed to load."));
+        } else if (m.type === "closed") {
+          clearTimeout(timer);
+          if (unsubReady) { try { unsubReady(); } catch {} unsubReady = null; }
+          reject(new Error(m.msg || "Engine closed during load."));
+        }
+      }) || null;
+    });
+
     const loadRes = await nativeRoundApi.loadDirect(drill.item, drill.scene, storage);
     if (!loadRes?.ok) {
+      if (unsubReady) { try { unsubReady(); } catch {} }
       closeSocket();
       return loadRes || { ok: false, error: "Engine load failed" };
+    }
+
+    try {
+      await readyPromise;
+    } catch (err) {
+      closeSocket();
+      return { ok: false, error: err.message };
     }
 
     nativeRoundApi.sendCommand({

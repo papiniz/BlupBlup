@@ -31,7 +31,7 @@ const manifest = path.join(here, "app.manifest");
 const exeOut = path.join(outDir, "BlupBlup-Setup.exe");
 
 const csSource = fs.readFileSync(path.join(here, "BlupSetup.cs"), "utf8")
-  .replace(/const string Version = "[^"]+";/, `const string Version = "${pkg.version}";`);
+  .replace(/const string (?:Default)?Version = "[^"]+";/, `const string DefaultVersion = "${pkg.version}";`);
 const patchedCs = path.join(outDir, "BlupSetup.gen.cs");
 fs.writeFileSync(patchedCs, csSource, "utf8");
 
