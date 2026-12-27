@@ -71,15 +71,22 @@ function walk(dir, base = dir, list = []) {
 }
 function sha256(buffer) { return crypto.createHash("sha256").update(buffer).digest("hex"); }
 
+const contentSet = new Set(JSON.parse(fs.readFileSync(path.join(appDir, "content-list.json"), "utf8")).files.map(r => r[0].toLowerCase()));
 const prev = await loadPrevious();
 if (prev && prev.electron !== electron) console.log(`Electron changed (${prev.electron} -> ${electron}); old players will get the full installer anyway.`);
 const known = new Map(); // sha256 -> location in an older pack
-for (const f of prev?.files || []) if (!known.has(f.sha256)) known.set(f.sha256, { tag: f.tag, part: f.part, offset: f.offset, length: f.length, gz: f.gz });
+const fixLoc = (f) => {
+  const loc = { tag: f.tag, part: f.part, offset: f.offset, length: f.length, gz: f.gz };
+  const repo = f.repo || (/^v1\.[56]\./.test(f.tag || "") ? "unkwsr/open-aim" : undefined);
+  if (repo) loc.repo = repo;
+  return loc;
+};
+for (const f of prev?.files || []) if (!known.has(f.sha256)) known.set(f.sha256, fixLoc(f));
 
 fs.mkdirSync(out, { recursive: true });
 const files = [];
 // Content uploaded for this same version already uses the first pack numbers.
-const contentEntries = contentManifest ? contentManifest.files.filter(f => isContentPath(f.path)) : [];
+const contentEntries = contentManifest ? contentManifest.files.filter(f => isContentPath(f.path) || contentSet.has(f.path.toLowerCase())) : [];
 if (contentManifest && !contentEntries.length) throw new Error("--content-manifest lists no game files.");
 const firstPart = 1 + Math.max(0, ...contentEntries.filter(f => f.tag === tag).map(f => f.part));
 let part = firstPart, partSize = 0, partFd = null, newBytes = 0, reused = 0;
@@ -89,7 +96,7 @@ const sources = contentOnly ? [] : walk(resources).map(rel => ({ rel, full: path
 if (contentManifest) {
   // As on the PC build: a content file that is inside the setup is packed from there.
   const have = new Set(sources.map(s => s.rel.toLowerCase()));
-  for (const f of contentEntries) if (!have.has(f.path.toLowerCase())) { files.push(f); reused += f.size; }
+  for (const f of contentEntries) if (!have.has(f.path.toLowerCase())) { files.push({ ...f, ...fixLoc(f) }); reused += f.size; }
 } else if (!("no-content" in args)) {
   const have = new Set(sources.map(s => s.rel.toLowerCase()));
   for (const c of contentFiles()) if (!have.has(c.rel.toLowerCase())) { sources.push(c); have.add(c.rel.toLowerCase()); }
@@ -99,7 +106,7 @@ if (contentManifest) {
     for (const f of up.files || []) {
       if (f?.path && !have.has(f.path.toLowerCase())) {
         have.add(f.path.toLowerCase());
-        files.push(f);
+        files.push({ ...f, ...fixLoc(f) });
         reused += f.size;
       }
     }
