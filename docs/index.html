@@ -58,7 +58,8 @@
     }
     .lang-btn:hover { border-color: var(--aqua); }
 
-    .hero { padding: 40px 0 34px; display: grid; grid-template-columns: auto 1fr; gap: 36px; align-items: center; }
+    .hero { padding: 40px 0 34px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 36px; align-items: center; }
+    .hero > div { min-width: 0; max-width: 100%; }
     .hero-orb-wrap {
       position: relative; width: 168px; height: 168px; display: flex; align-items: center; justify-content: center;
       animation: bob 5.5s ease-in-out infinite;
@@ -212,12 +213,20 @@
 
     @media (prefers-reduced-motion: reduce) { .hero-orb-wrap { animation: none; } }
     @media (max-width: 720px) {
-      .hero { grid-template-columns: 1fr; text-align: center; justify-items: center; padding-top: 24px; }
-      .hero-orb-wrap { width: 126px; height: 126px; }
-      .hero-orb { width: 118px; height: 118px; }
-      .actions { justify-content: center; }
-      .highlights { grid-template-columns: 1fr; }
-      .lb-row { grid-template-columns: 36px 1fr 78px 66px; }
+      .page { padding: 0 16px; }
+      header { padding: 14px 0; }
+      .brand img, .brand-orb { width: 36px; height: 36px; }
+      .brand span { font-size: 19px; letter-spacing: 0.05em; }
+      .nav { gap: 10px; font-size: 12.5px; }
+      .hero { grid-template-columns: minmax(0, 1fr); text-align: center; justify-items: center; padding-top: 18px; gap: 20px; }
+      .hero-orb-wrap { width: 116px; height: 116px; }
+      .hero-orb { width: 108px; height: 108px; }
+      .hero h1 { font-size: 38px; }
+      .hero p { font-size: 14.5px; max-width: 100%; }
+      .actions { justify-content: center; width: 100%; }
+      .dl-btn { width: 100%; justify-content: center; }
+      .highlights { grid-template-columns: minmax(0, 1fr); }
+      .lb-row { grid-template-columns: 32px 1fr 70px 62px; font-size: 12px; padding: 8px 10px; }
       .lb-row > :last-child { display: none; }
       .nav a:not(:last-of-type) { display: none; }
     }
@@ -331,7 +340,7 @@
     <div class="chat-nick-row">
       <input id="chatNick" type="text" maxlength="16" placeholder="Takma ad (A-Z, 0-9)">
     </div>
-    <div class="chat-msgs" id="chatMsgs"></div>
+    <div class="chat-msgs" id="chatMsgs"><div id="chatEmpty" style="margin:auto 0;text-align:center;color:var(--muted);font-size:12.5px;padding:12px" data-tr="Henüz mesaj yok. İlk mesajı sen yaz!" data-en="No messages yet. Say hello!">Henüz mesaj yok. İlk mesajı sen yaz!</div></div>
     <div class="chat-note" id="chatNote"></div>
     <form class="chat-form" id="chatForm">
       <input id="chatInput" type="text" maxlength="220" placeholder="Mesaj yaz..." autocomplete="off">
@@ -428,6 +437,7 @@
       function appendMsg(m) {
         if (!m || !m.id || seenIds.has(m.id)) return;
         seenIds.add(m.id);
+        document.getElementById("chatEmpty")?.remove();
         const item = document.createElement("div");
         item.className = "chat-msg";
         const tm = document.createElement("small");
