@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/build/newlogo.png" alt="BlupBlup logo" width="128">
+  <img src="app/build/newicon.png" alt="BlupBlup logo" width="128">
 </p>
 
 <h1 align="center">BlupBlup</h1>
