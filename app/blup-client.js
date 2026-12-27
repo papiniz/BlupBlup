@@ -173,6 +173,12 @@
     invites: [],
     servers: [],
     leaderboard: [],
+    rooms: [],
+    lobbyName: "BlupBlup Lobi",
+    lobbyMap: "ascent",
+    lobbyMode: "5v5",
+    lobbyAc: true,
+    lobbyCodeInp: "",
     bugMsg: "",
     bugCat: "crash",
     bugStatus: "",
@@ -261,6 +267,10 @@
     try {
       const lb = await c.leaderboard?.();
       if (lb?.ok) state.leaderboard = lb.players || [];
+    } catch {}
+    try {
+      const rms = await c.rooms?.();
+      if (rms?.ok) state.rooms = rms.rooms || [];
     } catch {}
     try {
       const plg = await pluginApi()?.get?.();
@@ -425,13 +435,9 @@
         onClick: () => { state.hubTab = "overview"; render(); },
       }, "◈"),
       el("button", {
-        class: `blup-rail-btn ${state.hubTab === "servers" ? "on" : ""}`, title: "5v5 & Servers",
-        onClick: () => { state.hubTab = "servers"; render(); },
+        class: `blup-rail-btn ${state.hubTab === "lobbies" ? "on" : ""}`, title: "Lobbies",
+        onClick: () => { state.hubTab = "lobbies"; refreshCloudAndReleases(); render(); },
       }, "⚔"),
-      el("button", {
-        class: `blup-rail-btn ${state.hubTab === "notes" ? "on" : ""}`, title: "Patch Notes",
-        onClick: () => { state.hubTab = "notes"; render(); },
-      }, "★"),
       el("button", {
         class: `blup-rail-btn ${state.hubTab === "leaderboard" ? "on" : ""}`, title: "Leaderboard",
         onClick: () => { state.hubTab = "leaderboard"; render(); },
@@ -472,11 +478,12 @@
       el("div", { class: "blup-wordmark" }, "BLUPBLUP", el("small", {}, "OPENVAIM FORK")),
       el("div", { class: "blup-nav" },
         navTab("overview", tx("Overview", "Genel Bakış")),
-        navTab("servers", tx("Servers & 5v5", "Sunucular & 5v5")),
+        navTab("lobbies", tx("Lobbies", "Lobiler")),
+        navTab("servers", tx("Infinite DM", "Infinite DM")),
         navTab("leaderboard", tx("Top 100", "Sıralama")),
-        navTab("notes", tx("Patch Notes", "Yama Notları")),
+        navTab("notes", tx("Notes", "Sürümler")),
         navTab("bug", tx("Report Bug", "Hata Bildir")),
-        navTab("setup", tx("Updates", "Kurulum"))
+        navTab("setup", tx("Updates", "Güncelleme"))
       )
     ));
 
@@ -491,13 +498,112 @@
         )),
         el("div", { class: "blup-plat" },
           el("span", {}, `• v${state.install?.version || "1.0.0"}`),
-          el("span", {}, state.install?.engineReady ? tx("• Native D3D11 Ready", "• Native Motor Hazır") : tx("• Engine Install Needed", "• Motor Kurulumu Gerekli")),
-          el("span", {}, state.signedIn ? tx("• Cloudflare Encrypted Sync", "• Cloudflare Şifreli Hesap") : tx("• Offline Guest", "• Çevrimdışı Misafir"))
+          el("span", {}, state.install?.engineReady ? tx("• Engine Ready", "• Oyun Motoru Hazır") : tx("• Setup Needed", "• Kurulum Gerekli")),
+          el("span", {}, state.signedIn ? tx("• Account Online", "• Hesap Bağlı") : tx("• Offline Guest", "• Çevrimdışı Misafir"))
         )
       ));
+    } else if (state.hubTab === "lobbies") {
+      const nameInp = el("input", {
+        class: "blup-input", style: "background:#090e18;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);margin-bottom:8px;",
+        placeholder: tx("Lobby Name", "Lobi Adı"), value: state.lobbyName,
+        onInput: (e) => { state.lobbyName = e.target.value; },
+      });
+      const mapSel = el("select", { class: "blup-input", style: "background:#090e18;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);margin-bottom:8px;" },
+        ...[["ascent", "Ascent"], ["duality", "Bind"], ["triad", "Haven"], ["bonsai", "Split"], ["port", "Icebox"], ["jam", "Lotus"], ["pitt", "Pearl"], ["juliett", "Sunset"]].map(([id, lbl]) => el("option", { value: id }, lbl))
+      );
+      mapSel.value = state.lobbyMap;
+      mapSel.addEventListener("change", () => { state.lobbyMap = mapSel.value; });
+      const ruleSel = el("select", { class: "blup-input", style: "background:#090e18;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);margin-bottom:10px;" },
+        el("option", { value: "1" }, tx("Anti-Cheat Clean (DLL Locked)", "Anti-Cheat Temiz (DLL Kapalı)")),
+        el("option", { value: "0" }, tx("HvH Arena (DLL Open)", "HvH Serbest (DLL Açık)"))
+      );
+      ruleSel.value = state.lobbyAc ? "1" : "0";
+      ruleSel.addEventListener("change", () => { state.lobbyAc = ruleSel.value === "1"; });
+      const codeInp = el("input", {
+        class: "blup-input", style: "background:#090e18;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);text-transform:uppercase;",
+        placeholder: "BLUP-XXXX", value: state.lobbyCodeInp,
+        onInput: (e) => { state.lobbyCodeInp = e.target.value; },
+      });
+
+      const card = el("div", { class: "blup-panel-card", style: "max-width:760px;" },
+        el("h3", {}, tx("Zero-Config Player Lobbies", "Portsuz & Sunucusuz Oyun Lobileri")),
+        el("p", { style: "color:#94a3b8;font-size:12.5px;margin:0 0 12px;" },
+          tx("Create a lobby in 1 click without port forwarding or join any active room below.", "Port açmadan veya sunucu kiralamadan tek tıkla lobi kur ya da aşağıdaki açık lobilerden birine gir.")),
+        el("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;" },
+          el("div", { class: "blup-rel-item", style: "margin:0;" },
+            el("b", { style: "color:#7dd3fc;display:block;margin-bottom:8px;" }, tx("Create Lobby", "Yeni Lobi Kur")),
+            nameInp, mapSel, ruleSel,
+            el("button", {
+              class: "blup-play-cta", style: "height:40px;width:100%;justify-content:center;",
+              onClick: async () => {
+                state.hubStatus = tx("Opening lobby...", "Lobi açılıyor...");
+                render();
+                const res = await window.__aimDesktop?.blupIdm?.openLobby?.({
+                  name: state.lobbyName, map: state.lobbyMap, mode: state.lobbyMode, antiCheat: state.lobbyAc,
+                });
+                if (res?.ok) {
+                  state.hubStatus = tx(`Lobby Live: ${res.room?.code || ""}`, `Lobi Açıldı: ${res.room?.code || ""}`);
+                  state.open = false;
+                  render();
+                } else {
+                  state.hubStatus = res?.error || tx("Could not create lobby.", "Lobi açılamadı.");
+                  render();
+                }
+              },
+            }, el("b", { style: "font-size:13px;" }, tx("CREATE & START LOBBY", "LOBİ KUR & BAŞLAT")))
+          ),
+          el("div", { class: "blup-rel-item", style: "margin:0;display:flex;flex-direction:column;justify-content:space-between;" },
+            el("div", {},
+              el("b", { style: "color:#7dd3fc;display:block;margin-bottom:8px;" }, tx("Join by Room Code", "Oda Koduyla Katıl")),
+              codeInp
+            ),
+            el("div", { style: "display:flex;gap:8px;margin-top:10px;" },
+              el("button", {
+                class: "blup-play-cta is-install", style: "height:40px;flex:1;min-width:0;justify-content:center;",
+                onClick: async () => {
+                  const res = await window.__aimDesktop?.blupIdm?.joinLobby?.({ code: state.lobbyCodeInp, playerName: state.user?.username || "Player" });
+                  if (res?.ok) { state.open = false; render(); }
+                  else { state.hubStatus = res?.error || tx("Lobby not found.", "Lobi bulunamadı."); render(); }
+                },
+              }, el("b", { style: "font-size:13px;" }, tx("JOIN CODE", "KODLA GİR"))),
+              el("button", {
+                class: "blup-callout-btn", style: "width:auto;padding:0 14px;",
+                onClick: () => refreshCloudAndReleases(),
+              }, tx("REFRESH", "YENİLE"))
+            )
+          )
+        ),
+        el("b", { style: "font-size:12px;color:#7dd3fc;text-transform:uppercase;letter-spacing:.06em;" }, tx(`Active Lobbies (${state.rooms.length})`, `Aktif Lobiler (${state.rooms.length})`))
+      );
+      const listWrap = el("div", { style: "margin-top:8px;max-height:190px;overflow:auto;" });
+      if (!state.rooms.length) {
+        listWrap.append(el("div", { style: "font-size:12.5px;color:#94a3b8;padding:8px 0;" }, tx("No open lobbies right now. Create one to invite friends!", "Şu an açık lobi yok. İlk lobiyi sen kurup kodunu paylaşabilirsin!")));
+      } else {
+        for (const r of state.rooms) {
+          listWrap.append(el("div", { class: "blup-lb-row", style: "grid-template-columns:1fr 90px 80px 92px;" },
+            el("div", {},
+              el("b", { style: "color:#f8fafc" }, `${r.name} `),
+              el("span", { style: "color:#38bdf8;font-weight:700" }, `[${r.code}]`),
+              el("div", { style: "font-size:11px;color:#94a3b8" }, `${r.host_name} · ${r.map} · ${r.anti_cheat ? "Anti-Cheat" : "HvH"}`)
+            ),
+            el("span", { style: "color:#7dd3fc" }, r.mode || "5v5"),
+            el("span", {}, `${r.players || 1}/${r.max_players || 10}`),
+            el("button", {
+              class: "blup-callout-btn", style: "padding:7px 10px;",
+              onClick: async () => {
+                const res = await window.__aimDesktop?.blupIdm?.joinLobby?.({ code: r.code, playerName: state.user?.username || "Player" });
+                if (res?.ok) { state.open = false; render(); }
+                else { state.hubStatus = res?.error || tx("Join failed.", "Katılınamadı."); render(); }
+              },
+            }, tx("JOIN", "KATIL"))
+          ));
+        }
+      }
+      card.append(listWrap);
+      center.append(card);
     } else if (state.hubTab === "leaderboard") {
       const card = el("div", { class: "blup-panel-card" },
-        el("h3", {}, tx("Global Top 100 Leaderboard (Cloudflare D1)", "Küresel İlk 100 Sıralaması (Cloudflare D1)")),
+        el("h3", {}, tx("Global Top 100 Leaderboard", "Küresel İlk 100 Sıralaması")),
         el("div", { class: "blup-lb-row", style: "background:transparent;border:0;color:#7dd3fc;font-weight:700;font-size:11px;text-transform:uppercase" },
           el("span", {}, "#"),
           el("span", {}, tx("Player", "Oyuncu")),
@@ -712,10 +818,10 @@
         : state.updateAvailable ? tx(`Update ${state.latestRelease?.tag || ""} Ready`, `Yeni Sürüm Hazır`)
         : tx("System Integrity Verified", "Sistem & Motor Hazır");
       const calloutBody = needsSetup
-        ? tx("BlupBlup will download and verify the native 3D engine & map packs from GitHub Releases.", "BlupBlup gerekli native 3D motor ve harita paketlerini GitHub'dan indirip SHA-256 ile doğrulayacak.")
+        ? tx("BlupBlup will download and verify missing game files automatically.", "BlupBlup eksik oyun dosyalarını otomatik indirip doğrulayacak.")
         : state.updateAvailable
-          ? tx("A newer BlupBlup release is available on GitHub (papiniz/BlupBlup). Click Update to install cleanly.", "GitHub üzerinde daha yeni bir BlupBlup sürümü var. Kurmak için Güncelle butonuna tıkla.")
-          : tx("All assets and encrypted Cloudflare sync are ready. Click Play to jump straight into Training or 5v5 Bot Match.", "Tüm oyun dosyaları ve şifreli Cloudflare senkronizasyonu hazır. Oyna ile hemen maça geçebilirsin.");
+          ? tx("A newer BlupBlup version is available. Click Update to upgrade cleanly.", "Yeni BlupBlup sürümü hazır. Güncelle butonuna basarak yükseltebilirsin.")
+          : tx("Game files and account sync are ready. Pick Play or open Lobbies to jump in.", "Oyun dosyaları ve hesabın hazır. Oyna veya Lobiler sekmesinden hemen maça girebilirsin.");
       ctaRow.append(el("div", { class: "blup-callout" },
         makeBubbleLogo(22),
         el("h4", {}, calloutTitle),
@@ -833,6 +939,18 @@
   updApi()?.onState?.((u) => {
     state.update = u;
     if (state.open) render();
+  });
+
+  window.__aimDesktop?.blupIdm?.onDeepJoin?.(async (code) => {
+    if (!code) return;
+    state.open = true;
+    state.hubTab = "lobbies";
+    state.lobbyCodeInp = code;
+    state.hubStatus = tx(`Joining lobby ${code}...`, `${code} lobisine bağlanılıyor...`);
+    render();
+    const res = await window.__aimDesktop?.blupIdm?.joinLobby?.({ code, playerName: state.user?.username || "Player" });
+    if (res?.ok) { state.open = false; render(); }
+    else { state.hubStatus = res?.error || tx("Could not join lobby.", "Lobiye katılınamadı."); render(); }
   });
 
   // Auto-open BlupBlup Client when lobby loads and snap pill into .es-bar as soon as topnav mounts

@@ -280,7 +280,7 @@
               <b>${s.name} ${s.hasPassword ? "🔒" : ""} ${s.code ? `<span style="color:#38bdf8">[${s.code}]</span>` : ""}</b>
               <small>${s.ip}:${s.port} · ${s.mode} · ${s.map} · ${s.players}/${s.maxPlayers} · ${s.antiCheat ? tx("Anti-Cheat", "Anti-Cheat") : "HvH"} ${s.hamachi ? "· Hamachi" : s.lan ? "· LAN" : "· Global"}</small>
             </div>
-            <button type="button" class="blup-btn" data-join="${s.ip}|${s.port}|${s.antiCheat ? 1 : 0}">${tx("JOIN", "KATIL")}</button>
+            <button type="button" class="blup-btn" data-join="${s.ip}|${s.port}|${s.antiCheat ? 1 : 0}|${s.code || ""}">${tx("JOIN", "KATIL")}</button>
           </div>`).join("")
         : `<p class="blup-note">${tx("No servers found yet. Host one on the right or join by Room Code / IP.", "Henüz sunucu bulunamadı. Sağdan kur veya Oda Kodu / IP ile katıl.")}</p>`;
 
@@ -342,17 +342,24 @@
       };
       body.querySelector("#j-code-go").onclick = async () => {
         state.joinCode = body.querySelector("#j-code").value.trim().toUpperCase();
-        const res = await window.__aimDesktop?.blupCloud?.joinCode?.(state.joinCode);
-        if (!res?.ok || !res.room) {
-          state.statusMsg = res?.error || tx("Room code not found.", "Oda kodu bulunamadı.");
-          renderBody();
+        const res = await idmApi()?.joinLobby?.({ code: state.joinCode, playerName: state.profile?.name || "Player", storage: gatherStorage() });
+        if (res?.ok) {
+          root.classList.remove("is-open");
           return;
         }
-        launch({ kind: "mp_join", map: res.room.map, ip: res.room.ip, port: Number(res.room.port), password: state.joinPass, antiCheat: !!res.room.anti_cheat });
+        state.statusMsg = res?.error || tx("Room code not found.", "Oda kodu bulunamadı.");
+        renderBody();
       };
       body.querySelectorAll("[data-join]").forEach((btn) => {
-        btn.onclick = () => {
-          const [ip, port, ac] = btn.dataset.join.split("|");
+        btn.onclick = async () => {
+          const [ip, port, ac, code] = btn.dataset.join.split("|");
+          if (ip === "relay" && code) {
+            const res = await idmApi()?.joinLobby?.({ code, playerName: state.profile?.name || "Player", storage: gatherStorage() });
+            if (res?.ok) { root.classList.remove("is-open"); return; }
+            state.statusMsg = res?.error || tx("Could not join lobby.", "Lobiye girilemedi.");
+            renderBody();
+            return;
+          }
           launch({ kind: "mp_join", map: state.map, ip, port: Number(port), password: state.joinPass, antiCheat: ac === "1" });
         };
       });
@@ -371,13 +378,27 @@
         state.hostPass = body.querySelector("#h-pass").value;
         const murl = body.querySelector("#h-murl").value.trim();
         await api()?.setProfile({ masterUrl: murl });
-        const hostIp = state.localIps?.find((x) => x.hamachi)?.ip || state.localIps?.[0]?.ip || "";
-        const rm = await window.__aimDesktop?.blupCloud?.createRoom?.({
-          name: state.serverName, ip: hostIp, port: state.hostPort, map: state.map,
-          mode: state.hostMode, antiCheat: state.hostAntiCheat, hasPassword: !!state.hostPass,
-        });
-        if (rm?.ok && rm.room?.code) {
-          state.statusMsg = tx(`Room Ready: ${rm.room.code}`, `Oda Hazır: ${rm.room.code}`);
+        // Default to zero-config relay lobby when no manual LAN/Master URL override is supplied
+        if (!murl) {
+          state.statusMsg = tx("Creating zero-config lobby...", "Portsuz lobi oluşturuluyor...");
+          renderBody();
+          const res = await idmApi()?.openLobby?.({
+            hostName: state.profile?.name || "Player",
+            name: state.serverName,
+            map: state.map,
+            mode: state.hostMode,
+            antiCheat: state.hostAntiCheat,
+            hasPassword: !!state.hostPass,
+            storage: gatherStorage(),
+          });
+          if (res?.ok) {
+            state.statusMsg = tx(`Lobby Live: ${res.room?.code || ""}`, `Lobi Açık: ${res.room?.code || ""}`);
+            root.classList.remove("is-open");
+            return;
+          }
+          state.statusMsg = res?.error || tx("Could not create lobby.", "Lobi açılamadı.");
+          renderBody();
+          return;
         }
         launch({
           kind: "mp_host", map: state.map, mpMode: state.hostMode,

@@ -104,14 +104,29 @@ function createMockD1() {
     if (s.startsWith("SELECT user_id, username, elo")) {
       return { all: async () => ({ results: Array.from(tables.leaderboard_stats.values()).sort((a, b) => b.elo - a.elo).slice(0, 100) }) };
     }
+    if (s.startsWith("DELETE FROM rooms WHERE code = ?")) {
+      return { run: async () => tables.rooms.delete(args[0]) };
+    }
     if (s.startsWith("DELETE FROM rooms")) {
       return { run: async () => { for (const [k, v] of tables.rooms.entries()) if (v.updated_at < args[0]) tables.rooms.delete(k); } };
     }
+    if (s.startsWith("UPDATE rooms SET players = ?")) {
+      return { run: async () => { const r = tables.rooms.get(args[2]); if (r) { r.players = args[0]; r.updated_at = args[1]; } } };
+    }
     if (s.startsWith("INSERT INTO rooms")) {
+      const isRelay = s.includes("'relay'");
       return {
         run: async () => tables.rooms.set(args[0], {
-          code: args[0], host_user_id: args[1], name: args[2], host_name: args[3], ip: args[4], port: args[5],
-          map: args[6], mode: args[7], anti_cheat: args[8], players: args[9], max_players: args[10], has_password: args[11], updated_at: args[12],
+          code: args[0], host_user_id: args[1], name: args[2], host_name: args[3],
+          ip: isRelay ? "relay" : args[4],
+          port: isRelay ? 0 : args[5],
+          map: args[isRelay ? 4 : 6],
+          mode: args[isRelay ? 5 : 7],
+          anti_cheat: args[isRelay ? 6 : 8],
+          players: isRelay ? 1 : args[9],
+          max_players: args[isRelay ? 7 : 10],
+          has_password: args[isRelay ? 8 : 11],
+          updated_at: args[isRelay ? 9 : 12],
         }),
       };
     }
@@ -462,4 +477,15 @@ test("v1 leaderboard, room codes, bug reports, and live site chat sanitize XSS &
   assert.equal(histRes.status, 200);
   const histJson = await histRes.json();
   assert.equal(histJson.messages.length, 3);
+
+  // Zero-config Essential-style relay lobby open (works even as guest or signed-in)
+  const openRes = await handleRequest(new Request("https://api.test/v1/lobbies/open", {
+    method: "POST",
+    body: JSON.stringify({ hostName: "KankaHost", name: "Ascent 5v5", map: "ascent", mode: "5v5", antiCheat: true, maxPlayers: 10 }),
+  }), env);
+  assert.equal(openRes.status, 201);
+  const openJson = await openRes.json();
+  assert.equal(openJson.room.relay, true);
+  assert.match(openJson.room.code, /^BLUP-[A-Z0-9]{4}$/);
+  assert.equal(db.tables.rooms.get(openJson.room.code).ip, "relay");
 });

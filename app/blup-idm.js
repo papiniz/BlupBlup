@@ -1,4 +1,4 @@
-// BlupBlup Infinite Deathmatch Relay (Cloudflare Worker + Durable Object WebSocket, Max 10 Players, 0 Bots, 3s Spawn Shield)
+// BlupBlup Relay Bridge (Infinite Deathmatch + Minecraft Essential-Style Zero-Config Player Lobbies)
 const { DEFAULT_CLOUD_URL } = require("./blup-cloud");
 
 function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, cloudUrl = DEFAULT_CLOUD_URL }) {
@@ -61,12 +61,13 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
     nativeRoundApi.sendCommand(payload);
   }
 
-  async function fetchJson(endpoint, { method = "GET", token = "" } = {}) {
-    const headers = { "Content-Type": "application/json", "User-Agent": "BlupBlup-IDM" };
+  async function fetchJson(endpoint, { method = "GET", token = "", body } = {}) {
+    const headers = { "Content-Type": "application/json", "User-Agent": "BlupBlup-Relay" };
     if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(`${cloudUrl}${endpoint}`, {
       method,
       headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(10000),
     });
     const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
@@ -76,69 +77,30 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
     return data;
   }
 
-  ipcMain.handle("blup:idm:status", async () => {
-    try {
-      return await fetchJson("/idm/status");
-    } catch (err) {
-      return { ok: false, error: String(err?.message || err), status: "idle", players: 0, maxPlayers: 10, bots: 0, scores: [] };
-    }
-  });
-
-  ipcMain.handle("blup:idm:leaderboard", async () => {
-    try {
-      return await fetchJson("/idm/leaderboard");
-    } catch (err) {
-      return { ok: false, error: String(err?.message || err), scores: [] };
-    }
-  });
-
-  ipcMain.handle("blup:idm:leave", async () => {
-    closeSocket();
-    return { ok: true };
-  });
-
-  ipcMain.handle("blup:idm:join", async (_ev, cfg = {}) => {
-    const token = blupCloud?.getToken?.() || "";
-    if (!token) {
-      return { ok: false, error: "Sign in to your BlupBlup Cloudflare account first to play Infinite Deathmatch." };
-    }
+  async function connectAndLaunch({ wsUrl, mapId, kind, label, antiCheat = false, maxPlayers = 10, storage = {} }) {
     if (!nativeRoundApi?.loadDirect) {
-      return { ok: false, error: "Native 3D engine bridge is unavailable." };
+      return { ok: false, error: "Native engine is unavailable." };
     }
-
     closeSocket();
+    nativeRoundApi.setAntiCheatLock?.(antiCheat === true);
 
-    // 1. Send wake signal to wake hibernating Durable Object if idle > 5 min
-    let wakeData;
-    try {
-      wakeData = await fetchJson("/idm/wake", { method: "POST", token });
-    } catch (err) {
-      return { ok: false, error: `Cloudflare server wake failed: ${err.message}` };
-    }
-    if ((wakeData.players || 0) >= (wakeData.maxPlayers || 10)) {
-      return { ok: false, error: "Infinite Deathmatch server is full (10/10 real players)." };
-    }
-
-    // 2. Connect WebSocket to wss://.../idm/ws
-    const wsBase = cloudUrl.replace(/^http/i, "ws");
-    const wsUrl = `${wsBase}/idm/ws?token=${encodeURIComponent(token)}`;
     let welcome;
     try {
       welcome = await new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           try { sock.close(); } catch {}
-          reject(new Error("Timed out waiting for Cloudflare room handshake (10s)."));
+          reject(new Error("Connection timed out (10s)."));
         }, 10000);
         const sock = new globalThis.WebSocket(wsUrl);
         ws = sock;
         sock.addEventListener("error", () => {
           clearTimeout(timer);
-          reject(new Error("Could not establish Infinite Deathmatch WebSocket connection."));
+          reject(new Error("Could not connect to lobby relay."));
         });
         sock.addEventListener("close", (ev) => {
           if (ws === sock) {
             clearTimeout(timer);
-            if (!lastSnapshot) reject(new Error(ev?.reason || "Room rejected connection (server may be full 10/10)."));
+            if (!lastSnapshot) reject(new Error(ev?.reason || "Lobby rejected connection (may be full)."));
             closeSocket();
           }
         });
@@ -204,7 +166,6 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
       return { ok: false, error: err.message };
     }
 
-    // 3. Subscribe to engine state/hits and load Ascent map in native 3D engine (0 bots, 3s spawn protection)
     engineUnsub = nativeRoundApi.onMessage?.((m) => {
       if (!m || !ws || ws.readyState !== 1) return;
       if (m.type === "idm-state") {
@@ -227,8 +188,8 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
     pingTimer.unref?.();
 
     const prof = blupCloud.getProfile?.();
-    const drill = buildDrillDoc("ascent", "INFINITE DM");
-    const loadRes = await nativeRoundApi.loadDirect(drill.item, drill.scene, cfg.storage || {});
+    const drill = buildDrillDoc(mapId, label);
+    const loadRes = await nativeRoundApi.loadDirect(drill.item, drill.scene, storage);
     if (!loadRes?.ok) {
       closeSocket();
       return loadRes || { ok: false, error: "Engine load failed" };
@@ -236,8 +197,8 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
 
     nativeRoundApi.sendCommand({
       type: "blup-launch",
-      kind: "infinite_dm",
-      map: "ascent",
+      kind,
+      map: mapId,
       spawnSlot: Number.isInteger(welcome.self?.spawnSlot) ? welcome.self.spawnSlot : 0,
       playerName: selfName,
       blupTag: prof?.username || selfName,
@@ -247,7 +208,109 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
     nativeRoundApi.sendCommand({ type: "start" });
     pushEngineSync();
 
-    return { ok: true, wokeUp: !!welcome.wokeUp, players: lastSnapshot?.peers?.length || 1, maxPlayers: 10 };
+    return { ok: true, wokeUp: !!welcome.wokeUp, players: lastSnapshot?.peers?.length || 1, maxPlayers };
+  }
+
+  ipcMain.handle("blup:idm:status", async () => {
+    try { return await fetchJson("/idm/status"); }
+    catch (err) { return { ok: false, error: String(err?.message || err), status: "idle", players: 0, maxPlayers: 10, bots: 0, scores: [] }; }
+  });
+
+  ipcMain.handle("blup:idm:leaderboard", async () => {
+    try { return await fetchJson("/idm/leaderboard"); }
+    catch (err) { return { ok: false, error: String(err?.message || err), scores: [] }; }
+  });
+
+  ipcMain.handle("blup:idm:leave", async () => {
+    closeSocket();
+    return { ok: true };
+  });
+
+  ipcMain.handle("blup:idm:join", async (_ev, cfg = {}) => {
+    const token = blupCloud?.getToken?.() || "";
+    if (!token) {
+      return { ok: false, error: "Sign in first to play Infinite Deathmatch." };
+    }
+    let wakeData;
+    try { wakeData = await fetchJson("/idm/wake", { method: "POST", token }); }
+    catch (err) { return { ok: false, error: `Server wake failed: ${err.message}` }; }
+    if ((wakeData.players || 0) >= (wakeData.maxPlayers || 10)) {
+      return { ok: false, error: "Infinite Deathmatch server is full (10/10 players)." };
+    }
+    const wsUrl = `${cloudUrl.replace(/^http/i, "ws")}/idm/ws?token=${encodeURIComponent(token)}`;
+    return connectAndLaunch({ wsUrl, mapId: "ascent", kind: "infinite_dm", label: "INFINITE DM", antiCheat: false, maxPlayers: 10, storage: cfg.storage || {} });
+  });
+
+  // Open a zero-config player lobby (Minecraft Essential style: no port-forwarding or dedicated VPS needed)
+  ipcMain.handle("blup:lobby:open", async (_ev, cfg = {}) => {
+    const token = blupCloud?.getToken?.() || "";
+    const prof = blupCloud?.getProfile?.();
+    const hostName = prof?.username || String(cfg.hostName || "Player").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16) || "Player";
+    const mapId = String(cfg.map || "ascent");
+    let opened;
+    try {
+      opened = await fetchJson("/v1/lobbies/open", {
+        method: "POST",
+        token,
+        body: {
+          hostName,
+          name: cfg.name || `${hostName} Lobby`,
+          map: mapId,
+          mode: cfg.mode || "5v5",
+          maxPlayers: cfg.maxPlayers || 10,
+          antiCheat: cfg.antiCheat !== false,
+          hasPassword: !!cfg.hasPassword,
+        },
+      });
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+    const room = opened.room;
+    const wsBase = cloudUrl.replace(/^http/i, "ws");
+    const qs = token ? `token=${encodeURIComponent(token)}` : `name=${encodeURIComponent(hostName)}`;
+    const wsUrl = `${wsBase}/v1/lobbies/ws?code=${encodeURIComponent(room.code)}&${qs}`;
+    const res = await connectAndLaunch({
+      wsUrl,
+      mapId: room.map || mapId,
+      kind: "infinite_dm",
+      label: `LOBBY ${room.code}`,
+      antiCheat: !!room.antiCheat,
+      maxPlayers: room.maxPlayers || 10,
+      storage: cfg.storage || {},
+    });
+    return res.ok ? { ...res, room } : res;
+  });
+
+  // Join any open player lobby directly by BLUP-XXXX code (no IP/port needed)
+  ipcMain.handle("blup:lobby:join", async (_ev, cfg = {}) => {
+    const rawCode = String(cfg.code || "").trim().toUpperCase();
+    const code = rawCode.startsWith("BLUP-") ? rawCode : (rawCode.length === 4 ? `BLUP-${rawCode}` : rawCode);
+    if (!/^BLUP-[A-Z0-9]{4}$/.test(code)) {
+      return { ok: false, error: "Room code must look like BLUP-XXXX." };
+    }
+    const token = blupCloud?.getToken?.() || "";
+    const prof = blupCloud?.getProfile?.();
+    const guestName = prof?.username || String(cfg.playerName || "Player").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16) || "Player";
+    let joined;
+    try {
+      joined = await fetchJson("/v1/rooms/join", { method: "POST", body: { code } });
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+    const room = joined.room;
+    const wsBase = cloudUrl.replace(/^http/i, "ws");
+    const qs = token ? `token=${encodeURIComponent(token)}` : `name=${encodeURIComponent(guestName)}`;
+    const wsUrl = `${wsBase}/v1/lobbies/ws?code=${encodeURIComponent(room.code)}&${qs}`;
+    const res = await connectAndLaunch({
+      wsUrl,
+      mapId: room.map || "ascent",
+      kind: "infinite_dm",
+      label: `LOBBY ${room.code}`,
+      antiCheat: !!room.anti_cheat,
+      maxPlayers: room.max_players || 10,
+      storage: cfg.storage || {},
+    });
+    return res.ok ? { ...res, room } : res;
   });
 
   app.on("will-quit", () => closeSocket());

@@ -752,6 +752,18 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
 }
+if (app.isPackaged) {
+  try { app.setAsDefaultProtocolClient("blupblup"); } catch {}
+}
+let pendingDeepJoin = "";
+const extractDeepCode = (argvList) => {
+  for (const a of argvList || []) {
+    const m = /^blupblup:\/\/join\/(BLUP-[A-Z0-9]{4})/i.exec(String(a || "").trim());
+    if (m) return m[1].toUpperCase();
+  }
+  return "";
+};
+pendingDeepJoin = extractDeepCode(process.argv);
 
 if (app.isPackaged && process.platform === "win32" && !process.env.PORTABLE_EXECUTABLE_FILE) {
   try {
@@ -1591,11 +1603,13 @@ ipcMain.on("aim:shell:restart", () => {
   app.exit(0);
 });
 
-app.on("second-instance", () => {
+app.on("second-instance", (_event, argv) => {
+  const code = extractDeepCode(argv);
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
+  if (code) mainWindow.webContents.send("blup:deep-join", code);
 });
 
 // Player data backups (backups.js): restore a scheduled backup, then back up, before the window opens.
@@ -2339,7 +2353,14 @@ app.whenReady().then(async () => {
   registerSkinLibrary();
   oceanSplash.setStage("Arayüz açılıyor…");
   mainWindow = createWindow(ORIGIN + START_PATH);
-  mainWindow.once("show", () => oceanSplash.close());
+  mainWindow.once("show", () => {
+    oceanSplash.close();
+    if (pendingDeepJoin) {
+      const code = pendingDeepJoin;
+      pendingDeepJoin = "";
+      setTimeout(() => { if (!mainWindow.isDestroyed()) mainWindow.webContents.send("blup:deep-join", code); }, 900);
+    }
+  });
   setTimeout(() => oceanSplash.close(), 6000);
   skinProgress.close();
   gameFilesWindow.close();

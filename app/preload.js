@@ -227,6 +227,9 @@ contextBridge.exposeInMainWorld("__aimDesktop", {
     leaderboard: () => ipcRenderer.invoke("blup:idm:leaderboard"),
     join: (cfg) => ipcRenderer.invoke("blup:idm:join", cfg),
     leave: () => ipcRenderer.invoke("blup:idm:leave"),
+    openLobby: (cfg) => ipcRenderer.invoke("blup:lobby:open", cfg),
+    joinLobby: (cfg) => ipcRenderer.invoke("blup:lobby:join", cfg),
+    onDeepJoin: (cb) => ipcRenderer.on("blup:deep-join", (_e, code) => cb(code)),
   },
   blupPlugin: {
     get: () => ipcRenderer.invoke("aim:blup:plugin:get"),

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BLUPBLUP — Taktiksel Nişan &amp; 5v5 Arena</title>
-  <meta name="description" content="BlupBlup — Gerçek haritalarda aim antrenmanı, 5v5 bot maçları, özel sunucular, canlı sohbet ve HvH SDK desteği.">
+  <meta name="description" content="BlupBlup — Gerçek haritalarda aim antrenmanı, 5v5 bot maçları, anında lobi kurma ve topluluk sıralaması.">
   <link rel="icon" type="image/png" href="images/sitelogo.png">
   <style>
     @font-face { font-family: "Valorant"; src: url("fonts/valorant.ttf") format("truetype"); font-display: swap; }
@@ -12,8 +12,8 @@
     @font-face { font-family: "Space Grotesk"; src: url("fonts/SpaceGrotesk-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
     @font-face { font-family: "Space Grotesk"; src: url("fonts/SpaceGrotesk-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
     :root {
-      --deep: #03101d;
       --panel: rgba(5, 22, 39, 0.78);
+      --panel-2: rgba(3, 15, 28, 0.88);
       --border: rgba(125, 211, 252, 0.22);
       --text: #f0f9ff;
       --muted: #98c3df;
@@ -22,6 +22,7 @@
       --coral-hi: #ff5e6c;
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
@@ -32,7 +33,7 @@
       overflow-x: hidden;
     }
     #ocean { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-    .page { position: relative; z-index: 1; max-width: 1020px; margin: 0 auto; padding: 0 24px; }
+    .page { position: relative; z-index: 1; max-width: 1060px; margin: 0 auto; padding: 0 24px; }
     a { color: inherit; text-decoration: none; }
 
     header {
@@ -41,7 +42,7 @@
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-orb {
-      width: 44px; height: 44px; border-radius: 50%; overflow: hidden;
+      width: 44px; height: 44px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
       -webkit-mask-image: radial-gradient(circle, #000 48%, transparent 72%);
       mask-image: radial-gradient(circle, #000 48%, transparent 72%);
     }
@@ -50,18 +51,19 @@
       font-family: "Valorant", "Space Grotesk", sans-serif;
       font-size: 24px; letter-spacing: 0.08em; color: #fff; line-height: 1; padding-top: 4px;
     }
-    .nav { display: flex; align-items: center; gap: 18px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+    .nav { display: flex; align-items: center; gap: 16px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
     .nav a:hover { color: #fff; }
-    .lang-btn {
-      background: rgba(125, 211, 252, 0.1); border: 1px solid var(--border); color: var(--text);
-      padding: 7px 12px; border-radius: 9px; font: 700 12px/1 "Inter", sans-serif; cursor: pointer;
+    .pill-btn {
+      background: rgba(125, 211, 252, 0.12); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 14px; border-radius: 9px; font: 700 12.5px/1 "Inter", sans-serif; cursor: pointer; white-space: nowrap;
     }
-    .lang-btn:hover { border-color: var(--aqua); }
+    .pill-btn:hover { border-color: var(--aqua); color: #fff; }
+    .pill-btn.accent { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.45); color: #e0f2fe; }
 
-    .hero { padding: 40px 0 34px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 36px; align-items: center; }
+    .hero { padding: 38px 0 32px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 36px; align-items: center; }
     .hero > div { min-width: 0; max-width: 100%; }
     .hero-orb-wrap {
-      position: relative; width: 168px; height: 168px; display: flex; align-items: center; justify-content: center;
+      position: relative; width: 164px; height: 164px; display: flex; align-items: center; justify-content: center;
       animation: bob 5.5s ease-in-out infinite;
     }
     .hero-orb-glow {
@@ -70,7 +72,7 @@
       filter: blur(12px); pointer-events: none;
     }
     .hero-orb {
-      position: relative; width: 158px; height: 158px; border-radius: 50%; overflow: hidden;
+      position: relative; width: 154px; height: 154px; border-radius: 50%; overflow: hidden;
       -webkit-mask-image: radial-gradient(circle, #000 47%, transparent 72%);
       mask-image: radial-gradient(circle, #000 47%, transparent 72%);
     }
@@ -101,44 +103,118 @@
       font: 600 14px/1 "Inter", sans-serif; color: var(--text);
     }
     .sub-btn:hover { border-color: var(--aqua); }
-    .meta-note { margin-top: 11px; font-size: 12.5px; color: #7eb0d0; }
 
     .screen {
-      margin: 14px 0 38px; border-radius: 18px; overflow: hidden;
+      margin: 14px 0 36px; border-radius: 18px; overflow: hidden;
       border: 1px solid var(--border); background: var(--panel);
       backdrop-filter: blur(8px); box-shadow: 0 26px 70px rgba(2, 10, 20, 0.55);
     }
-    .screen img { width: 100%; display: block; max-height: 460px; object-fit: cover; }
+    .screen img { width: 100%; display: block; max-height: 450px; object-fit: cover; }
 
-    .highlights { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 34px; }
+    .highlights { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 30px; }
     .box {
       background: var(--panel); backdrop-filter: blur(10px);
       border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px;
-      opacity: 0; transform: translateY(16px);
-      transition: opacity 0.5s ease, transform 0.5s ease, border-color 0.2s ease;
+      opacity: 0; transform: translateY(14px);
+      transition: opacity 0.45s ease, transform 0.45s ease, border-color 0.2s ease;
     }
     .box.in { opacity: 1; transform: translateY(0); }
     .box:hover { border-color: rgba(125, 211, 252, 0.48); }
     .box h2 { margin: 0 0 8px; font-family: "Space Grotesk", "Inter", sans-serif; font-size: 18px; font-weight: 700; color: #fff; }
     .box p { margin: 0; font-size: 14.2px; color: var(--muted); line-height: 1.58; }
 
-    .lb-panel {
+    .community-grid { display: grid; grid-template-columns: 1.08fr 1fr; gap: 18px; margin-bottom: 26px; }
+    .panel {
       background: var(--panel); backdrop-filter: blur(12px);
       border: 1px solid var(--border); border-radius: 16px;
-      padding: 20px 24px; margin-bottom: 46px;
+      padding: 20px 22px; display: flex; flex-direction: column; min-width: 0;
     }
-    .lb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
-    .lb-head h2 { margin: 0; font-family: "Space Grotesk", "Inter", sans-serif; font-size: 18px; color: #fff; }
-    .status-chip {
-      font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px;
-      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); color: #7dd3fc;
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .panel-head h2 { margin: 0; font-family: "Space Grotesk", "Inter", sans-serif; font-size: 18px; color: #fff; display: flex; align-items: center; gap: 8px; }
+    .chip {
+      font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.28); color: #7dd3fc;
     }
+    .dot-live { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px #4ade80; display: inline-block; }
+
+    /* Active Lobbies */
+    .lobby-list { display: flex; flex-direction: column; gap: 9px; flex: 1; max-height: 360px; overflow-y: auto; }
+    .lobby-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 11px 13px; border-radius: 11px; background: var(--panel-2);
+      border: 1px solid rgba(125, 211, 252, 0.14);
+    }
+    .lobby-row b { color: #fff; font-size: 14px; }
+    .lobby-row small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .join-btn {
+      border: 0; border-radius: 8px; padding: 8px 13px; cursor: pointer; flex-shrink: 0;
+      background: #0ea5e9; color: #031322; font: 700 12px/1 "Space Grotesk", "Inter", sans-serif;
+    }
+    .join-btn:hover { filter: brightness(1.1); }
+
+    /* Dedicated Live Chat Section */
+    .chat-card { min-height: 410px; }
+    .nick-gate {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px 14px; background: var(--panel-2); border-radius: 12px;
+      border: 1px dashed rgba(125, 211, 252, 0.26);
+    }
+    .nick-gate h3 { margin: 0 0 6px; font-family: "Space Grotesk", "Inter", sans-serif; font-size: 17px; color: #fff; }
+    .nick-gate p { margin: 0 0 16px; font-size: 13px; color: var(--muted); max-width: 34ch; }
+    .nick-form { display: flex; gap: 8px; width: 100%; max-width: 320px; }
+    .nick-form input, .chat-form input, .auth-inp {
+      flex: 1; min-width: 0; background: rgba(2, 10, 19, 0.9);
+      border: 1px solid rgba(125, 211, 252, 0.25); border-radius: 9px;
+      color: #fff; padding: 10px 12px; font: 500 13.5px "Inter", sans-serif; outline: none;
+    }
+    .nick-form input:focus, .chat-form input:focus, .auth-inp:focus { border-color: var(--aqua); }
+    .btn-go {
+      border: 0; border-radius: 9px; padding: 0 16px; cursor: pointer; height: 39px;
+      background: #0ea5e9; color: #031322; font: 700 13px "Space Grotesk", "Inter", sans-serif;
+    }
+    .btn-go:hover { filter: brightness(1.08); }
+    .chat-active { flex: 1; display: flex; flex-direction: column; min-height: 320px; }
+    .chat-bar {
+      display: flex; align-items: center; justify-content: space-between; font-size: 12px;
+      color: var(--muted); margin-bottom: 8px; padding: 0 2px;
+    }
+    .link-sm { background: none; border: 0; color: #7dd3fc; font: 600 12px "Inter", sans-serif; cursor: pointer; text-decoration: underline; padding: 0; }
+    .chat-msgs {
+      flex: 1; max-height: 255px; overflow-y: auto; padding: 10px;
+      border-radius: 12px; background: var(--panel-2); border: 1px solid rgba(125, 211, 252, 0.14);
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .chat-msg { padding: 8px 10px; border-radius: 9px; background: rgba(9, 31, 52, 0.72); font-size: 13px; line-height: 1.42; overflow-wrap: anywhere; }
+    .chat-msg b { color: #7dd3fc; font-size: 12px; margin-right: 6px; }
+    .chat-msg small { color: #6c96b4; font-size: 10.5px; float: right; margin-left: 8px; }
+    .chat-note { font-size: 11.5px; color: #f87171; min-height: 16px; margin: 5px 0 4px; }
+    .chat-form { display: flex; gap: 8px; }
+
+    /* Leaderboard */
+    .lb-panel { margin-bottom: 42px; }
     .lb-list { display: grid; gap: 8px; }
     .lb-row {
       display: grid; grid-template-columns: 42px 1fr 96px 86px 72px; align-items: center;
-      padding: 9px 13px; border-radius: 10px; background: rgba(3, 14, 26, 0.65);
+      padding: 9px 13px; border-radius: 10px; background: var(--panel-2);
       border: 1px solid rgba(125, 211, 252, 0.12); font-size: 13px; font-variant-numeric: tabular-nums;
     }
+
+    /* Account Modal */
+    .modal-back {
+      position: fixed; inset: 0; z-index: 60; background: rgba(2, 8, 16, 0.8);
+      backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-card {
+      width: min(400px, 100%); background: #06182a; border: 1px solid rgba(125, 211, 252, 0.3);
+      border-radius: 16px; padding: 22px 24px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+    }
+    .auth-tabs { display: flex; gap: 6px; background: rgba(2, 10, 19, 0.8); padding: 4px; border-radius: 10px; margin-bottom: 14px; }
+    .auth-tab {
+      flex: 1; border: 0; background: transparent; color: var(--muted); padding: 9px;
+      border-radius: 7px; font: 700 13px "Inter", sans-serif; cursor: pointer;
+    }
+    .auth-tab.on { background: rgba(56, 189, 248, 0.2); color: #fff; }
+    .auth-err { color: #fda4af; font-size: 12.5px; min-height: 18px; margin-top: 8px; }
 
     footer {
       border-top: 1px solid var(--border); padding: 24px 0 42px;
@@ -148,76 +224,15 @@
     .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
     .foot-links a:hover { color: #fff; }
 
-    /* Live Chat Floating Widget */
-    .chat-fab {
-      position: fixed; right: 22px; bottom: 22px; z-index: 40;
-      display: inline-flex; align-items: center; gap: 9px;
-      padding: 12px 18px; border-radius: 999px; cursor: pointer;
-      background: rgba(5, 24, 42, 0.94); border: 1px solid rgba(56, 189, 248, 0.45);
-      color: #f0f9ff; font: 700 13.5px/1 "Space Grotesk", "Inter", sans-serif;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52); backdrop-filter: blur(10px);
-      transition: transform 0.15s ease, border-color 0.15s ease;
-    }
-    .chat-fab:hover { transform: translateY(-2px); border-color: #7dd3fc; }
-    .chat-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px #4ade80; }
-
-    .chat-box {
-      position: fixed; right: 22px; bottom: 78px; z-index: 41;
-      width: min(360px, calc(100vw - 28px)); height: 430px;
-      background: rgba(4, 17, 31, 0.96); border: 1px solid rgba(125, 211, 252, 0.3);
-      border-radius: 16px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68);
-      backdrop-filter: blur(14px); display: none; flex-direction: column; overflow: hidden;
-    }
-    .chat-box.is-open { display: flex; }
-    .chat-hdr {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 15px; border-bottom: 1px solid rgba(125, 211, 252, 0.16);
-      background: rgba(3, 12, 22, 0.72);
-    }
-    .chat-hdr strong { font-family: "Space Grotesk", "Inter", sans-serif; font-size: 14px; color: #fff; display: flex; align-items: center; gap: 8px; }
-    .chat-x {
-      border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1;
-      cursor: pointer; padding: 2px 6px; border-radius: 6px;
-    }
-    .chat-x:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-    .chat-nick-row {
-      display: flex; gap: 6px; padding: 8px 12px;
-      border-bottom: 1px solid rgba(125, 211, 252, 0.1); background: rgba(6, 23, 40, 0.55);
-    }
-    .chat-nick-row input {
-      flex: 1; min-width: 0; background: rgba(2, 11, 20, 0.85);
-      border: 1px solid rgba(125, 211, 252, 0.22); border-radius: 7px;
-      color: #e0f2fe; padding: 6px 9px; font: 600 12px "Inter", sans-serif; outline: none;
-    }
-    .chat-nick-row input:focus { border-color: var(--aqua); }
-    .chat-msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-    .chat-msg { padding: 8px 10px; border-radius: 10px; background: rgba(9, 31, 52, 0.72); border: 1px solid rgba(125, 211, 252, 0.12); font-size: 13px; line-height: 1.42; overflow-wrap: anywhere; }
-    .chat-msg b { color: #7dd3fc; font-size: 12px; margin-right: 6px; }
-    .chat-msg small { color: #6c96b4; font-size: 10.5px; float: right; margin-left: 8px; }
-    .chat-form {
-      display: flex; gap: 8px; padding: 10px 12px;
-      border-top: 1px solid rgba(125, 211, 252, 0.14); background: rgba(3, 12, 22, 0.8);
-    }
-    .chat-form input {
-      flex: 1; min-width: 0; background: rgba(6, 23, 40, 0.9);
-      border: 1px solid rgba(125, 211, 252, 0.24); border-radius: 9px;
-      color: #fff; padding: 9px 11px; font: 400 13px "Inter", sans-serif; outline: none;
-    }
-    .chat-form input:focus { border-color: var(--aqua); }
-    .chat-form button {
-      border: 0; border-radius: 9px; padding: 0 14px; cursor: pointer;
-      background: #0ea5e9; color: #031322; font: 700 12.5px "Space Grotesk", "Inter", sans-serif;
-    }
-    .chat-form button:hover { filter: brightness(1.1); }
-    .chat-note { font-size: 11px; color: #f87171; padding: 0 12px 6px; min-height: 0; }
-
     @media (prefers-reduced-motion: reduce) { .hero-orb-wrap { animation: none; } }
+    @media (max-width: 820px) { .community-grid { grid-template-columns: minmax(0, 1fr); } }
     @media (max-width: 720px) {
       .page { padding: 0 16px; }
       header { padding: 14px 0; }
       .brand img, .brand-orb { width: 36px; height: 36px; }
       .brand span { font-size: 19px; letter-spacing: 0.05em; }
-      .nav { gap: 10px; font-size: 12.5px; }
+      .nav { gap: 8px; font-size: 12.5px; }
+      .nav a.hide-sm { display: none; }
       .hero { grid-template-columns: minmax(0, 1fr); text-align: center; justify-items: center; padding-top: 18px; gap: 20px; }
       .hero-orb-wrap { width: 116px; height: 116px; }
       .hero-orb { width: 108px; height: 108px; }
@@ -228,7 +243,6 @@
       .highlights { grid-template-columns: minmax(0, 1fr); }
       .lb-row { grid-template-columns: 32px 1fr 70px 62px; font-size: 12px; padding: 8px 10px; }
       .lb-row > :last-child { display: none; }
-      .nav a:not(:last-of-type) { display: none; }
     }
   </style>
 </head>
@@ -242,10 +256,12 @@
         <span>BLUPBLUP</span>
       </a>
       <nav class="nav">
-        <a href="#leaderboard" data-tr="Sıralama" data-en="Leaderboard">Sıralama</a>
-        <a href="privacy.html" data-tr="Gizlilik Politikası" data-en="Privacy Policy">Gizlilik Politikası</a>
-        <a href="https://github.com/papiniz/BlupBlup" target="_blank" rel="noopener">GitHub</a>
-        <button class="lang-btn" id="langBtn" type="button">EN</button>
+        <a class="hide-sm" href="#lobbies" data-tr="Lobiler" data-en="Lobbies">Lobiler</a>
+        <a class="hide-sm" href="#livechat" data-tr="Sohbet" data-en="Live Chat">Sohbet</a>
+        <a class="hide-sm" href="#leaderboard" data-tr="Sıralama" data-en="Leaderboard">Sıralama</a>
+        <a class="hide-sm" href="privacy.html" data-tr="Gizlilik" data-en="Privacy">Gizlilik</a>
+        <button class="pill-btn accent" id="authNavBtn" type="button" data-tr="Giriş Yap" data-en="Sign In">Giriş Yap</button>
+        <button class="pill-btn" id="langBtn" type="button">EN</button>
       </nav>
     </header>
 
@@ -257,18 +273,15 @@
         </div>
         <div>
           <h1>BLUPBLUP</h1>
-          <p data-tr="Gerçek VALORANT haritalarında peek ve flick antrenmanları, akıllı botlarla 5v5 Spike maçları, skinler, Spray Wheel ve kendi kurallarınla açabileceğin özel sunucular." data-en="Real-map VALORANT peek and flick drills, 5v5 Spike bot matches, custom skins, Spray Wheel, and player-hosted servers for competitive or HvH play.">
-            Gerçek VALORANT haritalarında peek ve flick antrenmanları, akıllı botlarla 5v5 Spike maçları, skinler, Spray Wheel ve kendi kurallarınla açabileceğin özel sunucular.
+          <p data-tr="Gerçek VALORANT haritalarında aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, özel skinler ve sunucuya ihtiyaç duymadan arkadaşlarınla kurabileceğin oyun lobileri." data-en="Real-map VALORANT aim and peek drills, 5v5 Spike bot matches, custom skins, and instant friend lobbies with zero server setup.">
+            Gerçek VALORANT haritalarında aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, özel skinler ve sunucuya ihtiyaç duymadan arkadaşlarınla kurabileceğin oyun lobileri.
           </p>
           <div class="actions">
             <a class="dl-btn" href="https://github.com/papiniz/BlupBlup/releases/latest/download/BlupBlup-Setup.exe">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
               <span data-tr="Windows için İndir — v1.0.0" data-en="Download for Windows — v1.0.0">Windows için İndir — v1.0.0</span>
             </a>
-            <a class="sub-btn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener" data-tr="Sürümler" data-en="Releases">Sürümler</a>
-          </div>
-          <div class="meta-note" data-tr="2.2 MB WebView Kurulum · Windows SmartScreen çıkarsa &ldquo;Ek bilgi → Yine de çalıştır&rdquo; seçin." data-en="2.2 MB WebView Setup · If SmartScreen appears, click &ldquo;More info → Run anyway&rdquo;.">
-            2.2 MB WebView Kurulum · Windows SmartScreen çıkarsa &ldquo;Ek bilgi → Yine de çalıştır&rdquo; seçin.
+            <a class="sub-btn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener" data-tr="Tüm Sürümler" data-en="All Releases">Tüm Sürümler</a>
           </div>
         </div>
       </section>
@@ -279,35 +292,81 @@
 
       <section class="highlights">
         <div class="box">
-          <h2 data-tr="Herkes Kendi Sunucusunu Kurabilecek" data-en="Host Your Own Server">Herkes Kendi Sunucusunu Kurabilecek</h2>
-          <p data-tr="İster Anti-Cheat korumalı (DLL kapalı) temiz rekabetçi maçlar aç, istersen de Internal SDK DLL'lerin serbest olduğu HvH maçları kur. Oda koduyla (BLUP-XXXX) arkadaşlarını çağır." data-en="Run Anti-Cheat competitive rooms (DLL locked) or open HvH lobbies with full Internal SDK freedom. Share instant room codes (BLUP-XXXX) or host headless dedicated servers.">
-            İster Anti-Cheat korumalı (DLL kapalı) temiz rekabetçi maçlar aç, istersen de Internal SDK DLL'lerin serbest olduğu HvH maçları kur. Oda koduyla (BLUP-XXXX) arkadaşlarını çağır.
+          <h2 data-tr="Tek Tıkla Lobi Kur &amp; Oyna" data-en="One-Click Lobbies">Tek Tıkla Lobi Kur &amp; Oyna</h2>
+          <p data-tr="Port açmadan veya ekstra sunucu kiralamadan oyun içinden kendi lobini kur, oda kodunu (BLUP-XXXX) arkadaşlarınla paylaş ve ister Anti-Cheat ister HvH kuralıyla kapış." data-en="Host instant lobbies from inside the game with zero port forwarding or server rent. Share your room code (BLUP-XXXX) for competitive Anti-Cheat or HvH play.">
+            Port açmadan veya ekstra sunucu kiralamadan oyun içinden kendi lobini kur, oda kodunu (BLUP-XXXX) arkadaşlarınla paylaş ve ister Anti-Cheat ister HvH kuralıyla kapış.
           </p>
         </div>
         <div class="box">
           <h2 data-tr="5v5 Bot Maçları &amp; Infinite Deathmatch" data-en="5v5 Bot Matches &amp; Infinite DM">5v5 Bot Maçları &amp; Infinite Deathmatch</h2>
-          <p data-tr="ESC menüsünden bot sayısını ve rank seviyesini seçip anında Spike maçına veya Deathmatch'e gir, ya da Cloudflare üzerindeki 10 kişilik Infinite DM lobisinde oyuncularla kapış." data-en="Adjust bot count and rank right from ESC for Spike or Deathmatch, or jump straight into the 10-player Cloudflare Infinite DM arena.">
-            ESC menüsünden bot sayısını ve rank seviyesini seçip anında Spike maçına veya Deathmatch'e gir, ya da Cloudflare üzerindeki 10 kişilik Infinite DM lobisinde oyuncularla kapış.
+          <p data-tr="ESC menüsünden bot sayısını ve rank seviyesini seçip anında Spike maçına gir, ya da 10 kişilik online Infinite Deathmatch lobisinde gerçek rakiplerle ısın." data-en="Pick bot count and rank right from ESC for instant Spike matches, or warm up in the 10-player online Infinite Deathmatch arena.">
+            ESC menüsünden bot sayısını ve rank seviyesini seçip anında Spike maçına gir, ya da 10 kişilik online Infinite Deathmatch lobisinde gerçek rakiplerle ısın.
           </p>
         </div>
         <div class="box">
-          <h2 data-tr="Gerçek Haritalarda Aim &amp; Peek Antrenmanı" data-en="Real-Map Aim &amp; Peek Training">Gerçek Haritalarda Aim &amp; Peek Antrenmanı</h2>
-          <p data-tr="Ascent, Haven, Split ve tüm haritalarda gerçek açıları çalış; clutch, retake ve spray kontrolünü kendi kurduğun senaryolarda geliştir." data-en="Practice real angles on Ascent, Haven, Split, and more. Sharpen clutch, retake, and spray control across built-in and custom drills.">
-            Ascent, Haven, Split ve tüm haritalarda gerçek açıları çalış; clutch, retake ve spray kontrolünü kendi kurduğun senaryolarda geliştir.
+          <h2 data-tr="Gerçek Haritalarda Aim &amp; Peek" data-en="Real-Map Aim &amp; Peek">Gerçek Haritalarda Aim &amp; Peek</h2>
+          <p data-tr="Ascent, Haven, Split ve tüm haritalarda gerçek açıları çalış; clutch, retake ve spray kontrolünü özel senaryolarda geliştir." data-en="Train real angles on Ascent, Haven, Split, and more across clutch, retake, and spray control drills.">
+            Ascent, Haven, Split ve tüm haritalarda gerçek açıları çalış; clutch, retake ve spray kontrolünü özel senaryolarda geliştir.
           </p>
         </div>
         <div class="box">
-          <h2 data-tr="Skinler, Sesli Sohbet &amp; Spray Wheel" data-en="Skins, Voice PTT &amp; Spray Wheel">Skinler, Sesli Sohbet &amp; Spray Wheel</h2>
-          <p data-tr="Orijinal kill banner efektleri, animasyonlu silah skinleri, T tuşuyla Spray Wheel, V ile bas-konuş sesli sohbet ve Client üzerinden eklenti (.dll) desteği tek pakette gelir." data-en="Original kill banners, animated weapon skins, Spray Wheel on T, Push-to-Talk voice chat on V, and optional Client .dll plugin loading in one package.">
-            Orijinal kill banner efektleri, animasyonlu silah skinleri, T tuşuyla Spray Wheel, V ile bas-konuş sesli sohbet ve Client üzerinden eklenti (.dll) desteği tek pakette gelir.
+          <h2 data-tr="Skinler, Sesli Sohbet &amp; Spray Wheel" data-en="Skins, Voice &amp; Spray Wheel">Skinler, Sesli Sohbet &amp; Spray Wheel</h2>
+          <p data-tr="Orijinal kill banner efektleri, animasyonlu silah skinleri, T tuşuyla Spray Wheel, V ile bas-konuş sesli sohbet ve Client eklenti desteği oyunla birlikte gelir." data-en="Original kill banners, animated skins, Spray Wheel on T, Push-to-Talk voice on V, and optional Client plugin loading built in.">
+            Orijinal kill banner efektleri, animasyonlu silah skinleri, T tuşuyla Spray Wheel, V ile bas-konuş sesli sohbet ve Client eklenti desteği oyunla birlikte gelir.
           </p>
         </div>
       </section>
 
-      <section class="lb-panel" id="leaderboard">
-        <div class="lb-head">
+      <section class="community-grid">
+        <div class="panel" id="lobbies">
+          <div class="panel-head">
+            <h2><span class="dot-live"></span><span data-tr="Aktif Oyunlar &amp; Lobiler" data-en="Active Games &amp; Lobbies">Aktif Oyunlar &amp; Lobiler</span></h2>
+            <button class="pill-btn" id="refreshLobbies" type="button" data-tr="Yenile" data-en="Refresh">Yenile</button>
+          </div>
+          <div class="lobby-list" id="lobbyList">
+            <div style="color:var(--muted);font-size:13.5px" data-tr="Lobiler yükleniyor…" data-en="Loading lobbies…">Lobiler yükleniyor…</div>
+          </div>
+        </div>
+
+        <div class="panel chat-card" id="livechat">
+          <div class="panel-head">
+            <h2><span class="dot-live"></span><span data-tr="Canlı Sohbet" data-en="Live Chat">Canlı Sohbet</span></h2>
+            <span class="chip" id="chatWhoChip" data-tr="Takma Ad Seç" data-en="Choose Nick">Takma Ad Seç</span>
+          </div>
+
+          <div class="nick-gate" id="nickGate">
+            <h3 data-tr="Sohbete Katılmak İçin İsim Seç" data-en="Pick a Nickname to Chat">Sohbete Katılmak İçin İsim Seç</h3>
+            <p data-tr="Mesaj yazmadan önce kendine bir takma ad belirle veya sağ üstten hesabına giriş yap." data-en="Choose your nickname before entering Live Chat, or sign into your account above.">
+              Mesaj yazmadan önce kendine bir takma ad belirle veya sağ üstten hesabına giriş yap.
+            </p>
+            <form class="nick-form" id="nickForm">
+              <input id="nickInput" type="text" maxlength="16" placeholder="Takma ad (A-Z, 0-9)" required>
+              <button class="btn-go" type="submit" data-tr="Gir" data-en="Enter">Gir</button>
+            </form>
+            <div class="chat-note" id="nickErr"></div>
+          </div>
+
+          <div class="chat-active" id="chatActive" hidden>
+            <div class="chat-bar">
+              <span><span data-tr="Sohbet adın:" data-en="Chatting as:">Sohbet adın:</span> <b id="chatSelfName" style="color:#fff"></b></span>
+              <button class="link-sm" id="changeNickBtn" type="button" data-tr="Değiştir" data-en="Change">Değiştir</button>
+            </div>
+            <div class="chat-msgs" id="chatMsgs">
+              <div id="chatEmpty" style="margin:auto 0;text-align:center;color:var(--muted);font-size:12.5px;padding:12px" data-tr="Henüz mesaj yok. İlk mesajı sen yaz!" data-en="No messages yet. Say hello!">Henüz mesaj yok. İlk mesajı sen yaz!</div>
+            </div>
+            <div class="chat-note" id="chatNote"></div>
+            <form class="chat-form" id="chatForm">
+              <input id="chatInput" type="text" maxlength="220" placeholder="Mesaj yaz..." autocomplete="off">
+              <button class="btn-go" type="submit" data-tr="Gönder" data-en="Send">Gönder</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel lb-panel" id="leaderboard">
+        <div class="panel-head">
           <h2 data-tr="Canlı Küresel Sıralama" data-en="Live Global Leaderboard">Canlı Küresel Sıralama</h2>
-          <span class="status-chip" id="apiChip" data-tr="Cloudflare Bağlanıyor…" data-en="Connecting to Cloudflare…">Cloudflare Bağlanıyor…</span>
+          <span class="chip" id="apiChip" data-tr="Bağlanıyor…" data-en="Connecting…">Bağlanıyor…</span>
         </div>
         <div class="lb-list" id="lbList">
           <div style="color:var(--muted);font-size:13.5px" data-tr="Sıralama yükleniyor…" data-en="Loading leaderboard…">Sıralama yükleniyor…</div>
@@ -327,77 +386,238 @@
     </footer>
   </div>
 
-  <button class="chat-fab" id="chatFab" type="button">
-    <span class="chat-dot"></span>
-    <span data-tr="Canlı Sohbet" data-en="Live Chat">Canlı Sohbet</span>
-  </button>
-
-  <section class="chat-box" id="chatBox" aria-label="BlupBlup Live Chat">
-    <div class="chat-hdr">
-      <strong><span class="chat-dot"></span><span data-tr="Topluluk Canlı Sohbet" data-en="Community Live Chat">Topluluk Canlı Sohbet</span></strong>
-      <button class="chat-x" id="chatClose" type="button" aria-label="Close">×</button>
+  <div class="modal-back" id="authModal" hidden>
+    <div class="modal-card" role="dialog" aria-label="Account">
+      <div class="panel-head" style="margin-bottom:12px">
+        <h2 id="authTitle" data-tr="BlupBlup Hesabı" data-en="BlupBlup Account">BlupBlup Hesabı</h2>
+        <button class="pill-btn" id="authClose" type="button">×</button>
+      </div>
+      <div class="auth-tabs">
+        <button class="auth-tab on" id="tabLogin" type="button" data-tr="Giriş Yap" data-en="Sign In">Giriş Yap</button>
+        <button class="auth-tab" id="tabReg" type="button" data-tr="Hesap Aç" data-en="Register">Hesap Aç</button>
+      </div>
+      <form id="authForm" style="display:grid;gap:10px">
+        <input class="auth-inp" id="authUser" type="text" maxlength="16" placeholder="Kullanıcı Adı (A-Z, 0-9)" required>
+        <input class="auth-inp" id="authPass" type="password" maxlength="128" placeholder="Şifre (en az 8 karakter)" required>
+        <button class="btn-go" type="submit" id="authSubmit" data-tr="Devam Et" data-en="Continue">Devam Et</button>
+      </form>
+      <div class="auth-err" id="authErr"></div>
     </div>
-    <div class="chat-nick-row">
-      <input id="chatNick" type="text" maxlength="16" placeholder="Takma ad (A-Z, 0-9)">
-    </div>
-    <div class="chat-msgs" id="chatMsgs"><div id="chatEmpty" style="margin:auto 0;text-align:center;color:var(--muted);font-size:12.5px;padding:12px" data-tr="Henüz mesaj yok. İlk mesajı sen yaz!" data-en="No messages yet. Say hello!">Henüz mesaj yok. İlk mesajı sen yaz!</div></div>
-    <div class="chat-note" id="chatNote"></div>
-    <form class="chat-form" id="chatForm">
-      <input id="chatInput" type="text" maxlength="220" placeholder="Mesaj yaz..." autocomplete="off">
-      <button type="submit" id="chatSend" data-tr="Gönder" data-en="Send">Gönder</button>
-    </form>
-  </section>
+  </div>
 
   <script>
     (() => {
       const API = "https://blupblup-api.papinizbilir.workers.dev";
       let lang = (navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en";
-      const btn = document.getElementById("langBtn");
+      const $ = (id) => document.getElementById(id);
+
+      let token = localStorage.getItem("blup-site-token") || "";
+      let user = null;
+      try { user = JSON.parse(localStorage.getItem("blup-site-user") || "null"); } catch {}
+      let customNick = localStorage.getItem("blup-site-nick") || "";
+      let authMode = "login";
+
+      function activeNick() {
+        if (user?.username) return user.username;
+        return /^[A-Za-z0-9_-]{3,16}$/.test(customNick) ? customNick : "";
+      }
+
       function apply() {
         document.documentElement.lang = lang;
         for (const el of document.querySelectorAll("[data-tr]")) {
           el.innerHTML = el.getAttribute(lang === "tr" ? "data-tr" : "data-en");
         }
-        btn.textContent = lang === "tr" ? "EN" : "TR";
-        document.getElementById("chatInput").placeholder = lang === "tr" ? "Mesaj yaz..." : "Type a message...";
-        document.getElementById("chatNick").placeholder = lang === "tr" ? "Takma ad (A-Z, 0-9)" : "Nickname (A-Z, 0-9)";
+        $("langBtn").textContent = lang === "tr" ? "EN" : "TR";
+        $("chatInput").placeholder = lang === "tr" ? "Mesaj yaz..." : "Type a message...";
+        $("nickInput").placeholder = lang === "tr" ? "Takma ad (3-16 karakter)" : "Nickname (3-16 chars)";
+        $("authUser").placeholder = lang === "tr" ? "Kullanıcı Adı (A-Z, 0-9)" : "Username (A-Z, 0-9)";
+        $("authPass").placeholder = lang === "tr" ? "Şifre (min 8 karakter)" : "Password (min 8 chars)";
+        syncAccountAndChatGate();
       }
-      btn.addEventListener("click", () => { lang = lang === "tr" ? "en" : "tr"; apply(); loadLeaderboard(); });
-      apply();
+      $("langBtn").addEventListener("click", () => {
+        lang = lang === "tr" ? "en" : "tr";
+        apply();
+        loadLeaderboard();
+        loadLobbies();
+      });
 
-      const boxes = document.querySelectorAll(".box");
-      if ("IntersectionObserver" in window) {
-        const io = new IntersectionObserver((entries) => {
-          for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-        }, { threshold: 0.12 });
-        boxes.forEach((b, idx) => { b.style.transitionDelay = (idx * 65) + "ms"; io.observe(b); });
-      } else {
-        boxes.forEach((b) => b.classList.add("in"));
+      function syncAccountAndChatGate() {
+        const ab = $("authNavBtn");
+        if (user?.username && token) {
+          ab.textContent = `${user.username} (${user.tierName || "Gold"}) · ${lang === "tr" ? "Çıkış" : "Logout"}`;
+        } else {
+          ab.textContent = lang === "tr" ? "Giriş Yap" : "Sign In";
+        }
+        const nick = activeNick();
+        $("nickGate").hidden = !!nick;
+        $("chatActive").hidden = !nick;
+        $("changeNickBtn").hidden = !!(user?.username && token);
+        $("chatWhoChip").textContent = nick || (lang === "tr" ? "Takma Ad Seç" : "Choose Nick");
+        $("chatSelfName").textContent = nick || "";
+        if (nick) connectChat();
       }
 
+      // Account login / register on site
+      $("authNavBtn").addEventListener("click", () => {
+        if (user?.username && token) {
+          token = ""; user = null;
+          localStorage.removeItem("blup-site-token");
+          localStorage.removeItem("blup-site-user");
+          syncAccountAndChatGate();
+          return;
+        }
+        $("authErr").textContent = "";
+        $("authModal").hidden = false;
+        $("authUser").focus();
+      });
+      $("authClose").addEventListener("click", () => { $("authModal").hidden = true; });
+      $("authModal").addEventListener("click", (e) => { if (e.target === $("authModal")) $("authModal").hidden = true; });
+      $("tabLogin").addEventListener("click", () => {
+        authMode = "login";
+        $("tabLogin").classList.add("on");
+        $("tabReg").classList.remove("on");
+        $("authErr").textContent = "";
+      });
+      $("tabReg").addEventListener("click", () => {
+        authMode = "register";
+        $("tabReg").classList.add("on");
+        $("tabLogin").classList.remove("on");
+        $("authErr").textContent = "";
+      });
+      $("authForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        $("authErr").textContent = "";
+        const username = $("authUser").value.trim();
+        const password = $("authPass").value;
+        try {
+          const res = await fetch(`${API}${authMode === "register" ? "/auth/register" : "/auth/login"}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.ok) {
+            $("authErr").textContent = data?.error || "Hata";
+            return;
+          }
+          token = data.token;
+          user = { id: data.user?.id, username: data.user?.username || username, tierName: data.profile?.tierName || "Gold" };
+          localStorage.setItem("blup-site-token", token);
+          localStorage.setItem("blup-site-user", JSON.stringify(user));
+          $("authModal").hidden = true;
+          syncAccountAndChatGate();
+          loadLeaderboard();
+        } catch {
+          $("authErr").textContent = lang === "tr" ? "Bağlantı kurulamadı." : "Connection failed.";
+        }
+      });
+
+      if (token) {
+        fetch(`${API}/api/me`, { headers: { Authorization: `Bearer ${token}` } })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d?.ok && d.profile) {
+              user = { id: d.profile.id, username: d.profile.username, tierName: d.profile.tierName || "Gold" };
+              localStorage.setItem("blup-site-user", JSON.stringify(user));
+            } else {
+              token = ""; user = null;
+              localStorage.removeItem("blup-site-token");
+              localStorage.removeItem("blup-site-user");
+            }
+            syncAccountAndChatGate();
+          })
+          .catch(() => {});
+      }
+
+      // Mandatory Nick Screen before Live Chat
+      $("nickForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        $("nickErr").textContent = "";
+        const val = $("nickInput").value.trim().replace(/[^A-Za-z0-9_-]/g, "");
+        if (val.length < 3 || val.length > 16) {
+          $("nickErr").textContent = lang === "tr"
+            ? "Takma ad 3–16 İngilizce harf veya rakam olmalı (A-Z, 0-9)."
+            : "Nickname must be 3–16 English letters/digits (A-Z, 0-9).";
+          return;
+        }
+        customNick = val;
+        localStorage.setItem("blup-site-nick", customNick);
+        syncAccountAndChatGate();
+        $("chatInput").focus();
+      });
+      $("changeNickBtn").addEventListener("click", () => {
+        customNick = "";
+        localStorage.removeItem("blup-site-nick");
+        syncAccountAndChatGate();
+        $("nickInput").focus();
+      });
+
+      // Active Lobbies loader
+      async function loadLobbies() {
+        const box = $("lobbyList");
+        try {
+          const data = await fetch(`${API}/v1/rooms`).then((r) => r.json());
+          const rooms = data?.rooms || [];
+          box.replaceChildren();
+          if (!rooms.length) {
+            const empty = document.createElement("div");
+            empty.style.cssText = "color:var(--muted);font-size:13.5px;padding:12px 0";
+            empty.textContent = lang === "tr"
+              ? "Şu anda açık lobi yok. Oyun içindeki Lobiler sekmesinden tek tıkla kurabilirsin!"
+              : "No open lobbies right now. Create one in 1 click from the Lobbies tab in-game!";
+            box.append(empty);
+            return;
+          }
+          for (const r of rooms) {
+            const row = document.createElement("div");
+            row.className = "lobby-row";
+            const info = document.createElement("div");
+            const title = document.createElement("b");
+            title.textContent = `${r.name} [${r.code}]`;
+            const sub = document.createElement("small");
+            sub.textContent = `${r.host_name || "Host"} · ${r.map || "ascent"} · ${r.mode || "5v5"} · ${r.anti_cheat ? "Anti-Cheat" : "HvH"} · ${r.players || 1}/${r.max_players || 10}`;
+            info.append(title, sub);
+            const btnEl = document.createElement("button");
+            btnEl.className = "join-btn";
+            btnEl.type = "button";
+            btnEl.textContent = lang === "tr" ? "Katıl" : "Join";
+            btnEl.addEventListener("click", () => {
+              navigator.clipboard?.writeText?.(r.code).catch(() => {});
+              btnEl.textContent = `${r.code}`;
+              window.location.href = `blupblup://join/${r.code}`;
+              setTimeout(() => { btnEl.textContent = lang === "tr" ? "Katıl" : "Join"; }, 2000);
+            });
+            row.append(info, btnEl);
+            box.append(row);
+          }
+        } catch {
+          box.textContent = lang === "tr" ? "Lobiler yüklenemedi." : "Could not load lobbies.";
+        }
+      }
+      $("refreshLobbies").addEventListener("click", loadLobbies);
+      loadLobbies();
+      setInterval(loadLobbies, 15000);
+
+      // Leaderboard loader
       async function loadLeaderboard() {
-        const chip = document.getElementById("apiChip");
-        const list = document.getElementById("lbList");
+        const chip = $("apiChip");
+        const list = $("lbList");
         try {
           const [hRes, lbRes] = await Promise.all([
-            fetch(API + "/health").then((r) => r.json()).catch(() => null),
-            fetch(API + "/v1/leaderboard").then((r) => r.json()).catch(() => null),
+            fetch(`${API}/health`).then((r) => r.json()).catch(() => null),
+            fetch(`${API}/v1/leaderboard`).then((r) => r.json()).catch(() => null),
           ]);
-          chip.textContent = hRes?.ok
-            ? (lang === "tr" ? "API Çevrimiçi · Şifreli D1" : "API Online · Encrypted D1")
-            : (lang === "tr" ? "Çevrimdışı" : "Offline");
+          chip.textContent = hRes?.ok ? (lang === "tr" ? "Çevrimiçi" : "Online") : (lang === "tr" ? "Çevrimdışı" : "Offline");
           const rows = lbRes?.players || [];
           list.replaceChildren();
           if (!rows.length) {
             const p = document.createElement("div");
             p.style.cssText = "color:var(--muted);font-size:13.5px";
-            p.textContent = lang === "tr"
-              ? "Henüz sıralamaya giren oyuncu yok. Client'tan giriş yapıp ilk maçını oyna!"
-              : "No ranked players recorded yet. Sign in from the BlupBlup Client and play a match!";
+            p.textContent = lang === "tr" ? "Henüz sıralamaya giren oyuncu yok." : "No ranked players recorded yet.";
             list.append(p);
             return;
           }
-          for (const [i, pl] of rows.slice(0, 6).entries()) {
+          for (const [i, pl] of rows.slice(0, 8).entries()) {
             const row = document.createElement("div");
             row.className = "lb-row";
             const rk = document.createElement("b"); rk.textContent = "#" + (i + 1); rk.style.color = i < 3 ? "#fde047" : "#94a3b8";
@@ -415,29 +635,13 @@
       }
       loadLeaderboard();
 
-      // Live Chat Widget (WebSocket + HTTP Auto-Fallback, XSS-Safe DOM)
-      const chatFab = document.getElementById("chatFab");
-      const chatBox = document.getElementById("chatBox");
-      const chatClose = document.getElementById("chatClose");
-      const chatNick = document.getElementById("chatNick");
-      const chatMsgs = document.getElementById("chatMsgs");
-      const chatNote = document.getElementById("chatNote");
-      const chatForm = document.getElementById("chatForm");
-      const chatInput = document.getElementById("chatInput");
-
-      const savedNick = localStorage.getItem("blup-site-nick") || ("Blup" + Math.floor(100 + Math.random() * 899));
-      chatNick.value = savedNick;
-      chatNick.addEventListener("input", () => {
-        const clean = chatNick.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16);
-        if (clean !== chatNick.value) chatNick.value = clean;
-        if (clean.length >= 2) localStorage.setItem("blup-site-nick", clean);
-      });
-
+      // Live Chat stream
+      const chatMsgs = $("chatMsgs");
       const seenIds = new Set();
       function appendMsg(m) {
         if (!m || !m.id || seenIds.has(m.id)) return;
         seenIds.add(m.id);
-        document.getElementById("chatEmpty")?.remove();
+        $("chatEmpty")?.remove();
         const item = document.createElement("div");
         item.className = "chat-msg";
         const tm = document.createElement("small");
@@ -454,7 +658,7 @@
 
       async function loadChat() {
         try {
-          const data = await fetch(API + "/v1/chat").then((r) => r.json());
+          const data = await fetch(`${API}/v1/chat`).then((r) => r.json());
           if (data?.ok && Array.isArray(data.messages)) {
             for (const m of data.messages) appendMsg(m);
           }
@@ -466,7 +670,7 @@
         loadChat();
         if (ws && ws.readyState < 2) return;
         try {
-          ws = new WebSocket(API.replace(/^https:/, "wss:") + "/v1/chat/ws");
+          ws = new WebSocket(`${API.replace(/^https:/, "wss:")}/v1/chat/ws`);
           ws.addEventListener("message", (ev) => {
             try {
               const p = JSON.parse(ev.data);
@@ -474,49 +678,50 @@
             } catch {}
           });
           ws.addEventListener("close", () => {
-            if (chatBox.classList.contains("is-open") && !pollTimer) {
-              pollTimer = setInterval(loadChat, 3500);
-            }
+            if (!pollTimer) pollTimer = setInterval(loadChat, 4000);
           });
         } catch {
-          if (!pollTimer) pollTimer = setInterval(loadChat, 3500);
+          if (!pollTimer) pollTimer = setInterval(loadChat, 4000);
         }
       }
 
-      chatFab.addEventListener("click", () => {
-        const open = chatBox.classList.toggle("is-open");
-        if (open) { connectChat(); chatInput.focus(); }
-      });
-      chatClose.addEventListener("click", () => {
-        chatBox.classList.remove("is-open");
-        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-      });
-
-      chatForm.addEventListener("submit", async (e) => {
+      $("chatForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const text = chatInput.value.trim();
+        const nick = activeNick();
+        if (!nick) { syncAccountAndChatGate(); return; }
+        const text = $("chatInput").value.trim();
         if (!text) return;
-        chatNote.textContent = "";
-        chatInput.value = "";
+        $("chatNote").textContent = "";
+        $("chatInput").value = "";
         try {
-          const res = await fetch(API + "/v1/chat", {
+          const res = await fetch(`${API}/v1/chat`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sender: chatNick.value.trim() || "Guest", text }),
+            body: JSON.stringify({ sender: nick, text }),
           });
           const data = await res.json();
           if (!res.ok || !data?.ok) {
-            chatNote.textContent = data?.error || (lang === "tr" ? "Gönderilemedi." : "Failed to send.");
+            $("chatNote").textContent = data?.error || (lang === "tr" ? "Gönderilemedi." : "Failed to send.");
           } else if (data.message) {
             appendMsg(data.message);
           }
         } catch {
-          chatNote.textContent = lang === "tr" ? "Bağlantı hatası." : "Network error.";
+          $("chatNote").textContent = lang === "tr" ? "Bağlantı hatası." : "Network error.";
         }
       });
 
+      const boxes = document.querySelectorAll(".box");
+      if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver((entries) => {
+          for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+        }, { threshold: 0.12 });
+        boxes.forEach((b, idx) => { b.style.transitionDelay = (idx * 65) + "ms"; io.observe(b); });
+      } else {
+        boxes.forEach((b) => b.classList.add("in"));
+      }
+
       // Ocean background animation
-      const canvas = document.getElementById("ocean");
+      const canvas = $("ocean");
       const ctx = canvas.getContext("2d");
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       let w = 0, h = 0;
@@ -550,6 +755,8 @@
         }
         if (!reduced) requestAnimationFrame(frame);
       })(start);
+
+      apply();
     })();
   </script>
 </body>

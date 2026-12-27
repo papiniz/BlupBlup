@@ -526,6 +526,70 @@ export async function handleRequest(request, env) {
     return stub.fetch(new Request("https://idm.internal/site-chat/ws", { method: "GET", headers: request.headers }));
   }
 
+  // Zero-config Minecraft-Essential-style Lobby Relay (no dedicated server or port-forwarding required)
+  if (method === "POST" && path === "/v1/lobbies/open") {
+    if (!(await checkRateLimit(db, `lobbyopen:${ip}`, 15, 10 * 60_000))) {
+      return jsonResp({ ok: false, error: "Too many lobbies created. Wait a moment." }, 429);
+    }
+    let body;
+    try { body = await readJsonBody(request, 8192); } catch { return jsonResp({ ok: false, error: "Invalid JSON." }, 400); }
+    const authHdr = request.headers.get("Authorization") || "";
+    const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
+    const claims = bearer ? await verifyJwt(bearer, env.JWT_SECRET) : null;
+    const hostName = claims?.usr || sanitizeCleanText(String(body.hostName || "Player").replace(/[^A-Za-z0-9_-]/g, ""), 16, "Player");
+    const hostUserId = claims?.sub || `guest:${hostName.toLowerCase()}`;
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = String(body.code || "").trim().toUpperCase();
+    if (!/^BLUP-[A-Z0-9]{4}$/.test(code)) {
+      const rnd = crypto.getRandomValues(new Uint8Array(4));
+      code = "BLUP-" + Array.from(rnd, (x) => alphabet[x % alphabet.length]).join("");
+    }
+    const name = sanitizeCleanText(body.name, 36, `${hostName} Lobby`);
+    const map = sanitizeCleanText(body.map, 20, "ascent");
+    const mode = sanitizeCleanText(body.mode, 16, "5v5");
+    const maxPlayers = Math.max(2, Math.min(10, Math.round(Number(body.maxPlayers) || 10)));
+    const antiCheat = body.antiCheat === false ? 0 : 1;
+    const now = Date.now();
+    await db
+      .prepare("INSERT INTO rooms (code, host_user_id, name, host_name, ip, port, map, mode, anti_cheat, players, max_players, has_password, updated_at) VALUES (?, ?, ?, ?, 'relay', 0, ?, ?, ?, 1, ?, ?, ?) ON CONFLICT(code) DO UPDATE SET name=excluded.name, map=excluded.map, mode=excluded.mode, anti_cheat=excluded.anti_cheat, max_players=excluded.max_players, updated_at=excluded.updated_at WHERE rooms.host_user_id=excluded.host_user_id")
+      .bind(code, hostUserId, name, hostName, map, mode, antiCheat, maxPlayers, body.hasPassword ? 1 : 0, now)
+      .run();
+    return jsonResp({ ok: true, room: { code, name, hostName, map, mode, antiCheat: !!antiCheat, maxPlayers, relay: true } }, 201);
+  }
+
+  if (method === "GET" && path === "/v1/lobbies/ws") {
+    if (!env.IDM_ROOM) return jsonResp({ ok: false, error: "Lobby relay unavailable." }, 503);
+    const rawCode = String(url.searchParams.get("code") || "").trim().toUpperCase();
+    if (!/^BLUP-[A-Z0-9]{4}$/.test(rawCode)) {
+      return jsonResp({ ok: false, error: "Invalid lobby code." }, 400);
+    }
+    const cutoff = Date.now() - 600_000;
+    const room = await db
+      .prepare("SELECT code, name, host_name, map, mode, anti_cheat, max_players, updated_at FROM rooms WHERE code = ? AND updated_at >= ?")
+      .bind(rawCode, cutoff)
+      .first();
+    if (!room) return jsonResp({ ok: false, error: "Lobby not found or expired." }, 404);
+
+    const qsToken = url.searchParams.get("token") || "";
+    const claims = qsToken ? await verifyJwt(qsToken.trim(), env.JWT_SECRET) : null;
+    let userId = claims?.sub || "";
+    let username = claims?.usr || "";
+    if (!userId) {
+      const cleanNick = String(url.searchParams.get("name") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16);
+      if (cleanNick.length < 2) return jsonResp({ ok: false, error: "Nickname required." }, 400);
+      username = cleanNick;
+      userId = `guest:${cleanNick.toLowerCase()}:${crypto.randomUUID().slice(0, 8)}`;
+    }
+    const headers = new Headers(request.headers);
+    headers.set("X-Blup-User-Id", userId);
+    headers.set("X-Blup-Username", username);
+    headers.set("X-Blup-Room-Code", room.code);
+    headers.set("X-Blup-Room-Map", room.map || "ascent");
+    headers.set("X-Blup-Room-Max", String(room.max_players || 10));
+    const stub = env.IDM_ROOM.get(env.IDM_ROOM.idFromName(`lobby:${room.code}`));
+    return stub.fetch(new Request("https://idm.internal/ws", { method: "GET", headers }));
+  }
+
   // Protected routes below require valid Bearer JWT!
   const authHdr = request.headers.get("Authorization") || "";
   const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
@@ -890,9 +954,9 @@ export class InfiniteDmRoom {
     return {
       type: "snapshot",
       status: "active",
-      map: IDM_MAP,
+      map: this.metaCache?.map || IDM_MAP,
       bots: IDM_BOTS,
-      maxPlayers: IDM_MAX_PLAYERS,
+      maxPlayers: this.metaCache?.maxPlayers || IDM_MAX_PLAYERS,
       spawnProtectMs: IDM_SPAWN_PROTECT_MS,
       serverTime: now,
       peers: active.map(({ state: p }) => ({
@@ -1026,14 +1090,26 @@ export class InfiniteDmRoom {
       }
       const userId = request.headers.get("X-Blup-User-Id") || "";
       const username = sanitizeCleanText(request.headers.get("X-Blup-Username"), 16, "Player");
+      const roomCode = request.headers.get("X-Blup-Room-Code") || "";
+      const roomMap = sanitizeCleanText(request.headers.get("X-Blup-Room-Map"), 20, IDM_MAP);
+      const maxPlayers = Math.max(2, Math.min(IDM_MAX_PLAYERS, Number(request.headers.get("X-Blup-Room-Max")) || IDM_MAX_PLAYERS));
       if (!userId) return jsonResp({ ok: false, error: "Missing player identity." }, 401);
 
-      // Reconnecting player replaces prior stale socket; otherwise enforce strict 10-player cap & 0 bots.
+      const meta = await this._loadMeta();
+      if (roomCode && (!meta.roomCode || meta.roomCode !== roomCode)) {
+        meta.roomCode = roomCode;
+        meta.map = roomMap;
+        meta.maxPlayers = maxPlayers;
+        await this._saveMeta(meta);
+      }
+
+      // Reconnecting player replaces prior stale socket; otherwise enforce strict cap & 0 bots.
       const existing = active.filter((p) => p.state.userId !== userId);
-      if (existing.length >= IDM_MAX_PLAYERS) {
+      const cap = meta.maxPlayers || maxPlayers;
+      if (existing.length >= cap) {
         return jsonResp({
           ok: false,
-          error: `Infinite Deathmatch server is full (${IDM_MAX_PLAYERS}/${IDM_MAX_PLAYERS} players).`,
+          error: `Room is full (${cap}/${cap} players).`,
         }, 409);
       }
 
@@ -1042,10 +1118,10 @@ export class InfiniteDmRoom {
       }
 
       const { wokeUp } = await this._wakeRoom(now);
-      const saved = await this._loadPersistentStats(userId);
+      const saved = roomCode ? null : await this._loadPersistentStats(userId);
       const usedSlots = new Set(existing.map((p) => p.state.peerSlot));
       let peerSlot = 1;
-      while (usedSlots.has(peerSlot) && peerSlot <= IDM_MAX_PLAYERS) peerSlot += 1;
+      while (usedSlots.has(peerSlot) && peerSlot <= cap) peerSlot += 1;
 
       const spawnSlot = this.spawnCounter++ % 16;
       const playerState = {
@@ -1053,6 +1129,7 @@ export class InfiniteDmRoom {
         username,
         peerSlot,
         spawnSlot,
+        roomCode,
         x: 0,
         y: 0,
         z: 0,
@@ -1081,9 +1158,16 @@ export class InfiniteDmRoom {
 
       this.ctx.acceptWebSocket(server);
       this._writePlayer(server, playerState);
-      await upsertIdmScore(this.env?.DB, playerState, now);
+      if (!roomCode) await upsertIdmScore(this.env?.DB, playerState, now);
 
       const updatedActive = this._activePlayers();
+      if (roomCode && this.env?.DB) {
+        try {
+          await this.env.DB.prepare("UPDATE rooms SET players = ?, updated_at = ? WHERE code = ?")
+            .bind(updatedActive.length, now, roomCode)
+            .run();
+        } catch {}
+      }
       this._send(server, {
         type: "welcome",
         wokeUp,
@@ -1218,8 +1302,10 @@ export class InfiniteDmRoom {
         this._writePlayer(ws, state);
         this._writePlayer(targetEntry.ws, victim);
 
-        await upsertIdmScore(this.env?.DB, state, now);
-        await upsertIdmScore(this.env?.DB, victim, now);
+        if (!state.roomCode) {
+          await upsertIdmScore(this.env?.DB, state, now);
+          await upsertIdmScore(this.env?.DB, victim, now);
+        }
 
         this._broadcast({
           type: "kill",
@@ -1288,13 +1374,24 @@ export class InfiniteDmRoom {
   async webSocketClose(ws) {
     const now = this._now();
     const state = this._readPlayer(ws);
-    if (state) {
+    if (state && !state.roomCode) {
       await upsertIdmScore(this.env?.DB, state, now);
     }
     try { ws.close(); } catch {}
     const remaining = this._activePlayers();
     const meta = await this._loadMeta();
     meta.lastActiveAt = now;
+    if (meta.roomCode && this.env?.DB) {
+      try {
+        if (remaining.length === 0) {
+          await this.env.DB.prepare("DELETE FROM rooms WHERE code = ?").bind(meta.roomCode).run();
+        } else {
+          await this.env.DB.prepare("UPDATE rooms SET players = ?, updated_at = ? WHERE code = ?")
+            .bind(remaining.length, now, meta.roomCode)
+            .run();
+        }
+      } catch {}
+    }
     if (remaining.length === 0) {
       meta.status = "active";
       if (typeof this.ctx.storage.setAlarm === "function") {
