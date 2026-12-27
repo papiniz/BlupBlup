@@ -54,7 +54,7 @@ constexpr Skin skins[] = {
     {"phantom", "oni-phantom", "oni-phantom", "", ".wav", 1, .65f},
     {"phantom", "ayakashi-phantom", "ayakashi-phantom", "fire", ".wav", 1, .65f, 5}, // ayakashi-phantom-v1 (PR 43)
     {"phantom", "mystbloom-phantom", "mystbloom-phantom", "fire", ".mp3", 1, .65f, 5},
-    {"ghost", "phaseguard-ghost", "phaseguard-ghost", "fire", ".wav", .8f, .65f, 5},
+    {"ghost", "phaseguard-ghost", "phaseguard-ghost", "fire", "", .8f, .65f, 5},
     {"sheriff", "arcane-sheriff", "arcane-sheriff-kills", "", ".mp3", 1, .65f},
     {"sheriff", "singularity-sheriff", "singularity-sheriff", "fire", ".mp3", 1, .65f},
     {"sheriff", "kuronami-sheriff-", "kuronami-sheriff", "fire", ".mp3", .8f, .65f, 5, "kuronami-vandal-white"},

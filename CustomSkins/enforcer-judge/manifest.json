@@ -8,12 +8,12 @@
   "swatch": "#ef4444",
   "files": {
     "viewmodel/enforcer-judge.pack": {
-      "bytes": 2484698,
-      "sha256": "3572066a5dcc5c3f04da16d1247941d1e285cabc40de5d13c716cc0ef8bfbe7e"
+      "bytes": 8033024,
+      "sha256": "61e968959eccd4f2280ef9b9804b1a40d39fc5b21c6b183d701566e3206d969b"
     },
     "ui/thumbnail.png": {
-      "bytes": 14134,
-      "sha256": "df27691a2d4412538ba5fe13c56fafda3ab29c0c2d898195419f659c857984a1"
+      "bytes": 271016,
+      "sha256": "9391611036a08c275a782b9941c977853dafcc734f3456ef5c13ee0a11c92db1"
     }
   }
 }

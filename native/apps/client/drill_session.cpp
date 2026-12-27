@@ -305,6 +305,20 @@ std::optional<DrillLoadout::Selection> DrillLoadout::buy(const std::string& weap
     return Selection{slot, weapon, slots_[slot].state, rules_.ready_seconds(slot, *definition)};
 }
 
+void DrillLoadout::refill_all()
+{
+    for (auto& slot : slots_) {
+        if (slot.weapon.empty()) continue;
+        try {
+            const auto& def = weapons_->weapon(slot.weapon);
+            const auto prev_naru = slot.state.naru;
+            slot.state = equip_weapon(def);
+            slot.state.naru = prev_naru;
+        } catch (const std::exception&) {
+        }
+    }
+}
+
 DrillShotEffects::DrillShotEffects() : clear_epoch_(next_effects_epoch.fetch_add(1)) {}
 
 void DrillShotEffects::configure(const nlohmann::json& headshot)
@@ -1323,6 +1337,7 @@ void DrillSession::apply_input(const av::InputSample& sample, const PlayerSettin
     intent_.fire = pressed("fire");
     intent_.inspectHeld = pressed("inspect");
     intent_.glide = binds.contains("glide") ? pressed("glide") : pressed("jump");
+    intent_.useHeld = pressed("use") || (binds.contains("equipSpike") && pressed("equipSpike"));
     jump_held_ = pressed("jump") || av::physical_key_down(VK_SPACE);
     intent_.ability1Held = pressed("ability1");
 }
@@ -3100,6 +3115,10 @@ void DrillSession::pvp_respawn_at(av::sim::Vec3 pos, double yaw_rad)
 
 void DrillSession::sync_bot_match_spawn()
 {
+    if (round_.consume_bot_match_round_reset()) {
+        loadout_.refill_all();
+        previous_weapon_ = round_.weapon_state();
+    }
     av::sim::Vec3 pos{};
     double yaw_rad = 0.0;
     if (!round_.consume_bot_match_spawn(pos, yaw_rad)) return;

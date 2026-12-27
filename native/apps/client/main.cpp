@@ -264,6 +264,8 @@ Options parse(int argc, wchar_t** argv)
             std::size_t used{};
             result.owner_hwnd = static_cast<std::uintptr_t>(std::stoull(value, &used, 0));
             if (used != value.size()) throw std::runtime_error("--owner-hwnd expects a number");
+        } else if (flag == L"--plugin") {
+            result.plugin_dll = std::filesystem::path(arg());
         } else {
             throw std::runtime_error("Unknown command line option");
         }

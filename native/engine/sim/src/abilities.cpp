@@ -1098,6 +1098,7 @@ void step_reyna(AbilityState& state, const AbilityRules& rules, std::int64_t tic
             state.reHealActive = true;
             state.reHealPos = orb.position;
             state.reHealUntil = tick + reyna_ticks(r.devourSeconds);
+            state.reRecoveryUntil = tick + reyna_ticks(std::max(0.32, r.dismissRecoverySeconds));
             state.reHealLostAt = -1;
             events.push_back({AbilityEventType::start, AbilitySlot::q, static_cast<int>(orb.id),
                               "devour"});

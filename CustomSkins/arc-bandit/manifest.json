@@ -8,12 +8,12 @@
   "swatch": "#eab308",
   "files": {
     "viewmodel/arc-bandit.pack": {
-      "bytes": 2344665,
-      "sha256": "2885888c6a6811e501504399ec322562e10664373406ad92175e5e923abdb00c"
+      "bytes": 58477101,
+      "sha256": "c816b3bf41a9a56179293e9f3063e3ecbcbf13be32e3242fae385fde3af2f640"
     },
     "ui/thumbnail.png": {
-      "bytes": 21675,
-      "sha256": "8d85ead85715193fdd2603e248a5e96b984b663c506106ffe9d7f72a5f078437"
+      "bytes": 345547,
+      "sha256": "bcc84cb6847f250fa5a1ddadf38faf78badf7056bd0a931128adcc314696bbe6"
     }
   }
 }

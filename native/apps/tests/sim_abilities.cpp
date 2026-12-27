@@ -754,8 +754,9 @@ TEST_CASE("DrillRound Reyna kill spawns orb, Dismiss blocks fire and queues weap
     file.doc.rules.playerMovable = true;
     SceneBlock floor;
     floor.position = {0, -0.5, 0};
-    floor.size = {40, 1, 40};
+    floor.size = {300, 1, 300};
     floor.collidable = true;
+    floor.bulletCollidable = true;
     file.doc.blocks.push_back(floor);
     file.doc.playerSpawn.position = {0, 0, 0};
     SceneActor bot;
@@ -822,8 +823,9 @@ TEST_CASE("DrillRound Iso Double Tap spawns orb, skips orb-only shot in hit rate
     file.doc.rules.playerMovable = true;
     SceneBlock floor;
     floor.position = {0, -0.5, 0};
-    floor.size = {40, 1, 40};
+    floor.size = {300, 1, 300};
     floor.collidable = true;
+    floor.bulletCollidable = true;
     file.doc.blocks.push_back(floor);
     file.doc.playerSpawn.position = {0, 0, 0};
     SceneActor bot;
@@ -896,8 +898,9 @@ TEST_CASE("DrillRound Raze Showstopper rocket kills bot with splash damage")
     file.doc.rules.playerMovable = true;
     SceneBlock floor;
     floor.position = {0, -0.5, 0};
-    floor.size = {40, 1, 40};
+    floor.size = {300, 1, 300};
     floor.collidable = true;
+    floor.bulletCollidable = true;
     file.doc.blocks.push_back(floor);
     file.doc.playerSpawn.position = {0, 0, 0};
     SceneActor bot;
@@ -955,8 +958,9 @@ TEST_CASE("DrillRound Auto trades spawns bots on idle and after kill")
     file.doc.rules.extras["p"] = "normal";
     SceneBlock floor;
     floor.position = {0, -0.5, 0};
-    floor.size = {40, 1, 40};
+    floor.size = {300, 1, 300};
     floor.collidable = true;
+    floor.bulletCollidable = true;
     file.doc.blocks.push_back(floor);
     file.doc.playerSpawn.position = {0, 0, 0};
 
@@ -1039,8 +1043,9 @@ TEST_CASE("DrillRound Hold dot pauses timer and spawns until held, then turns gr
     };
     SceneBlock floor;
     floor.position = {0, -0.5, 0};
-    floor.size = {40, 1, 40};
+    floor.size = {300, 1, 300};
     floor.collidable = true;
+    floor.bulletCollidable = true;
     file.doc.blocks.push_back(floor);
     file.doc.playerSpawn.position = {0, 0, 0};
 
@@ -1103,8 +1108,9 @@ TEST_CASE("DrillRound Copycat Reyna Dismiss, Iso shield, and Raze rocket")
     file.doc.rules.weapon = "vandal";
     SceneBlock floor;
     floor.position = {0, -0.5, 0};
-    floor.size = {40, 1, 40};
+    floor.size = {300, 1, 300};
     floor.collidable = true;
+    floor.bulletCollidable = true;
     file.doc.blocks.push_back(floor);
     file.doc.playerSpawn.position = {0, 0, 0};
 
@@ -1201,8 +1207,9 @@ TEST_CASE("DrillRound Special drills: playerAgent, safeSpawn, isoDuel shield/tim
 
     SceneBlock floor;
     floor.position = {0, -0.5, 0};
-    floor.size = {40, 1, 40};
+    floor.size = {300, 1, 300};
     floor.collidable = true;
+    floor.bulletCollidable = true;
     file.doc.blocks.push_back(floor);
     file.doc.playerSpawn.position = {0, 0, 0};
 
@@ -1347,4 +1354,76 @@ TEST_CASE("Tour de Force has a 2.5x and a 5x scope")
     DrillInput z2; z2.zoom = 2; round.step(z2); idle(40);
     CHECK(round.weapon_state().zoomLevel == 2);
     CHECK(round.weapon_state().zoomMagnification == doctest::Approx(5));
+}
+
+TEST_CASE("Reyna Devour blocks firing during cast recovery")
+{
+    const auto rules = loaded_rules();
+    AbilityState state;
+    state.agent = AgentId::reyna;
+    state.enabled = true;
+    state.reCharges = rules.reyna.devourCharges;
+    std::vector<AbilityEvent> events;
+    reyna_on_kill(state, rules, 7, {0, 0, -10}, 1, events);
+    double hp = 50.0;
+    step_reyna(state, rules, 2, true, false, {0, 1.6, 0}, nullptr, hp, events);
+    CHECK(reyna_fire_blocked(state, rules, 2));
+    CHECK(reyna_fire_blocked(state, rules, 10));
+    step_reyna(state, rules, 120, false, false, {0, 1.6, 0}, nullptr, hp, events);
+    CHECK_FALSE(reyna_fire_blocked(state, rules, 120));
+}
+
+TEST_CASE("BotMatch forces crouch + fire lock during Spike plant and signals round ammo reset")
+{
+    DrillFile file;
+    file.doc.rules.duration = 60;
+    file.doc.rules.weapon = "vandal";
+    file.doc.rules.playerMovable = true;
+    SceneBlock floor;
+    floor.position = {0, -0.5, 0};
+    floor.size = {300, 1, 300};
+    floor.collidable = true;
+    floor.bulletCollidable = true;
+    file.doc.blocks.push_back(floor);
+    file.doc.playerSpawn.position = {0, 0, 0};
+
+    test::DrillResources resources;
+    test::DrillWorld world = test::drill_world(
+        file.doc, resources.movement.capsule().walkableNormal);
+    DrillRound round(file, test::rules, resources.bodies, resources.movement,
+                     resources.weapons, world.collision, world.projectiles);
+
+    BotMatchConfig cfg;
+    cfg.enabled = true;
+    cfg.botCount = 1;
+    cfg.mode = 0; // CS Spike Mode
+    cfg.botsPlantSpike = false;
+    cfg.teleportOnRoundStart = false;
+    round.set_bot_match(cfg);
+    round.step(DrillInput{});
+    CHECK(round.consume_bot_match_round_reset());
+    CHECK_FALSE(round.consume_bot_match_round_reset());
+
+    // Move to siteA and fire shots first, then hold plant/use + fire -> must crouch & block fire
+    const auto st = round.bot_match_status();
+    round.pvp_respawn_at(st.siteAPos, 0.0);
+    round.step(DrillInput{});
+    DrillInput shootOnly;
+    shootOnly.fire = true;
+    round.step(shootOnly);
+    const auto shotsBeforePlant = round.result().shots;
+    CHECK(shotsBeforePlant == 1);
+
+    DrillInput plantAndFire;
+    plantAndFire.fire = true;
+    plantAndFire.movement.crouch = false;
+    plantAndFire.assist.defuseHeld = true;
+    for (int i = 0; i < 20; ++i) {
+        round.step(plantAndFire);
+    }
+    const auto bmNow = round.bot_match_status();
+    CHECK(bmNow.planting);
+    CHECK(round.player().crouchAmount > 0.5);
+    CHECK(round.abilities().fireBlocked);
+    CHECK(round.result().shots == shotsBeforePlant);
 }

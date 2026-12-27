@@ -8,12 +8,12 @@
   "swatch": "#f43f5e",
   "files": {
     "viewmodel/apex-outlaw.pack": {
-      "bytes": 3012680,
-      "sha256": "ca089ec1c081c24747ebc94c77b92d10496910c82a2fb8d02e56d053d8ed76ef"
+      "bytes": 11166879,
+      "sha256": "a758f7269f10f62b9074b6b33d68edddad3bce80a0e60a707a2907a0fde39093"
     },
     "ui/thumbnail.png": {
-      "bytes": 13970,
-      "sha256": "5341975e7a2b2301aded7a18bc455e32ff49f2ff103490552873d1a303d5ce3d"
+      "bytes": 205304,
+      "sha256": "97d6639e3b4924512857e482207f204842e743c36a1b4c38d15693e2c2260ddb"
     }
   }
 }

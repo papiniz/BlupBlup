@@ -76,6 +76,7 @@ contextBridge.exposeInMainWorld("__aimDesktop", {
     quit: () => ipcRenderer.send("aim:native:cmd", "quit-round"),
     // restart-inplace-v1: native rebuilds the round itself (same drill, new seed), no quit + reload.
     restart: () => ipcRenderer.send("aim:native:cmd", "restart"),
+    botMatch: (cfg) => ipcRenderer.send("aim:native:cmd", "bot-match", cfg),
     // replay-inplace-v1: Play again after a result, same drill, current settings.
     replay: (storage) => ipcRenderer.send("aim:native:cmd", "replay", storage),
     // handback-paint-v1: the results screen has painted; the native window may hide now.
@@ -221,6 +222,12 @@ contextBridge.exposeInMainWorld("__aimDesktop", {
     leaderboard: () => ipcRenderer.invoke("blup:idm:leaderboard"),
     join: (cfg) => ipcRenderer.invoke("blup:idm:join", cfg),
     leave: () => ipcRenderer.invoke("blup:idm:leave"),
+  },
+  blupPlugin: {
+    get: () => ipcRenderer.invoke("aim:blup:plugin:get"),
+    choose: () => ipcRenderer.invoke("aim:blup:plugin:choose", dialogLocale()),
+    setEnabled: (on) => ipcRenderer.invoke("aim:blup:plugin:setEnabled", on === true),
+    clear: () => ipcRenderer.invoke("aim:blup:plugin:clear"),
   },
 });
 

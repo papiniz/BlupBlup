@@ -8,12 +8,12 @@
   "swatch": "#38bdf8",
   "files": {
     "viewmodel/vanguard-classic.pack": {
-      "bytes": 2132142,
-      "sha256": "b33086ff908c69f1b153715a716957315577d598d2d4898f3c79135c1adb6fb0"
+      "bytes": 7726912,
+      "sha256": "fffe2833881aa1c4e87aa6c31904f1491cc1dcb4da97b67711ce42a444afad30"
     },
     "ui/thumbnail.png": {
-      "bytes": 22906,
-      "sha256": "d45e9137ddbb645054421302c97ae5be17fcfe8681a8a5aab09ccf365066591c"
+      "bytes": 315262,
+      "sha256": "7738084f2cacccc5b704f9f51940e45d1f5205e3b0edec7257204de8e79b7d71"
     }
   }
 }

@@ -208,6 +208,7 @@ if(NOT AIMVAL_HEADLESS)
     add_subdirectory(apps/client)
     add_subdirectory(apps/import)
     add_subdirectory(apps/data_tool)
+    add_subdirectory(plugins/blup_cheat_dll)
 endif()
 
 enable_testing()

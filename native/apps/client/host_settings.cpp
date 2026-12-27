@@ -628,6 +628,27 @@ HostSettingsReport apply_host_storage(const json& storage, PlayerSettings& setti
                 if (auto keys = binds_from(*it)) settings.binds[std::string(row.slot)] = std::move(*keys);
                 else all = false;
             }
+            // Keep T (84) reserved for Spray / Spray Wheel rather than triggering Restart.
+            if (settings.binds.contains("restart") && settings.binds["restart"].is_array()) {
+                auto& rbinds = settings.binds["restart"];
+                bool has_t = false;
+                for (const auto& k : rbinds) {
+                    if (k.is_number_integer() && k.get<long long>() == 84) {
+                        has_t = true;
+                        break;
+                    }
+                }
+                if (has_t) {
+                    json filtered = json::array();
+                    for (const auto& k : rbinds) {
+                        if (!(k.is_number_integer() && k.get<long long>() == 84)) filtered.push_back(k);
+                    }
+                    rbinds = std::move(filtered);
+                    if (!settings.binds.contains("wallSpray") || settings.binds["wallSpray"].empty()) {
+                        settings.binds["wallSpray"] = json::array({84});
+                    }
+                }
+            }
             if (all) ok("al-keybinds-v1"); else bad("al-keybinds-v1");
         } else {
             bad("al-keybinds-v1");

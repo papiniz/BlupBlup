@@ -44,7 +44,7 @@ target_sources(aimval PRIVATE loadout_rules.cpp)
 target_link_libraries(aimval PRIVATE windowscodecs ole32 d3dcompiler)
 
 find_package(imgui CONFIG REQUIRED)
-target_sources(aimval PRIVATE overlay.cpp cheat_menu.cpp mp_net.cpp)
+target_sources(aimval PRIVATE overlay.cpp plugin_host.cpp mp_net.cpp)
 target_compile_definitions(aimval PRIVATE "$<$<CONFIG:Debug>:AV_DEV_OVERLAY>")
 # native-ui-removed-v1: menus.cpp is only session state now; the engine's own screens are gone.
 target_sources(aimval PRIVATE menus.cpp)
@@ -66,6 +66,7 @@ target_link_libraries(av_player_settings PRIVATE unofficial::sqlite3::sqlite3 bc
 target_link_libraries(aimval PRIVATE imgui::imgui av_player_settings comctl32 comdlg32 ws2_32 iphlpapi)
 
 add_custom_target(aimval_data
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_FILE_DIR:aimval>/data/overrides/ui/killbanner"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/data"
         "$<TARGET_FILE_DIR:aimval>/data"
     VERBATIM

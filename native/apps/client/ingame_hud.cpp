@@ -2746,7 +2746,7 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
                 text.draw(key_px, {kx + 7.f * u, py + 3.f * u}, IM_COL32_WHITE, ab.key, 0.f, true);
             }
             if (agent_idx == 3 && data.reyna_orbs > 0) {
-                const auto orb_txt = std::format("{} SOUL ORB{} Â· {:.1f}s",
+                const auto orb_txt = std::format("{} SOUL ORB{} \xC2\xB7 {:.1f}s",
                     data.reyna_orbs, data.reyna_orbs == 1 ? "" : "S", data.reyna_soonest_orb);
                 const float ow = text.width(13.f * u, orb_txt);
                 text.draw(13.f * u, {cx - ow * .5f, top - 24.f * u},
@@ -2789,6 +2789,7 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
         }
     }
 
+    if (data.spray_wheel.open) draw_spray_wheel(dl, W, H, data.spray_wheel);
     if (data.buy_menu) draw_buy_menu(dl, W, H, *data.buy_menu);
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
@@ -2900,6 +2901,92 @@ std::vector<std::string> buy_wrap(const WebText& text, float size, std::string_v
 }
 
 } // namespace
+
+const IngameHud::Sprite* IngameHud::spray_sprite_for(std::string_view raw_id)
+{
+    std::string id;
+    for (unsigned char ch : raw_id) {
+        if (std::isalnum(ch) || ch == '-' || ch == '_') id.push_back(static_cast<char>(std::tolower(ch)));
+    }
+    if (id.empty()) id = "cheatglobal";
+    if (const auto it = spray_sprites_.find(id); it != spray_sprites_.end()) {
+        return it->second.view ? &it->second : nullptr;
+    }
+    Sprite sp{};
+    const auto png = std::filesystem::path("aim-sprays/memes") / (id + ".png");
+    const auto jpg = std::filesystem::path("aim-sprays/memes") / (id + ".jpg");
+    if (!load_sprite(png, sp)) (void)load_sprite(jpg, sp);
+    auto [it, _] = spray_sprites_.emplace(id, std::move(sp));
+    return it->second.view ? &it->second : nullptr;
+}
+
+void IngameHud::draw_spray_wheel(ImDrawList* dl, float width, float height, const IngameHudData::HudSprayWheel& wheel)
+{
+    if (!dl || width <= 1.f || height <= 1.f) return;
+    const float u = height / 1080.f;
+    const float cx = width * 0.5f;
+    const float cy = height * 0.5f;
+    const float inner_r = 44.f * u;
+    const float outer_r = 168.f * u;
+    const std::array<float, 4> angles{
+        -std::numbers::pi_v<float> * 0.5f,
+        0.f,
+        std::numbers::pi_v<float> * 0.5f,
+        std::numbers::pi_v<float>
+    };
+    const float half_span = std::numbers::pi_v<float> * 0.25f;
+    dl->AddCircleFilled({cx, cy}, outer_r + 6.f * u, IM_COL32(8, 12, 18, 195), 48);
+    dl->AddCircle({cx, cy}, outer_r + 6.f * u, IM_COL32(148, 163, 184, 95), 48, std::max(1.2f, 1.5f * u));
+
+    for (int i = 0; i < 4; ++i) {
+        const bool sel = (wheel.selected_slot == i);
+        const float a0 = angles[static_cast<std::size_t>(i)] - half_span + 0.03f;
+        const float a1 = angles[static_cast<std::size_t>(i)] + half_span - 0.03f;
+        constexpr int kSteps = 14;
+        std::vector<ImVec2> poly;
+        poly.reserve(kSteps * 2 + 2);
+        for (int s = 0; s <= kSteps; ++s) {
+            const float a = a0 + (a1 - a0) * (static_cast<float>(s) / static_cast<float>(kSteps));
+            poly.push_back({cx + std::cos(a) * outer_r, cy + std::sin(a) * outer_r});
+        }
+        for (int s = kSteps; s >= 0; --s) {
+            const float a = a0 + (a1 - a0) * (static_cast<float>(s) / static_cast<float>(kSteps));
+            poly.push_back({cx + std::cos(a) * inner_r, cy + std::sin(a) * inner_r});
+        }
+        dl->AddConvexPolyFilled(poly.data(), static_cast<int>(poly.size()),
+                                sel ? IM_COL32(14, 116, 178, 190) : IM_COL32(18, 25, 38, 185));
+        dl->AddPolyline(poly.data(), static_cast<int>(poly.size()),
+                        sel ? IM_COL32(56, 189, 248, 250) : IM_COL32(71, 85, 105, 120),
+                        ImDrawFlags_Closed, sel ? 2.2f * u : 1.2f * u);
+
+        const float mid_a = angles[static_cast<std::size_t>(i)];
+        const float icon_r = (inner_r + outer_r) * 0.5f;
+        const float ix = cx + std::cos(mid_a) * icon_r;
+        const float iy = cy + std::sin(mid_a) * icon_r;
+        const float sz = (sel ? 62.f : 54.f) * u;
+        if (const auto* sp = spray_sprite_for(wheel.slot_ids[static_cast<std::size_t>(i)])) {
+            dl->AddImage(reinterpret_cast<ImTextureID>(sp->view.Get()),
+                         {ix - sz * 0.5f, iy - sz * 0.5f},
+                         {ix + sz * 0.5f, iy + sz * 0.5f});
+        }
+    }
+    dl->AddCircleFilled({cx, cy}, inner_r - 3.f * u, IM_COL32(10, 15, 24, 235), 32);
+    dl->AddCircle({cx, cy}, inner_r - 3.f * u, IM_COL32(56, 189, 248, 160), 32, 1.5f * u);
+    const float px = cx + std::clamp(wheel.cursor_x, -1.f, 1.f) * (inner_r * 0.65f);
+    const float py = cy + std::clamp(wheel.cursor_y, -1.f, 1.f) * (inner_r * 0.65f);
+    dl->AddCircleFilled({px, py}, 5.f * u, IM_COL32(56, 189, 248, 240), 16);
+
+    ImFont* font = font_med_ ? font_med_ : (font_small_ ? font_small_ : ImGui::GetFont());
+    if (font) {
+        const auto& active_id = wheel.slot_ids[static_cast<std::size_t>(std::clamp(wheel.selected_slot, 0, 3))];
+        const float fs = 14.f * u;
+        const ImVec2 sz = font->CalcTextSizeA(fs, FLT_MAX, 0.f, active_id.c_str());
+        dl->AddText(font, fs, {cx - sz.x * 0.5f + 1.f, cy + outer_r + 14.f * u + 1.f},
+                    IM_COL32(0, 0, 0, 210), active_id.c_str());
+        dl->AddText(font, fs, {cx - sz.x * 0.5f, cy + outer_r + 14.f * u},
+                    IM_COL32(224, 242, 254, 255), active_id.c_str());
+    }
+}
 
 const std::vector<BuyMenuTile>& buy_menu_tiles()
 {

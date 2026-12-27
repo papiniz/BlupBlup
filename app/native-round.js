@@ -19,7 +19,7 @@ const UPSTREAM = (PACKAGED ? process.resourcesPath : path.resolve(__dirname, "..
 const NL = "\n";
 const BIG_VALUE = 20000; // localStorage values longer than this (history, caches) are not settings
 
-function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
+function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPluginConfig }) {
   // run-replay-v1 (16 Dec 2026): the engine writes each finished round's inputs here (runFile in "result");
   // main.js uploads a top-10 one. A "watch" load plays a downloaded run back instead of the player.
   const RUN_DIR = path.join(app.getPath("userData"), "runs");
@@ -199,6 +199,12 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
       if (engine !== e) return;
       const hwnd = win.getNativeWindowHandle().readBigUInt64LE(0).toString();
       const args = ["--host-pipe", pipeName, "--owner-hwnd", hwnd, "--app-id", appId];
+      try {
+        const pluginCfg = typeof getPluginConfig === "function" ? getPluginConfig() : null;
+        if (pluginCfg?.enabled && typeof pluginCfg.dllPath === "string" && pluginCfg.dllPath && fs.existsSync(pluginCfg.dllPath)) {
+          args.push("--plugin", pluginCfg.dllPath);
+        }
+      } catch {}
       log(`spawn ${args.join(" ")}`);
       try {
         e.child = (mac ? mac.spawnEngine : spawn)(EXE, args, {
@@ -396,6 +402,22 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
     // live-settings-v1: resume carries the current settings, so pause-menu changes apply without a restart.
     if ((type === "resume" || type === "replay") && storage && typeof storage === "object") send({ type, storage: withLock(settingsOf(storage)) });
     else if (type === "start" || type === "resume" || type === "quit-round" || type === "handback" || type === "restart") send({ type });
+    else if (type === "bot-match" && storage && typeof storage === "object") {
+      send({
+        type: "bot-match",
+        enabled: !!storage.enabled,
+        mode: Number.isInteger(storage.mode) ? storage.mode : 0,
+        botCount: Number.isInteger(storage.botCount) ? storage.botCount : 5,
+        rankIndex: Number.isInteger(storage.rankIndex) ? storage.rankIndex : 5,
+        targetSite: Number.isInteger(storage.targetSite) ? storage.targetSite : 0,
+        weaponMode: Number.isInteger(storage.weaponMode) ? storage.weaponMode : 0,
+        moveSpeedScale: Number.isFinite(Number(storage.moveSpeedScale)) ? Number(storage.moveSpeedScale) : 1.0,
+        spikeFuseSeconds: Number.isFinite(Number(storage.spikeFuseSeconds)) ? Number(storage.spikeFuseSeconds) : 45.0,
+        botsPlantSpike: storage.botsPlantSpike !== false,
+        teleportOnRoundStart: storage.teleportOnRoundStart !== false,
+        restart: !!storage.restart,
+      });
+    }
     // replay-controls-v1: Watch controls from the page ({ seek: seconds, speed, paused }).
     else if (type === "watch-control" && watching && storage && typeof storage === "object") {
       const c = { type };
@@ -417,6 +439,9 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId }) {
     // The next warm/load starts it with the new list, even after multiple edits.
     skinsChanged() {
       if (engine && !inRound) stop("Collection changed");
+    },
+    pluginChanged() {
+      if (engine && !inRound) stop("Plugin configuration changed");
     },
     runDir: RUN_DIR,
     lastRun: (code) => { const r = lastRuns.get(code); return r && Date.now() - r.at < 15 * 60000 ? r.file : null; },

@@ -21,8 +21,7 @@ class Latency;
 
 namespace aimval {
 
-struct EspFrameData;
-class CheatStore;
+struct MatchSiteMarkers;
 class MpBridge;
 
 // port: app/site/aim-ui/frame-metrics.mjs:1-34 @91eb5be. Render completion
@@ -185,8 +184,7 @@ public:
               double frame_ms, std::int64_t dx, std::int64_t dy,
               const OverlayNetworkStats& network, std::optional<float> damage_angle = {},
               int frame_meter = 1, float minimap_bottom = 0.f,
-              const EspFrameData* esp = nullptr, CheatStore* cheat_store = nullptr,
-              MpBridge* mp_bridge = nullptr);
+              const MatchSiteMarkers* site_markers = nullptr);
 
     // meter-resume-v1: start a fresh FPS window at the next drawn frame (any thread). Without it the
     // first frame after a pause counted the whole pause as one frame and pulled the FPS down for 1 s.

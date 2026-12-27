@@ -195,13 +195,31 @@
     { id: "evil-kermit", name: "Evil Kermit" },
     { id: "expanding-brain", name: "Expanding Brain" },
   ];
-  const equippedSpray = () => {
+  const DEFAULT_SPRAY_SLOTS = ["cheatglobal", "cat-stare", "surprised-pikachu", "this-is-fine"];
+  const validSprayId = (id) => (MEME_SPRAYS.some((s) => s.id === id) ? id : "cheatglobal");
+  const equippedSpraySlots = () => {
     try {
-      const v = localStorage.getItem("es-wall-spray");
-      if (MEME_SPRAYS.some((s) => s.id === v)) return v;
+      const raw = localStorage.getItem("es-wall-sprays");
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length === 4) return arr.map(validSprayId);
+      }
+      const single = localStorage.getItem("es-wall-spray");
+      if (single && MEME_SPRAYS.some((s) => s.id === single)) {
+        return [single, ...DEFAULT_SPRAY_SLOTS.filter((x) => x !== single)].slice(0, 4);
+      }
     } catch {}
-    return "cat-stare";
+    return DEFAULT_SPRAY_SLOTS.slice();
   };
+  const saveSpraySlots = (slots, activeIdx = 0) => {
+    const clean = slots.slice(0, 4).map(validSprayId);
+    try {
+      localStorage.setItem("es-wall-sprays", JSON.stringify(clean));
+      localStorage.setItem("es-wall-spray", clean[Math.max(0, Math.min(3, activeIdx))] || clean[0]);
+    } catch {}
+    dispatchEvent(new CustomEvent("aim-spray-change", { detail: { id: clean[0], slots: clean } }));
+  };
+  const equippedSpray = () => equippedSpraySlots()[0];
   WEAPONS.sort((a, b) => weaponOrder.indexOf(a.id) - weaponOrder.indexOf(b.id));
   const stock = new Map(WEAPONS.map(w=>[w.id,w.skins.slice()]));
   const store = window.__aimDesktop?.skins;
@@ -409,7 +427,7 @@
   }
 
   let page = null, tabButton = null, deactivated = null;
-  const state = { weapon: "vandal", preview: null };
+  const state = { weapon: "vandal", preview: null, spraySlot: 0 };
 
   let pauseDialog = null, pauseButton = null, busy = false;
   const engine = () => window.__aimDrillPreparation?.engine;
@@ -559,25 +577,40 @@
     }
     if (state.weapon === "sprays") {
       if (page.dataset.view === "buddies") window.__aimBuddyPanel?.dispose();
-      const eq = equippedSpray();
+      const slots = equippedSpraySlots();
+      const activeSlot = Math.max(0, Math.min(3, state.spraySlot || 0));
+      const eq = slots[activeSlot];
       const cur = MEME_SPRAYS.find((s) => s.id === state.preview) || MEME_SPRAYS.find((s) => s.id === eq) || MEME_SPRAYS[0];
       state.preview = cur.id;
       const isOn = cur.id === eq;
+      const slotLabels = ["Üst (Slot 1)", "Sağ (Slot 2)", "Alt (Slot 3)", "Sol (Slot 4)"];
       page.dataset.view = "sprays";
       page.innerHTML = `
         ${backButton()}<div class="es-col-head"><span class="es-col-kicker">Koleksiyon</span><h1>Spreyler</h1>
-          <p>${MEME_SPRAYS.length} meme spreyi · Oyun içi sprey tuşuyla duvarlara ve köşelere bas</p></div>
-        <div class="es-col-stage"><img class="es-col-hero" style="width:52%;height:68%;object-fit:contain;border-radius:12px" alt="" src="/aim-sprays/memes/${cur.id}.png" decoding="async"></div>
+          <p>${MEME_SPRAYS.length} sprey · 4 slot seç (oyunda sprey tuşuna basılı tutunca Çark açılır · spreyler 20 sn sonra otomatik silinir)</p></div>
+        <div class="es-col-stage"><img class="es-col-hero" style="width:46%;height:60%;object-fit:contain;border-radius:12px" alt="" src="/aim-sprays/memes/${cur.id}.png" decoding="async"></div>
         <div class="es-col-info">
           <b>${cur.name}</b>
-          <small>${isOn ? "Kullanımda" : "Seçili değil"}</small>
-          <button type="button" class="es-col-equip${isOn ? " is-equipped" : ""}" data-spray-equip="${cur.id}" ${isOn ? "disabled" : ""}>${isOn ? "Kullanımda" : "Spreyi Seç"}</button>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 12px;">
+            ${slots.map((sid, idx) => {
+              const sm = MEME_SPRAYS.find((x) => x.id === sid) || MEME_SPRAYS[0];
+              const isSlotActive = idx === activeSlot;
+              return `<button type="button" data-spray-slot="${idx}" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 6px;border-radius:6px;background:${isSlotActive ? "rgba(56,189,248,0.16)" : "rgba(15,23,42,0.72)"};border:1px solid ${isSlotActive ? "#38bdf8" : "rgba(148,163,184,0.22)"};color:#e2e8f0;cursor:pointer;">
+                <img alt="" src="/aim-sprays/memes/${sm.id}.png" style="width:36px;height:36px;object-fit:contain;">
+                <span style="font-size:10px;font-weight:700;color:${isSlotActive ? "#7dd3fc" : "#94a3b8"};">${slotLabels[idx]}</span>
+              </button>`;
+            }).join("")}
+          </div>
+          <small>${isOn ? `${slotLabels[activeSlot]} içinde aktif` : `${slotLabels[activeSlot]} slotuna atanmaya hazır`}</small>
+          <button type="button" class="es-col-equip${isOn ? " is-equipped" : ""}" data-spray-equip="${cur.id}" ${isOn ? "disabled" : ""}>${isOn ? "Bu Slotta Aktif" : `${slotLabels[activeSlot]}'a Koy`}</button>
         </div>
         <div class="es-col-strip">
           ${tabRow("sprays")}
           <div class="es-col-rail"><button type="button" class="es-col-arrow is-prev" aria-label="Önceki spreyler">&#8249;</button><div class="es-col-row" data-weapon="sprays">${MEME_SPRAYS.map((s) => {
-            const sel = s.id === cur.id, onNow = s.id === eq;
-            return `<button type="button" class="es-col-tile${sel ? " is-on" : ""}${onNow ? " is-eq" : ""}" data-spray="${s.id}"><img alt="" draggable="false" loading="lazy" decoding="async" style="object-fit:contain" src="/aim-sprays/memes/${s.id}.png"><span>${s.name}</span></button>`;
+            const sel = s.id === cur.id;
+            const slotIdx = slots.indexOf(s.id);
+            const onNow = slotIdx >= 0;
+            return `<button type="button" class="es-col-tile${sel ? " is-on" : ""}${onNow ? " is-eq" : ""}" data-spray="${s.id}"><img alt="" draggable="false" loading="lazy" decoding="async" style="object-fit:contain" src="/aim-sprays/memes/${s.id}.png"><span>${s.name}</span>${onNow ? `<i>Slot ${slotIdx + 1}</i>` : ""}</button>`;
           }).join("")}</div><button type="button" class="es-col-arrow is-next" aria-label="Sonraki spreyler">&#8250;</button></div>
         </div>`;
       const row = page.querySelector(".es-col-row");
@@ -660,10 +693,17 @@
     if (t.classList.contains("es-round-back")) { close(); return; }
     if (t.dataset.weapon) { state.weapon = t.dataset.weapon; state.preview = null; render(); return; }
     if (state.weapon === "sprays") {
+      if (t.dataset.spraySlot !== undefined) {
+        state.spraySlot = Math.max(0, Math.min(3, Number(t.dataset.spraySlot) || 0));
+        render();
+        return;
+      }
       if (t.dataset.spray) { state.preview = t.dataset.spray; render(); return; }
       if (t.dataset.sprayEquip) {
-        try { localStorage.setItem("es-wall-spray", t.dataset.sprayEquip); } catch {}
-        dispatchEvent(new CustomEvent("aim-spray-change", { detail: { id: t.dataset.sprayEquip } }));
+        const slots = equippedSpraySlots();
+        const idx = Math.max(0, Math.min(3, state.spraySlot || 0));
+        slots[idx] = t.dataset.sprayEquip;
+        saveSpraySlots(slots, idx);
         render();
       }
       return;

@@ -8,12 +8,12 @@
   "swatch": "#10b981",
   "files": {
     "viewmodel/breaker-bucky.pack": {
-      "bytes": 2426228,
-      "sha256": "c97b44c0add27c3712b0a7e5a51ab8b77303f5ece9df6b8604ed3ead286bd9b1"
+      "bytes": 33872099,
+      "sha256": "3e3dd2bab9d947ed172320df396150ed88d4f8b899dc9395b71fe14fef8bad3b"
     },
     "ui/thumbnail.png": {
-      "bytes": 14371,
-      "sha256": "b6ac9f652532006449bc9171eb319ec37888f70d1496fe8fd3009f0db2729b2a"
+      "bytes": 265344,
+      "sha256": "a0dfcf3c059e698ba66ed5a821e5d1963ef00ac7966b87143fcc8e607c3c7e72"
     }
   }
 }

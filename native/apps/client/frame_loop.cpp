@@ -45,7 +45,8 @@
 #include "hang_watch.hpp"
 
 #include "overlay.hpp"
-#include "cheat_menu.hpp"
+#include "game_match_state.hpp"
+#include "plugin_host.hpp"
 #include "wall_spray.hpp"
 #include <commctrl.h>
 #include <tlhelp32.h> // dwm-focus-v1
@@ -176,7 +177,8 @@ struct Frame {
     unsigned visible_bots{};
     bool script_target{};
     OverlayNetworkStats network_stats;
-    EspFrameData esp;
+    MatchSiteMarkers site_markers;
+    bool hide_game_crosshair = false;
     bool no_flash = false;
     bool no_smoke = false;
     float aspect_override = 0.0f;
@@ -460,7 +462,13 @@ nlohmann::json run(const Options& options, const Settings& settings,
     av::D3D11Renderer renderer(window.handle(), options.stretched, fixed_size);
     auto& latency = latency_owner.emplace(renderer.device());
     Overlay overlay(renderer, settings.trace_frames, window.handle());
-    CheatStore cheat_store;
+    PluginHost::instance().set_render_env(window.handle(), renderer.device(), renderer.context());
+    if (options.plugin_dll) {
+        if (!PluginHost::instance().load_cli_plugin(*options.plugin_dll)) {
+            av::log(av::LogLevel::warning, "Plugin DLL failed to load");
+        }
+    }
+    BotMatchRuntimeConfig bm_cfg{};
     MpBridge mp_bridge;
     MpSession mp_session;
     std::vector<std::string> mp_cached_ips = mp_session.discover_local_ips();
@@ -492,23 +500,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
         init_st.local_ips = mp_cached_ips;
         mp_bridge.update_status(init_st);
     }
-    const std::filesystem::path cheat_cfg_path = default_cheat_config_path(options.settings_file);
-    cheat_store.mutate([&](CheatSettings& s) { (void)load_cheat_config(s, cheat_cfg_path); });
-    const auto sample_rainbow = [](float speed, float offset) -> std::array<float, 4> {
-        const float t = static_cast<float>(av::monotonic_ns()) / 1e9f;
-        const float h = std::fmod(std::max(0.0f, t * speed + offset), 1.0f) * 6.0f;
-        const int sector = static_cast<int>(h) % 6;
-        const float f = h - std::floor(h);
-        const float q = 1.0f - f;
-        switch (sector) {
-        case 0: return {1.0f, f, 0.0f, 1.0f};
-        case 1: return {q, 1.0f, 0.0f, 1.0f};
-        case 2: return {0.0f, 1.0f, f, 1.0f};
-        case 3: return {0.0f, q, 1.0f, 1.0f};
-        case 4: return {f, 0.0f, 1.0f, 1.0f};
-        default: return {1.0f, 0.0f, q, 1.0f};
-        }
-    };
     struct SubclassCtx {
         Overlay* overlay = nullptr;
         std::mutex chat_mutex;
@@ -520,6 +511,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
         HWND hwnd = nullptr;
         static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
             if (auto* ctx = reinterpret_cast<SubclassCtx*>(data)) {
+                (void)PluginHost::instance().dispatch_wndproc(w, m, wp, lp);
                 if (ctx->overlay) {
                     ctx->overlay->enqueue_window_message(m, static_cast<std::uintptr_t>(wp), static_cast<std::intptr_t>(lp));
                 }
@@ -546,21 +538,15 @@ nlohmann::json run(const Options& options, const Settings& settings,
         double created_s = 0.0;
     };
     bool chat_open = false;
+    bool chat_toggle_was_down = false;
+    bool plugin_captured_prev = false;
     std::string chat_draft;
     std::deque<LocalChatMsg> chat_messages;
     std::deque<double> chat_send_timestamps;
     double chat_muted_until_s = 0.0;
     double chat_server_mute_until_s = 0.0;
-    bool sandbox_modded_round = false;
-    KeybindRuntime cheat_kb_runtime;
-    CheatSettings::ResolvedBinds resolved_binds{};
-    double aa_spin_angle_deg = 0.0;
-    bool aa_jitter_flip = false;
-    float aa_frame_rel_yaw_rad = 0.0f;
-    float aa_frame_pitch_rad = 0.0f;
-    int aa_manual_override = 0; // 0 = pattern, 1 = left, 2 = right, 3 = back
-    std::uint32_t aa_rng_state = 0x13572468u;
-    std::uint64_t aa_last_ns = av::monotonic_ns();
+    BlupAssistOverride active_sdk_override{};
+    std::optional<av::sim::Vec3> plugin_tp_aim_point;
     std::optional<Menus> menus;
     if (options.use_menus) {
         menus.emplace(options.settings_file, *options.player, options.movement_ruleset);
@@ -788,6 +774,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
     int spectator_index = 0;
     bool spectator_cycle_was_down = false;
     bool spray_key_was_down = false;
+    std::array<std::string, 4> spray_slots{"cheatglobal", "cat-stare", "surprised-pikachu", "this-is-fine"};
+    int spray_selected_slot = 0;
+    bool spray_wheel_open = false;
+    std::uint64_t spray_key_down_ns = 0;
+    float spray_wheel_dx = 0.0f;
+    float spray_wheel_dy = 0.0f;
     std::optional<KillBanner> kill_banner;
     const CollectionCatalog catalog = CollectionCatalog::load(av::executable_folder() / "data");
     std::optional<IngameHud> ingame_hud;
@@ -978,8 +970,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
             scene_size = {w, h};
             static const av::sim::FlashRules empty_flash;
             std::optional<SpikeVisual> spike_vis;
-            if (frame.esp.bot_match.active && (frame.esp.bot_match.mode == 0 || frame.esp.bot_match.mode == 3)) {
-                const auto& bm = frame.esp.bot_match;
+            if (frame.site_markers.bot_match.active &&
+                (frame.site_markers.bot_match.mode == 0 || frame.site_markers.bot_match.mode == 3)) {
+                const auto& bm = frame.site_markers.bot_match;
                 if (bm.spikePlanted || bm.spikeDropped || bm.carrierBotId != 0 || bm.planting) {
                     spike_vis = SpikeVisual{
                         .position = bm.spikePos,
@@ -1341,55 +1334,13 @@ nlohmann::json run(const Options& options, const Settings& settings,
                                        draw_settings.flash_soft_luma, frame.blind.agent);
             }
         }
-        if (crosshair && !frame.combat_report && frame.fade == 0 && !frame.preview_shot) {
-            const auto xhair_cfg = cheat_store.snapshot();
+        if (crosshair && !frame.combat_report && frame.fade == 0 && !frame.preview_shot && !frame.hide_game_crosshair) {
             auto hud = frame.hud;
             hud.stretch = static_cast<float>(screen.stretch_x);
             hud.movement_error_px *= hud_h;
             hud.firing_error_px *= hud_h;
-            hud.hit = frame.esp.hitmarker_age >= 0.0f && frame.esp.hitmarker_age < 0.20f;
-            hud.hit_kill = frame.esp.hitmarker_kill && hud.hit;
-            if (xhair_cfg.xhair_follow_recoil || xhair_cfg.recoil_crosshair) {
-                hud.offset_x += std::clamp(-frame.esp.recoil_yaw_rad * 0.48f, -0.18f, 0.18f);
-                hud.offset_y += std::clamp(-frame.esp.recoil_pitch_rad * 0.65f, -0.18f, 0.18f);
-            }
-            if (xhair_cfg.xhair_override) {
-                const auto hex_ch = [](float v) {
-                    return std::clamp(static_cast<int>(std::lround(v * 255.0f)), 0, 255);
-                };
-                nlohmann::json xhair_profile = {
-                    {"colorIndex", 8},
-                    {"color", std::format("#{:02x}{:02x}{:02x}",
-                        hex_ch(xhair_cfg.xhair_color[0]),
-                        hex_ch(xhair_cfg.xhair_color[1]),
-                        hex_ch(xhair_cfg.xhair_color[2]))},
-                    {"innerLines", xhair_cfg.xhair_length > 0.05f && xhair_cfg.xhair_opacity > 0.01f},
-                    {"innerLength", xhair_cfg.xhair_length},
-                    {"innerThickness", xhair_cfg.xhair_thickness},
-                    {"innerOffset", xhair_cfg.xhair_gap},
-                    {"innerOpacity", xhair_cfg.xhair_opacity},
-                    {"innerMovementError", xhair_cfg.xhair_dynamic_move},
-                    {"innerFiringError", xhair_cfg.xhair_dynamic_fire},
-                    {"outerLines", false},
-                    {"tStyle", xhair_cfg.xhair_t_style},
-                    {"hitFlash", xhair_cfg.xhair_hit_flash},
-                    {"centerDot", xhair_cfg.xhair_dot},
-                    {"centerDotThickness", xhair_cfg.xhair_dot_size},
-                    {"centerDotOpacity", std::max(0.2f, xhair_cfg.xhair_opacity)},
-                    {"outlines", xhair_cfg.xhair_outlines},
-                    {"outlineThickness", xhair_cfg.xhair_outline_thickness},
-                    {"outlineOpacity", 0.7f},
-                    {"fadeWithFiringError", false},
-                    {"advancedOptions", true},
-                    {"sniperCenterDot", true},
-                    {"sniperDotThickness", xhair_cfg.xhair_sniper_dot_size},
-                };
-                crosshair->draw(renderer.context(), hud_target, hud_w,
-                                hud_h, xhair_profile, hud);
-            } else {
-                crosshair->draw(renderer.context(), hud_target, hud_w,
-                                hud_h, profile, hud);
-            }
+            crosshair->draw(renderer.context(), hud_target, hud_w,
+                            hud_h, profile, hud);
         }
         if (ingame_hud && frame.ingame_hud.active && frame.fade < 1 && !frame.preview_shot) {
             ingame_hud->draw(renderer.context(), hud_target, hud_w,
@@ -1419,7 +1370,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                      frame.ingame_hud.active && !frame.ingame_hud.blinded
                          ? 30.f + static_cast<float>(std::clamp(frame.ingame_hud.web_minimap.size, 140, 320))
                          : 0.f,
-                     &frame.esp, &cheat_store, &mp_bridge);
+                     &frame.site_markers);
         if (options.death_shot && !death_captured && frame.death_age) {
             if (std::getenv("AIMVAL_TEST_DEATH_SEQ")) {
                 static int seq_index = 0;
@@ -2190,7 +2141,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
             } else if (drill) {
                 if (auto file = drill->save_run(); !file.empty()) body["runFile"] = file;
             }
-            if (sandbox_modded_round || cheat_store.snapshot().any_gameplay_mod()) {
+            if (bm_cfg.bm_enabled || mp_session.mode() != MpMode::offline || idm_active ||
+                PluginHost::instance().has_plugins()) {
                 body["sandboxModded"] = true;
             }
             host->send("result", std::move(body));
@@ -2354,10 +2306,26 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     host_minimap.centered = d["minimapCentered"].get<bool>();
             }
         }
+        if (storage.is_object() && storage.contains("es-wall-sprays")) {
+            nlohmann::json arr;
+            if (storage["es-wall-sprays"].is_string()) {
+                arr = nlohmann::json::parse(storage["es-wall-sprays"].get<std::string>(), nullptr, false);
+            } else if (storage["es-wall-sprays"].is_array()) {
+                arr = storage["es-wall-sprays"];
+            }
+            if (arr.is_array()) {
+                for (std::size_t i = 0; i < 4 && i < arr.size(); ++i) {
+                    if (arr[i].is_string()) {
+                        const auto v = arr[i].get<std::string>();
+                        if (!v.empty()) spray_slots[i] = v;
+                    }
+                }
+            }
+        }
         if (storage.is_object() && storage.contains("es-wall-spray") && storage["es-wall-spray"].is_string()) {
             const auto sid = storage["es-wall-spray"].get<std::string>();
             if (!sid.empty()) {
-                cheat_store.mutate([&](CheatSettings& s) { s.wall_spray_id = sid; });
+                spray_slots[0] = sid;
             }
         }
     };
@@ -2644,10 +2612,10 @@ nlohmann::json run(const Options& options, const Settings& settings,
             return std::nullopt;
         };
         if (type == "restart") {
-            // T in the round: rebuild and play at once, like a reload.
-            if (host_phase != HostPhase::paused || !restart_hold || !drill ||
+            // Restart from ESC pause menu or optional hotkey: rebuild and play at once.
+            if (host_phase != HostPhase::paused || !drill ||
                 !host_round_drill.is_object()) {
-                return refuse("restart is only valid right after the restart bind");
+                return refuse("restart is only valid while paused in a round");
             }
             if (auto bad = prepare_inplace()) return refuse(*bad);
             host_inplace_restart = true;
@@ -2857,6 +2825,46 @@ nlohmann::json run(const Options& options, const Settings& settings,
             host_pause_reason = "escape";
             return MenuAction::resume;
         }
+        if (type == "bot-match") {
+            bm_cfg.bm_enabled = message->value("enabled", true);
+            bm_cfg.bm_mode = std::clamp(message->value("mode", bm_cfg.bm_mode), 0, 3);
+            bm_cfg.bm_bot_count = std::clamp(message->value("botCount", bm_cfg.bm_bot_count), 1, 10);
+            bm_cfg.bm_rank = std::clamp(message->value("rankIndex", bm_cfg.bm_rank), 0, 9);
+            bm_cfg.bm_site = std::clamp(message->value("targetSite", bm_cfg.bm_site), 0, 2);
+            bm_cfg.bm_weapon_mode = std::clamp(message->value("weaponMode", bm_cfg.bm_weapon_mode), 0, 4);
+            bm_cfg.bm_move_speed = std::clamp(
+                static_cast<float>(message->value("moveSpeedScale", static_cast<double>(bm_cfg.bm_move_speed))),
+                0.35f, 2.0f);
+            bm_cfg.bm_spike_fuse = std::clamp(
+                static_cast<float>(message->value("spikeFuseSeconds", static_cast<double>(bm_cfg.bm_spike_fuse))),
+                15.0f, 90.0f);
+            bm_cfg.bm_bots_plant = message->value("botsPlantSpike", bm_cfg.bm_bots_plant);
+            bm_cfg.bm_teleport_spawn = message->value("teleportOnRoundStart", bm_cfg.bm_teleport_spawn);
+            if (message->value("restart", false)) {
+                bm_cfg.bm_pending_restart = true;
+            }
+            if (drill && !drill->playback() && !idm_active && mp_session.mode() == MpMode::offline) {
+                av::sim::BotMatchConfig bm_now{};
+                bm_now.enabled = bm_cfg.bm_enabled;
+                bm_now.botCount = bm_cfg.bm_bot_count;
+                bm_now.rankIndex = bm_cfg.bm_rank;
+                bm_now.mode = bm_cfg.bm_mode;
+                bm_now.targetSite = bm_cfg.bm_site;
+                bm_now.weaponMode = bm_cfg.bm_weapon_mode;
+                bm_now.moveSpeedScale = static_cast<double>(bm_cfg.bm_move_speed);
+                bm_now.spikeFuseSeconds = static_cast<double>(bm_cfg.bm_spike_fuse);
+                bm_now.botsPlantSpike = bm_cfg.bm_bots_plant;
+                bm_now.teleportOnRoundStart = bm_cfg.bm_teleport_spawn;
+                drill->set_bot_match(bm_now);
+                bm_synced_round = &drill->round();
+                bm_synced_cfg = bm_now;
+                if (bm_cfg.bm_pending_restart) {
+                    bm_cfg.bm_pending_restart = false;
+                    if (bm_now.enabled) drill->restart_bot_match(true);
+                }
+            }
+            return MenuAction::none;
+        }
         if (type == "blup-launch") {
             const std::string kind = message->value("kind", std::string("5v5"));
             blup_active_map = message->value("map", std::string("ascent"));
@@ -2884,19 +2892,17 @@ nlohmann::json run(const Options& options, const Settings& settings,
             const int b_rank = std::clamp(message->value("rankIndex", 5), 0, 9);
             const int b_site = std::clamp(message->value("targetSite", 0), 0, 2);
             const int b_wep = std::clamp(message->value("weaponMode", 0), 0, 4);
-            cheat_store.mutate([&](CheatSettings& s) {
-                if (mp_host || mp_join || is_idm) {
-                    s.bm_enabled = false;
-                } else {
-                    s.bm_enabled = true;
-                    s.bm_mode = (kind == "5v5") ? 3 : (kind == "ffa") ? 2 : 0;
-                    s.bm_bot_count = b_count;
-                    s.bm_rank = b_rank;
-                    s.bm_site = b_site;
-                    s.bm_weapon_mode = b_wep;
-                    s.bm_pending_restart = true;
-                }
-            });
+            if (mp_host || mp_join || is_idm) {
+                bm_cfg.bm_enabled = false;
+            } else {
+                bm_cfg.bm_enabled = true;
+                bm_cfg.bm_mode = (kind == "5v5") ? 3 : (kind == "ffa") ? 2 : 0;
+                bm_cfg.bm_bot_count = b_count;
+                bm_cfg.bm_rank = b_rank;
+                bm_cfg.bm_site = b_site;
+                bm_cfg.bm_weapon_mode = b_wep;
+                bm_cfg.bm_pending_restart = true;
+            }
             mp_bridge.mutate_config([&](MpConfig& c) {
                 c.player_name = message->value("playerName", c.player_name);
                 c.join_ip = message->value("ip", c.join_ip);
@@ -3492,7 +3498,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     first_game_frame = true;
                     previous_frame_time = av::monotonic_ns();
                     round_started = previous_frame_time;
-                    sandbox_modded_round = false;
+                    active_sdk_override = {};
+                    plugin_tp_aim_point.reset();
                     wall_spray_renderer.clear(); // a new round starts without a spray
                     hurt_prev_health = -1.0;
                     hurt_prev_armor = -1.0;
@@ -3521,6 +3528,11 @@ nlohmann::json run(const Options& options, const Settings& settings,
                                     std::chrono::steady_clock::now() - host_load_started).count()},
                                 {"timings", host_timings}};
                         } else {
+                        const bool had_restart_hold = std::exchange(restart_hold, false);
+                        if (!had_restart_hold) {
+                            host_show(player_settings().display_mode);
+                            overlay.restart_meter();
+                        }
                         host_phase = HostPhase::playing;
                         host_had_focus = false;
                         host_shown_at = host_focus_asked_at = GetTickCount64(); // focus-return-v1
@@ -3597,83 +3609,15 @@ nlohmann::json run(const Options& options, const Settings& settings,
         frame.trace.record(FrameStep::drain);
         input.set_smooth_aim(player_settings().smooth_aim);
         input.set_buffered(player_settings().raw_input_buffer);
-        if (const auto cfg_act = cheat_store.take_config_action();
-            cfg_act == CheatStore::ConfigAction::save) {
-            (void)save_cheat_config(cheat_store.snapshot(), cheat_cfg_path);
-        } else if (cfg_act == CheatStore::ConfigAction::load) {
-            cheat_store.mutate([&](CheatSettings& s) { (void)load_cheat_config(s, cheat_cfg_path); });
+        const bool plugin_menu_open = PluginHost::instance().captures_input();
+        if (plugin_menu_open && !plugin_captured_prev) {
+            input.release_capture();
+        } else if (!plugin_menu_open && plugin_captured_prev) {
+            first_game_frame = true;
+            previous_frame_time = av::monotonic_ns();
         }
-        CheatSettings cheat_cfg = cheat_store.snapshot();
-        {
-            std::array<bool, 256> key_state{};
-            if (window.focused()) {
-                for (int vk = 1; vk < 255; ++vk) {
-                    key_state[static_cast<std::size_t>(vk)] = (GetAsyncKeyState(vk) & 0x8000) != 0;
-                }
-            }
-            cheat_kb_runtime.begin_frame(key_state);
-
-            const bool allow_hotkeys = window.focused() && !options.script && !options.play_test &&
-                !options.switch_test && !(drill && drill->playback());
-            const int menu_vk = (cheat_cfg.kb_menu.vk > 0 && cheat_cfg.kb_menu.vk < 255)
-                ? cheat_cfg.kb_menu.vk : VK_INSERT;
-            const bool menu_trigger = allow_hotkeys && !buy_open &&
-                (cheat_kb_runtime.pressed_edge(menu_vk, window.focused()) ||
-                 (menu_vk == VK_INSERT && cheat_kb_runtime.pressed_edge(VK_F1, window.focused())));
-            if (menu_trigger) {
-                cheat_store.toggle_menu();
-                cheat_cfg = cheat_store.snapshot();
-                if (cheat_cfg.menu_open) {
-                    input.release_capture();
-                } else {
-                    first_game_frame = true;
-                    previous_frame_time = av::monotonic_ns();
-                }
-            }
-            if (cheat_cfg.menu_open && escape.count) {
-                (void)escape.take();
-                cheat_store.mutate([](CheatSettings& s) { s.menu_open = false; });
-                cheat_cfg.menu_open = false;
-                first_game_frame = true;
-                previous_frame_time = av::monotonic_ns();
-            }
-
-            const bool bind_input = allow_hotkeys && !cheat_cfg.menu_open && !buy_open && !chat_open;
-            CheatSettings updated_cfg = cheat_cfg;
-            resolved_binds.aim = cheat_kb_runtime.process_feature(cheat_cfg.kb_aim, updated_cfg.aim_enabled, bind_input);
-            resolved_binds.trigger = cheat_kb_runtime.process_feature(cheat_cfg.kb_trigger, updated_cfg.trigger_enabled, bind_input);
-            resolved_binds.aa = cheat_kb_runtime.process_feature(cheat_cfg.kb_aa, updated_cfg.aa_enabled, bind_input);
-            resolved_binds.esp = cheat_kb_runtime.process_feature(cheat_cfg.kb_esp, updated_cfg.esp_enabled, bind_input);
-            resolved_binds.chams = cheat_kb_runtime.process_feature(cheat_cfg.kb_chams, updated_cfg.chams_enabled, bind_input);
-            resolved_binds.third_person = cheat_kb_runtime.process_feature(cheat_cfg.kb_third_person, updated_cfg.third_person, bind_input);
-            bool speed_on = cheat_cfg.speed_multiplier > 1.01f;
-            resolved_binds.speed = cheat_kb_runtime.process_feature(cheat_cfg.kb_speed, speed_on, bind_input);
-            resolved_binds.fake_duck = cheat_kb_runtime.process_feature(cheat_cfg.kb_fake_duck, updated_cfg.fake_duck, bind_input);
-            resolved_binds.slow_walk = cheat_kb_runtime.process_feature(cheat_cfg.kb_slow_walk, updated_cfg.slow_walk, bind_input);
-            resolved_binds.defuse = cheat_kb_runtime.held(cheat_cfg.kb_defuse.vk, bind_input);
-
-            if (updated_cfg.aim_enabled != cheat_cfg.aim_enabled ||
-                updated_cfg.trigger_enabled != cheat_cfg.trigger_enabled ||
-                updated_cfg.aa_enabled != cheat_cfg.aa_enabled ||
-                updated_cfg.esp_enabled != cheat_cfg.esp_enabled ||
-                updated_cfg.chams_enabled != cheat_cfg.chams_enabled ||
-                updated_cfg.third_person != cheat_cfg.third_person ||
-                updated_cfg.fake_duck != cheat_cfg.fake_duck ||
-                updated_cfg.slow_walk != cheat_cfg.slow_walk) {
-                cheat_store.mutate([&](CheatSettings& s) {
-                    s.aim_enabled = updated_cfg.aim_enabled;
-                    s.trigger_enabled = updated_cfg.trigger_enabled;
-                    s.aa_enabled = updated_cfg.aa_enabled;
-                    s.esp_enabled = updated_cfg.esp_enabled;
-                    s.chams_enabled = updated_cfg.chams_enabled;
-                    s.third_person = updated_cfg.third_person;
-                    s.fake_duck = updated_cfg.fake_duck;
-                    s.slow_walk = updated_cfg.slow_walk;
-                });
-                cheat_cfg = cheat_store.snapshot();
-            }
-        }
-        const auto& raw = input.drain(options.capture && !buy_open && !cheat_cfg.menu_open &&
+        plugin_captured_prev = plugin_menu_open;
+        const auto& raw = input.drain(options.capture && !buy_open && !plugin_menu_open &&
                                       !(drill && drill->playback()));
         av::InputSample switch_sample;
         if (options.switch_test && drill && switch_stage < switch_stages.size()) {
@@ -4072,7 +4016,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
         const bool host_restart = host && host_phase == HostPhase::playing && !shop_had_input && !buy_open && !replay_on &&
             !host_focus_lost && !host_agent_pick && menus->settings().binds.contains("restart") &&
             std::ranges::any_of(sample.edges, [&](const av::KeyEdge& edge) {
-                if (!edge.down) return false;
+                if (!edge.down || edge.key == static_cast<unsigned>('T')) return false;
                 for (const auto& key : menus->settings().binds.at("restart"))
                     if (key.is_number_integer() && key.get<long long>() == static_cast<long long>(edge.key)) return true;
                 return false;
@@ -4106,26 +4050,62 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 (escape_pause || exit_binding)) announce_pause(true);
             continue;
         }
-        // wall-spray-v1: spray the wall in front via host bind OR BlupBlup cheat spray key.
+        // wall-spray-v1: tap wallSpray bind (default T) to spray selected slot, hold >160ms for 4-slot radial wheel.
         {
-            const bool host_spray = menus && menus->settings().binds.contains("wallSpray") &&
-                std::ranges::any_of(sample.edges, [&](const av::KeyEdge& edge) {
-                    if (!edge.down) return false;
-                    for (const auto& key : menus->settings().binds.at("wallSpray"))
-                        if (key.is_number_integer() && key.get<long long>() == static_cast<long long>(edge.key)) return true;
-                    return false;
-                });
-            const bool custom_spray_down = (menus && !options.play_test &&
-                menus->screen() == Screen::playing && window.focused()) &&
-                !cheat_cfg.menu_open && !buy_open && !chat_open &&
-                cheat_cfg.kb_spray.vk > 0 && av::physical_key_down(cheat_cfg.kb_spray.vk);
-            const bool custom_spray_edge = custom_spray_down && !spray_key_was_down;
-            spray_key_was_down = custom_spray_down;
-            if (drill && !shop_had_input && !buy_open && !options.play_test && !drill->playback() &&
-                !drill->result().complete && (host_spray || custom_spray_edge)) {
-                wall_spray_renderer.press(drill->collision(), drill->camera(settings.fov_16_9, drill->alpha()),
-                                          0, audio ? &audio->mixer : nullptr, cheat_cfg.wall_spray_id);
+            const bool can_spray = drill && menus && !shop_had_input && !buy_open && !options.play_test &&
+                !options.script && !options.switch_test && !drill->playback() && !drill->result().complete &&
+                menus->screen() == Screen::playing && window.focused() && !plugin_menu_open && !chat_open;
+            bool spray_down = false;
+            if (can_spray) {
+                bool found_bind = false;
+                if (menus->settings().binds.contains("wallSpray")) {
+                    for (const auto& key : menus->settings().binds.at("wallSpray")) {
+                        if (key.is_number_integer()) {
+                            const int vk = static_cast<int>(key.get<long long>());
+                            if (vk > 0 && vk < 255) {
+                                found_bind = true;
+                                if (av::physical_key_down(vk)) spray_down = true;
+                            }
+                        }
+                    }
+                }
+                if (!found_bind && av::physical_key_down(int('T'))) {
+                    spray_down = true;
+                }
             }
+            const std::uint64_t now_ns = av::monotonic_ns();
+            if (spray_down) {
+                if (!spray_key_was_down) {
+                    spray_key_down_ns = now_ns;
+                    spray_wheel_open = false;
+                    spray_wheel_dx = 0.0f;
+                    spray_wheel_dy = 0.0f;
+                } else if (now_ns - spray_key_down_ns >= 160'000'000ULL) {
+                    spray_wheel_open = true;
+                    spray_wheel_dx += static_cast<float>(raw.dx) * 0.0045f;
+                    spray_wheel_dy += static_cast<float>(raw.dy) * 0.0045f;
+                    const float len = std::hypot(spray_wheel_dx, spray_wheel_dy);
+                    if (len > 1.0f) {
+                        spray_wheel_dx /= len;
+                        spray_wheel_dy /= len;
+                    }
+                    if (len > 0.16f) {
+                        if (std::abs(spray_wheel_dy) >= std::abs(spray_wheel_dx)) {
+                            spray_selected_slot = (spray_wheel_dy < 0.0f) ? 0 : 2;
+                        } else {
+                            spray_selected_slot = (spray_wheel_dx > 0.0f) ? 1 : 3;
+                        }
+                    }
+                }
+            } else {
+                if (spray_key_was_down && can_spray) {
+                    const std::string& chosen = spray_slots[static_cast<std::size_t>(std::clamp(spray_selected_slot, 0, 3))];
+                    wall_spray_renderer.press(drill->collision(), drill->camera(settings.fov_16_9, drill->alpha()),
+                                              0, audio ? &audio->mixer : nullptr, chosen, 1);
+                }
+                spray_wheel_open = false;
+            }
+            spray_key_was_down = spray_down;
         }
         // In-game chat toggle, UTF-8 capture, rate limit (3 msg / 5s -> 30s mute) & auto-clear TTL (35s)
         {
@@ -4135,11 +4115,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 std::scoped_lock lk(subclass_ctx->chat_mutex);
                 typed.swap(subclass_ctx->chat_chars);
             }
-            const int chat_vk = (cheat_cfg.kb_chat.vk > 0 && cheat_cfg.kb_chat.vk < 255)
-                ? cheat_cfg.kb_chat.vk : VK_RETURN;
             const bool chat_allowed = window.focused() && !options.script && !options.play_test &&
-                !options.switch_test && !(drill && drill->playback()) && !cheat_cfg.menu_open && !buy_open;
-            if (!chat_open && chat_allowed && cheat_kb_runtime.pressed_edge(chat_vk, true)) {
+                !options.switch_test && !(drill && drill->playback()) && !plugin_menu_open && !buy_open;
+            const bool chat_key_down = chat_allowed && av::physical_key_down(VK_RETURN);
+            const bool chat_key_edge = chat_key_down && !chat_toggle_was_down;
+            chat_toggle_was_down = chat_key_down;
+            if (!chat_open && chat_allowed && chat_key_edge) {
                 chat_open = true;
                 chat_draft.clear();
             } else if (chat_open) {
@@ -4216,7 +4197,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
         frame.trace.record(FrameStep::apply_look);
         const av::InputSample empty;
         const bool first_game_input = std::exchange(first_game_frame, false);
-        const bool suppress_game_input = buy_open || cheat_cfg.menu_open || chat_open || host_ready_shot ||
+        const bool suppress_game_input = buy_open || plugin_menu_open || chat_open || host_ready_shot ||
             (first_game_input && !options.play_test);
         // buy-release-v1: key releases still reach the round while the buy menu (or an overlay)
         // holds input, or a movement key let go there stays held and the player keeps walking.
@@ -4249,9 +4230,14 @@ nlohmann::json run(const Options& options, const Settings& settings,
         const auto input_at = av::asset_trace::now();
         if (!suppress_game_input && drill && !drill->playback() && focused && controls_trace &&
             !controls_trace->finished.load()) frame.controls = controls_trace;
-        const auto& game_input = !resynced.edges.empty() ? resynced
+        av::InputSample game_input_filtered = !resynced.edges.empty() ? resynced
             : !suppress_game_input ? sample
             : releases_only.edges.empty() ? empty : releases_only;
+        if (spray_wheel_open) {
+            game_input_filtered.dx = 0;
+            game_input_filtered.dy = 0;
+        }
+        const auto& game_input = game_input_filtered;
         if (drill) {
             drill->apply_input(game_input, menus->settings(), settings);
         } else {
@@ -4273,130 +4259,233 @@ nlohmann::json run(const Options& options, const Settings& settings,
             (menus ? menus->settings().left_handed
                    : options.player && options.player->left_handed);
         if (audio) update_audio_volume();
-        std::optional<av::sim::AimTargetResult> locked_target;
+        struct LocalMpMatchHud {
+            bool active = false;
+            bool connected = false;
+            bool is_idm = false;
+            int idm_players = 1;
+            int idm_max_players = 10;
+            double spawn_protect_remaining = 0.0;
+            bool local_dead = false;
+            double respawn_remaining = 0.0;
+            int my_kills = 0;
+            int my_score = 0;
+            int peer_kills = 0;
+            float rtt_ms = 0.0f;
+            std::string peer_name;
+            std::string my_name;
+            int my_rank_tier = 4;
+            int my_rank_rr = 0;
+            int peer_rank_tier = 4;
+            int peer_rank_rr = 0;
+            std::string mp_mode;
+        } frame_mp{};
+        active_sdk_override = {};
+        plugin_tp_aim_point.reset();
         if (drill) {
             const auto now = av::monotonic_ns();
             const double frame_dt = std::clamp(static_cast<double>(now - previous_frame_time) / 1e9, 0.0, 0.1);
-            const auto aa_now = now;
-            const double aa_dt = std::clamp(static_cast<double>(aa_now - aa_last_ns) / 1e9, 0.0, 0.1);
-            aa_last_ns = aa_now;
-            aa_frame_rel_yaw_rad = 0.0f;
-            aa_frame_pitch_rad = static_cast<float>(drill->round().player().view.pitch);
-            const bool bind_keys_ok = window.focused() && !cheat_cfg.menu_open && !buy_open && !drill->playback();
-            if (cheat_kb_runtime.held(cheat_cfg.kb_aa_left.vk, bind_keys_ok)) aa_manual_override = 1;
-            else if (cheat_kb_runtime.held(cheat_cfg.kb_aa_right.vk, bind_keys_ok)) aa_manual_override = 2;
-            else if (cheat_kb_runtime.held(cheat_cfg.kb_aa_back.vk, bind_keys_ok)) aa_manual_override = 3;
-            else aa_manual_override = 0;
-
-            float aa_base_yaw = static_cast<float>(drill->round().player().view.yaw);
-            if (!drill->playback() && cheat_cfg.aa_enabled && resolved_binds.aa) {
-                if (cheat_cfg.aa_at_targets) {
-                    const auto pe = drill->round().player().position;
-                    double best_d2 = std::numeric_limits<double>::infinity();
-                    for (const auto& b : drill->bots()) {
-                        if (!b.alive || !b.visible) continue;
-                        const auto bp = b.position + b.offset;
-                        const double dx = bp.x - pe.x;
-                        const double dz = bp.z - pe.z;
-                        const double d2 = dx * dx + dz * dz;
-                        if (d2 > 1e-4 && d2 < best_d2) {
-                            best_d2 = d2;
-                            aa_base_yaw = static_cast<float>(std::atan2(-dx, -dz));
-                        }
-                    }
-                }
-                constexpr float deg_to_rad = std::numbers::pi_v<float> / 180.0f;
-                aa_jitter_flip = !aa_jitter_flip;
-                aa_rng_state = aa_rng_state * 1664525u + 1013904223u;
-                if (cheat_cfg.aa_pitch == 1) aa_frame_pitch_rad = 89.0f * deg_to_rad;
-                else if (cheat_cfg.aa_pitch == 2) aa_frame_pitch_rad = -89.0f * deg_to_rad;
-                else if (cheat_cfg.aa_pitch == 3) aa_frame_pitch_rad = 0.0f;
-                else if (cheat_cfg.aa_pitch == 4) aa_frame_pitch_rad = (aa_jitter_flip ? 89.0f : -89.0f) * deg_to_rad;
-
-                float abs_aa_yaw = aa_base_yaw + cheat_cfg.aa_yaw_offset * deg_to_rad;
-                if (aa_manual_override == 1) {
-                    abs_aa_yaw -= std::numbers::pi_v<float> * 0.5f;
-                } else if (aa_manual_override == 2) {
-                    abs_aa_yaw += std::numbers::pi_v<float> * 0.5f;
-                } else if (aa_manual_override == 3) {
-                    abs_aa_yaw += std::numbers::pi_v<float>;
-                } else if (cheat_cfg.aa_yaw == 1) {
-                    abs_aa_yaw += std::numbers::pi_v<float>;
-                } else if (cheat_cfg.aa_yaw == 2) {
-                    aa_spin_angle_deg = std::fmod(aa_spin_angle_deg + cheat_cfg.aa_spin_speed * aa_dt, 360.0);
-                    abs_aa_yaw += static_cast<float>(aa_spin_angle_deg) * deg_to_rad;
-                } else if (cheat_cfg.aa_yaw == 3) {
-                    abs_aa_yaw += std::numbers::pi_v<float> +
-                        (aa_jitter_flip ? 1.0f : -1.0f) * cheat_cfg.aa_jitter_range * deg_to_rad;
-                } else if (cheat_cfg.aa_yaw == 4) {
-                    const float u = static_cast<float>(aa_rng_state & 0xFFFFu) / 65535.0f;
-                    abs_aa_yaw += (u * 2.0f - 1.0f) * std::numbers::pi_v<float>;
-                } else if (cheat_cfg.aa_yaw == 5) {
-                    aa_spin_angle_deg = std::fmod(aa_spin_angle_deg + cheat_cfg.aa_spin_speed * aa_dt, 360.0);
-                    abs_aa_yaw += std::numbers::pi_v<float> +
-                        std::sin(static_cast<float>(aa_spin_angle_deg) * deg_to_rad) * 55.0f * deg_to_rad;
-                } else if (cheat_cfg.aa_yaw == 6) {
-                    abs_aa_yaw += (aa_jitter_flip ? 90.0f : -90.0f) * deg_to_rad;
-                } else if (cheat_cfg.aa_yaw == 7) {
-                    abs_aa_yaw -= std::numbers::pi_v<float> * 0.5f;
-                } else if (cheat_cfg.aa_yaw == 8) {
-                    abs_aa_yaw += std::numbers::pi_v<float> * 0.5f;
-                }
-                aa_frame_rel_yaw_rad = abs_aa_yaw - static_cast<float>(drill->round().player().view.yaw);
-            }
-            const double aa_sim_yaw = drill->round().player().view.yaw + static_cast<double>(aa_frame_rel_yaw_rad);
-            std::optional<av::sim::Vec3> tp_aim_point_pre;
             std::optional<av::sim::Vec3> tp_eye_pre;
-            if (!drill->playback() && cheat_cfg.third_person && resolved_binds.third_person &&
-                drill->camera_world()) {
-                const double wfov = cheat_cfg.fov_override_enabled
-                    ? static_cast<double>(cheat_cfg.fov_override) : settings.fov_16_9;
-                const auto cam_pre = drill->camera(wfov, drill->alpha());
-                const auto fpre = av::map_forward(cam_pre.yaw, cam_pre.pitch);
-                const av::sim::Vec3 fwd_v{fpre[0], fpre[1], fpre[2]};
-                const av::sim::Vec3 right_v{std::cos(cam_pre.yaw), 0.0, -std::sin(cam_pre.yaw)};
-                const av::sim::Vec3 up_v = glm::cross(right_v, fwd_v);
-                const av::sim::Vec3 eye_v{cam_pre.eye[0], cam_pre.eye[1], cam_pre.eye[2]};
-                const av::sim::Vec3 boom = -double(cheat_cfg.tp_distance) * fwd_v
-                    + double(cheat_cfg.tp_right) * right_v + double(cheat_cfg.tp_up) * up_v;
-                double boom_len = glm::length(boom);
-                if (boom_len > 1e-4) {
-                    const auto bdir = boom / boom_len;
-                    for (auto shift : {av::sim::Vec3{}, .16 * right_v, -.16 * right_v, .16 * up_v, -.16 * up_v}) {
-                        if (const auto hit = drill->camera_world()->raycast_solid(eye_v + shift, bdir, boom_len))
-                            boom_len = std::max(0.0, hit->distance - .18);
-                    }
+
+            if (!drill->playback() && PluginHost::instance().has_plugins()) {
+                BlupCameraState cam_sdk{};
+                const auto cam_pre = drill->camera(settings.fov_16_9, drill->alpha());
+                cam_sdk.eye[0] = cam_pre.eye[0];
+                cam_sdk.eye[1] = cam_pre.eye[1];
+                cam_sdk.eye[2] = cam_pre.eye[2];
+                cam_sdk.yaw_rad = cam_pre.yaw;
+                cam_sdk.pitch_rad = cam_pre.pitch;
+                cam_sdk.fov_deg = static_cast<float>(settings.fov_16_9);
+                cam_sdk.screen_w = static_cast<float>(renderer.width());
+                cam_sdk.screen_h = static_cast<float>(renderer.height());
+                const auto& pl = drill->round().player();
+                cam_sdk.local_feet = {pl.position.x, pl.position.y, pl.position.z};
+                cam_sdk.sim_yaw_rad = static_cast<float>(pl.view.yaw);
+                cam_sdk.local_health = drill->round().health();
+                cam_sdk.local_max_health = 100.0;
+                cam_sdk.local_armor = drill->round().armor().value_or(0.0);
+                cam_sdk.local_dead = drill->round().pvp_dead() || drill->round().result().playerDied;
+                cam_sdk.in_match = (bm_cfg.bm_enabled || mp_session.mode() != MpMode::offline || idm_active);
+                cam_sdk.is_sniper_unscoped = drill->is_sniper_unscoped();
+                cam_sdk.on_ground = pl.grounded;
+                cam_sdk.speed_mps = std::hypot(pl.velocity.x, pl.velocity.z);
+                const auto [ry_rad, rp_rad] = drill->camera_recoil_rad();
+                cam_sdk.recoil_yaw_rad = ry_rad;
+                cam_sdk.recoil_pitch_rad = rp_rad;
+                cam_sdk.hitmarker_age = drill->hitmarker_age();
+                cam_sdk.kill_flash_age = drill->kill_flash_age();
+                cam_sdk.hitmarker_headshot = drill->hitmarker_headshot();
+                cam_sdk.hitmarker_kill = drill->hitmarker_kill();
+                {
+                    const auto wname = drill->active_weapon();
+                    std::snprintf(cam_sdk.weapon_name, sizeof(cam_sdk.weapon_name), "%.*s",
+                                  static_cast<int>(wname.size()), wname.data());
                 }
-                if (boom_len > .72) {
-                    const av::sim::Vec3 tp_eye = eye_v + (boom / std::max(1e-4, glm::length(boom))) * boom_len;
-                    tp_eye_pre = tp_eye;
-                    if (cheat_cfg.tp_crosshair_fix) {
-                        double best_t = 200.0;
-                        if (const auto wh = drill->camera_world()->first_sight_hit(tp_eye, fwd_v, 200.0)) {
-                            best_t = std::max(boom_len + 0.35, wh->distance);
+
+                std::vector<BlupTargetInfo> sdk_targets;
+                const auto alpha_sdk = drill->alpha();
+                const av::sim::Vec3 eye_v{cam_pre.eye[0], cam_pre.eye[1], cam_pre.eye[2]};
+                const auto bms = drill->bot_match_status();
+                av::sim::DrillBodies::Shapes sbuf;
+                for (const auto& bot : drill->bots()) {
+                    if (!bot.alive || !bot.visible) continue;
+                    const auto pose = drill->bot_draw_pose(bot, alpha_sdk);
+                    const auto shapes = drill->bodies().place(*bot.body, pose, sbuf);
+                    BlupTargetInfo t{};
+                    t.id = bot.id;
+                    t.is_sphere = (bot.body->shape == av::sim::BodyShape::sphere);
+                    t.feet = {pose.position.x, pose.position.y, pose.position.z};
+                    const auto head_v = t.is_sphere ? pose.position
+                        : (shapes.size() > 12 ? shapes[12].center
+                                              : pose.position + av::sim::Vec3{0.0, 1.55 * bot.scale, 0.0});
+                    t.head = {head_v.x, head_v.y, head_v.z};
+                    t.joint_count = static_cast<std::uint32_t>(std::min<std::size_t>(shapes.size(), 20));
+                    for (std::uint32_t ji = 0; ji < t.joint_count; ++ji) {
+                        t.joints[ji] = {shapes[ji].center.x, shapes[ji].center.y, shapes[ji].center.z};
+                    }
+                    if (t.is_sphere && !shapes.empty()) t.radius = static_cast<float>(shapes[0].radius);
+                    t.health = bot.health;
+                    t.armor = bot.armor;
+                    t.max_health = std::max(100.0, bot.health);
+                    t.distance = glm::length(head_v - eye_v);
+                    t.visible = !drill->camera_world() || drill->camera_world()->sight_clear(eye_v, head_v);
+                    t.yaw_rad = pose.yaw;
+                    t.pitch_rad = pose.pitch;
+                    t.velocity = {pose.velocity.x, pose.velocity.y, pose.velocity.z};
+                    t.reloading = bot.reloading;
+                    t.airborne = (bot.airPhase != 0);
+                    t.scoped = (bot.body->weaponPose == "ads");
+                    if (bot.body->weapon) {
+                        std::snprintf(t.weapon_name, sizeof(t.weapon_name), "%.*s",
+                                      static_cast<int>(bot.body->weapon->size()), bot.body->weapon->data());
+                    }
+                    if (av::sim::is_net_peer_id(bot.id)) {
+                        if (!bot.spawnerId.empty()) {
+                            std::snprintf(t.name, sizeof(t.name), "%.*s",
+                                          static_cast<int>(bot.spawnerId.size()), bot.spawnerId.data());
                         }
-                        av::sim::DrillBodies::Shapes tbuf{};
-                        for (const auto& bot : drill->bots()) {
-                            if (!bot.alive || !bot.visible || !bot.body) continue;
-                            const auto sp = drill->bodies().place(*bot.body, av::sim::bot_pose(bot), tbuf);
-                            for (const auto& sh : sp) {
-                                if (const auto bh = av::sim::ray_hit_shape(tp_eye, fwd_v, sh);
-                                    bh && *bh > boom_len + 0.25 && *bh < best_t) {
-                                    best_t = *bh;
+                        t.spawn_protected = drill->round().is_network_peer_protected(bot.id);
+                    } else if (bm_cfg.bm_enabled && mp_session.mode() == MpMode::offline && !idm_active) {
+                        t.carrying_spike = (bms.active && !bms.spikePlanted && !bms.spikeDropped && bms.carrierBotId == bot.id);
+                        t.planting_spike = (bms.active && bms.planting && bms.planterBotId == bot.id);
+                        if (bot.id >= av::sim::kCsAllyIdBase && bot.id < av::sim::kCsAllyIdBase + 16) {
+                            t.is_ally = true;
+                            std::snprintf(t.name, sizeof(t.name), "ALLY %u", (bot.id - av::sim::kCsAllyIdBase) + 1);
+                        } else if (bot.id >= av::sim::kCsBotIdBase && bot.id < av::sim::kCsBotIdBase + 16) {
+                            std::snprintf(t.name, sizeof(t.name), "BOT %u", (bot.id - av::sim::kCsBotIdBase) + 1);
+                        }
+                    }
+                    sdk_targets.push_back(t);
+                }
+                active_sdk_override = PluginHost::instance().dispatch_tick_assist(
+                    cam_sdk, sdk_targets.data(), sdk_targets.size(), static_cast<float>(frame_dt));
+
+                if (active_sdk_override.enabled && active_sdk_override.third_person && drill->camera_world()) {
+                    const double wfov = active_sdk_override.fov_override_enabled
+                        ? static_cast<double>(active_sdk_override.fov_override) : settings.fov_16_9;
+                    const auto cam_tp = drill->camera(wfov, drill->alpha());
+                    const auto fpre = av::map_forward(cam_tp.yaw, cam_tp.pitch);
+                    const av::sim::Vec3 fwd_v{fpre[0], fpre[1], fpre[2]};
+                    const av::sim::Vec3 right_v{std::cos(cam_tp.yaw), 0.0, -std::sin(cam_tp.yaw)};
+                    const av::sim::Vec3 up_v = glm::cross(right_v, fwd_v);
+                    const av::sim::Vec3 eye_tp{cam_tp.eye[0], cam_tp.eye[1], cam_tp.eye[2]};
+                    const av::sim::Vec3 boom = -double(active_sdk_override.tp_distance) * fwd_v
+                        + double(active_sdk_override.tp_right) * right_v + double(active_sdk_override.tp_up) * up_v;
+                    double boom_len = glm::length(boom);
+                    if (boom_len > 1e-4) {
+                        const auto bdir = boom / boom_len;
+                        for (auto shift : {av::sim::Vec3{}, .16 * right_v, -.16 * right_v, .16 * up_v, -.16 * up_v}) {
+                            if (const auto hit = drill->camera_world()->raycast_solid(eye_tp + shift, bdir, boom_len))
+                                boom_len = std::max(0.0, hit->distance - .18);
+                        }
+                    }
+                    if (boom_len > .72) {
+                        const av::sim::Vec3 tp_eye = eye_tp + (boom / std::max(1e-4, glm::length(boom))) * boom_len;
+                        tp_eye_pre = tp_eye;
+                        if (active_sdk_override.tp_crosshair_fix) {
+                            double best_t = 200.0;
+                            if (const auto wh = drill->camera_world()->first_sight_hit(tp_eye, fwd_v, 200.0)) {
+                                best_t = std::max(boom_len + 0.35, wh->distance);
+                            }
+                            av::sim::DrillBodies::Shapes tbuf{};
+                            for (const auto& bot : drill->bots()) {
+                                if (!bot.alive || !bot.visible || !bot.body) continue;
+                                const auto sp = drill->bodies().place(*bot.body, av::sim::bot_pose(bot), tbuf);
+                                for (const auto& sh : sp) {
+                                    if (const auto bh = av::sim::ray_hit_shape(tp_eye, fwd_v, sh);
+                                        bh && *bh > boom_len + 0.25 && *bh < best_t) {
+                                        best_t = *bh;
+                                    }
                                 }
                             }
+                            plugin_tp_aim_point = tp_eye + fwd_v * best_t;
                         }
-                        tp_aim_point_pre = tp_eye + fwd_v * best_t;
                     }
                 }
             }
-            const auto assist = (!drill->playback() && !suppress_game_input)
-                ? cheat_cfg.to_sim_input(resolved_binds, aa_sim_yaw, static_cast<double>(aa_frame_pitch_rad), tp_aim_point_pre)
-                : av::sim::DrillAssistInput{};
+
+            av::sim::DrillAssistInput assist{};
+            assist.defuseHeld = window.focused() && !plugin_menu_open && !buy_open && !chat_open &&
+                av::physical_key_down('E');
+            if (!drill->playback() && !suppress_game_input && active_sdk_override.enabled) {
+                const auto& ov = active_sdk_override;
+                assist.silentAim = ov.silent_aim;
+                assist.aimLock = ov.aim_lock;
+                assist.targetMode = ov.target_mode;
+                assist.hitboxMode = ov.hitbox_mode;
+                assist.fovDegrees = ov.fov_degrees;
+                assist.visCheck = ov.vis_check;
+                assist.autoWall = ov.auto_wall;
+                assist.minDamage = ov.min_damage;
+                assist.multipointHead = ov.multipoint_head;
+                assist.baimLowHp = ov.baim_low_hp;
+                assist.baimHpThreshold = ov.baim_hp_threshold;
+                assist.autoFire = ov.auto_fire;
+                assist.autoStop = ov.auto_stop;
+                assist.autoScope = ov.auto_scope;
+                assist.rapidFire = ov.rapid_fire;
+                assist.fireRateScale = ov.fire_rate_scale;
+                assist.noRecoil = ov.no_recoil;
+                assist.noSpread = ov.no_spread;
+                assist.infiniteAmmo = ov.infinite_ammo;
+                assist.forceLimitedAmmo = ov.force_limited_ammo;
+                assist.instantEquip = ov.instant_equip;
+                assist.hitboxScale = ov.hitbox_scale;
+                assist.resolver = ov.resolver;
+                assist.doubleTap = ov.double_tap;
+                assist.backtrack = ov.backtrack;
+                assist.backtrackMs = ov.backtrack_ms;
+                assist.knifeAura = ov.knife_aura;
+                assist.damageMultiplier = ov.damage_multiplier;
+                assist.pierceAllWalls = ov.pierce_all_walls;
+                assist.unlimitedAbilities = ov.unlimited_abilities;
+                assist.freezeBots = ov.freeze_bots;
+                assist.noEnemyFire = ov.no_enemy_fire;
+                assist.triggerbot = ov.triggerbot;
+                assist.triggerHeadOnly = ov.trigger_head_only;
+                assist.bhop = ov.bhop;
+                assist.autoStrafe = ov.auto_strafe;
+                assist.speedMultiplier = ov.speed_multiplier;
+                assist.fastStop = ov.fast_stop;
+                assist.omniSprint = ov.omni_sprint;
+                assist.noHitSlow = ov.no_hit_slow;
+                assist.noLandSlow = ov.no_land_slow;
+                assist.fakeDuck = ov.fake_duck;
+                assist.slowWalk = ov.slow_walk;
+                assist.slowWalkSpeed = ov.slow_walk_speed;
+                assist.godMode = ov.god_mode;
+                assist.pauseTimer = ov.pause_timer;
+                assist.antiAimSim = ov.anti_aim_sim;
+                assist.aaYawRad = ov.aa_yaw_rad;
+                assist.aaPitchRad = ov.aa_pitch_rad;
+                if (plugin_tp_aim_point) {
+                    assist.hasTpAimPoint = true;
+                    assist.tpAimPoint = *plugin_tp_aim_point;
+                }
+            }
             drill->set_assist_input(assist);
-            frame.esp.tp_aim_point = tp_aim_point_pre;
-            if (!drill->playback()) {
-                const bool bm_dead_local = cheat_cfg.bm_enabled && (cheat_cfg.bm_mode == 0 || cheat_cfg.bm_mode == 3) &&
+            if (!drill->playback() && active_sdk_override.enabled) {
+                const bool bm_dead_local = bm_cfg.bm_enabled && (bm_cfg.bm_mode == 0 || bm_cfg.bm_mode == 3) &&
                     drill->round().health() <= 0.0;
                 const bool local_dead_now = drill->round().pvp_dead() || bm_dead_local;
                 const av::sim::AimTargetQuery q{
@@ -4405,12 +4494,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     assist.multipointHead, assist.baimLowHp, assist.baimHpThreshold,
                     assist.pierceAllWalls, tp_eye_pre};
                 if (!local_dead_now && assist.aimLock && !suppress_game_input) {
-                    locked_target = drill->apply_aim_lock(q, cheat_cfg.aim_smooth, frame_dt);
+                    (void)drill->apply_aim_lock(q, active_sdk_override.aim_smooth, frame_dt);
                 } else if (!local_dead_now && (assist.silentAim || assist.autoFire)) {
-                    locked_target = drill->query_best_target(q);
-                }
-                if (cheat_cfg.any_gameplay_mod() || mp_session.mode() != MpMode::offline) {
-                    sandbox_modded_round = true;
+                    (void)drill->query_best_target(q);
                 }
             }
             {
@@ -4440,7 +4526,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 drill->round_mut().set_network_mode(mp_on || idm_on, idm_on ? true : mp_cfg.hide_ai_bots);
                 drill->round_mut().set_pvp_spawn_protect_duration(idm_on ? 3.0 : 0.0);
                 if (idm_on) {
-                    sandbox_modded_round = true;
                     if (idm_pending_spawn_slot >= 0) {
                         const auto& sps = drill->round().spawns();
                         av::sim::Vec3 chosen_pos{};
@@ -4467,7 +4552,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     }
                     drill->round_mut().set_network_peers(idm_peers);
                 } else if (mp_on) {
-                    sandbox_modded_round = true;
                     if (mp_session.consume_just_connected() && !mp_session.is_host() && mp_cfg.opposite_spawn) {
                         const auto& psp = drill->drill_file().doc.playerSpawn;
                         const av::sim::Vec3 host_pos{psp.position.x, psp.position.y, psp.position.z};
@@ -4488,16 +4572,16 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 }
                 if (!drill->playback() && !mp_on && !idm_on) {
                     av::sim::BotMatchConfig bm_want{};
-                    bm_want.enabled = cheat_cfg.bm_enabled;
-                    bm_want.botCount = std::clamp(cheat_cfg.bm_bot_count, 1, 10);
-                    bm_want.rankIndex = std::clamp(cheat_cfg.bm_rank, 0, 9);
-                    bm_want.mode = std::clamp(cheat_cfg.bm_mode, 0, 3);
-                    bm_want.targetSite = std::clamp(cheat_cfg.bm_site, 0, 2);
-                    bm_want.weaponMode = std::clamp(cheat_cfg.bm_weapon_mode, 0, 4);
-                    bm_want.moveSpeedScale = static_cast<double>(std::clamp(cheat_cfg.bm_move_speed, 0.35f, 2.0f));
-                    bm_want.spikeFuseSeconds = static_cast<double>(std::clamp(cheat_cfg.bm_spike_fuse, 15.0f, 90.0f));
-                    bm_want.botsPlantSpike = cheat_cfg.bm_bots_plant;
-                    bm_want.teleportOnRoundStart = cheat_cfg.bm_teleport_spawn;
+                    bm_want.enabled = bm_cfg.bm_enabled;
+                    bm_want.botCount = std::clamp(bm_cfg.bm_bot_count, 1, 10);
+                    bm_want.rankIndex = std::clamp(bm_cfg.bm_rank, 0, 9);
+                    bm_want.mode = std::clamp(bm_cfg.bm_mode, 0, 3);
+                    bm_want.targetSite = std::clamp(bm_cfg.bm_site, 0, 2);
+                    bm_want.weaponMode = std::clamp(bm_cfg.bm_weapon_mode, 0, 4);
+                    bm_want.moveSpeedScale = static_cast<double>(std::clamp(bm_cfg.bm_move_speed, 0.35f, 2.0f));
+                    bm_want.spikeFuseSeconds = static_cast<double>(std::clamp(bm_cfg.bm_spike_fuse, 15.0f, 90.0f));
+                    bm_want.botsPlantSpike = bm_cfg.bm_bots_plant;
+                    bm_want.teleportOnRoundStart = bm_cfg.bm_teleport_spawn;
                     const bool changed = (&drill->round() != bm_synced_round)
                         || bm_want.enabled != bm_synced_cfg.enabled
                         || bm_want.botCount != bm_synced_cfg.botCount
@@ -4514,21 +4598,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
                         bm_synced_round = &drill->round();
                         bm_synced_cfg = bm_want;
                     }
-                    bool do_restart = false;
-                    if (cheat_cfg.bm_pending_restart) {
-                        cheat_store.mutate([&](CheatSettings& s) {
-                            if (s.bm_pending_restart) {
-                                s.bm_pending_restart = false;
-                                do_restart = true;
-                            }
-                        });
-                    }
-                    if (do_restart && bm_want.enabled) {
-                        drill->restart_bot_match(true);
+                    if (bm_cfg.bm_pending_restart) {
+                        bm_cfg.bm_pending_restart = false;
+                        if (bm_want.enabled) drill->restart_bot_match(true);
                     }
                     if (bm_want.enabled) {
                         drill->sync_bot_match_spawn();
-                        sandbox_modded_round = true;
                     }
                 } else {
                     bm_synced_cfg.enabled = false;
@@ -4546,13 +4621,16 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     ? av::sim::tick_seconds
                     : fast_test ? .1
                     : frame_dt;
+                const double time_mult = (active_sdk_override.enabled)
+                    ? static_cast<double>(std::clamp(active_sdk_override.time_scale, 0.25f, 3.0f))
+                    : 1.0;
                 const double step_elapsed = (!drill->playback() && !host_ready_shot &&
                     !options.play_test_fixed_step && !options.switch_test && !fast_test)
-                    ? base_elapsed * static_cast<double>(std::clamp(cheat_cfg.time_scale, 0.25f, 3.0f))
+                    ? base_elapsed * time_mult
                     : base_elapsed;
                 drill->advance(drill->playback() ? (replay_paused ? 0.0 : base_elapsed * replay_speed) : step_elapsed,
                                audio ? &*audio : nullptr);
-                if (!drill->playback() && cheat_cfg.bm_enabled && mp_session.mode() == MpMode::offline && !idm_active) {
+                if (!drill->playback() && bm_cfg.bm_enabled && mp_session.mode() == MpMode::offline && !idm_active) {
                     drill->sync_bot_match_spawn();
                 }
                 // studio-take-native-v1: a Studio recording round streams its take to the page
@@ -4573,8 +4651,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
                             });
                         }
                     }
+                    const bool net_god = active_sdk_override.enabled && active_sdk_override.god_mode;
                     for (const auto& ev : idm_damage_queue) {
-                        drill->round_mut().apply_network_damage(ev.amount, ev.from, ev.zone, cheat_cfg.god_mode);
+                        drill->round_mut().apply_network_damage(ev.amount, ev.from, ev.zone, net_god);
                     }
                     idm_damage_queue.clear();
 
@@ -4583,12 +4662,13 @@ nlohmann::json run(const Options& options, const Settings& settings,
                         idm_send_accum = 0.0;
                         const auto& pl = drill->round().player();
                         const int slot_w = drill->active_slot();
+                        const bool aa_vis = active_sdk_override.enabled && active_sdk_override.anti_aim_visual;
                         host->send("idm-state", {
                             {"x", pl.position.x},
                             {"y", pl.position.y},
                             {"z", pl.position.z},
-                            {"yaw", pl.view.yaw + std::numbers::pi + ((cheat_cfg.aa_enabled && resolved_binds.aa) ? aa_frame_rel_yaw_rad : 0.0)},
-                            {"pitch", (cheat_cfg.aa_enabled && resolved_binds.aa) ? aa_frame_pitch_rad : pl.view.pitch},
+                            {"yaw", aa_vis ? (active_sdk_override.aa_yaw_rad + std::numbers::pi) : (pl.view.yaw + std::numbers::pi)},
+                            {"pitch", aa_vis ? active_sdk_override.aa_pitch_rad : pl.view.pitch},
                             {"weapon", slot_w},
                             {"crouch", pl.crouchAmount > 0.35},
                             {"firing", !drill->round().pellets().empty()},
@@ -4600,23 +4680,23 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     frame.network_stats.rtt_ms = idm_connected ? std::optional<double>(idm_rtt_ms) : std::nullopt;
                     frame.network_stats.room_code = std::format("IDM {}/10", std::min(10, static_cast<int>(idm_peers.size()) + 1));
 
-                    frame.esp.mp.active = true;
-                    frame.esp.mp.connected = idm_connected;
-                    frame.esp.mp.is_idm = true;
-                    frame.esp.mp.idm_players = std::min(10, static_cast<int>(idm_peers.size()) + 1);
-                    frame.esp.mp.idm_max_players = 10;
-                    frame.esp.mp.spawn_protect_remaining = drill->round().pvp_spawn_protect_remaining();
-                    frame.esp.mp.local_dead = drill->round().pvp_dead();
-                    frame.esp.mp.respawn_remaining = drill->round().pvp_respawn_remaining();
-                    frame.esp.mp.my_kills = idm_my_kills;
-                    frame.esp.mp.my_score = idm_my_score;
-                    frame.esp.mp.peer_kills = idm_top_score;
-                    frame.esp.mp.rtt_ms = idm_rtt_ms;
-                    frame.esp.mp.my_name = mp_cfg.player_name;
-                    frame.esp.mp.peer_name = idm_top_name;
-                    frame.esp.mp.my_rank_tier = mp_cfg.rank_tier;
-                    frame.esp.mp.my_rank_rr = mp_cfg.rank_rr;
-                    frame.esp.mp.mp_mode = "infinite_dm";
+                    frame_mp.active = true;
+                    frame_mp.connected = idm_connected;
+                    frame_mp.is_idm = true;
+                    frame_mp.idm_players = std::min(10, static_cast<int>(idm_peers.size()) + 1);
+                    frame_mp.idm_max_players = 10;
+                    frame_mp.spawn_protect_remaining = drill->round().pvp_spawn_protect_remaining();
+                    frame_mp.local_dead = drill->round().pvp_dead();
+                    frame_mp.respawn_remaining = drill->round().pvp_respawn_remaining();
+                    frame_mp.my_kills = idm_my_kills;
+                    frame_mp.my_score = idm_my_score;
+                    frame_mp.peer_kills = idm_top_score;
+                    frame_mp.rtt_ms = idm_rtt_ms;
+                    frame_mp.my_name = mp_cfg.player_name;
+                    frame_mp.peer_name = idm_top_name;
+                    frame_mp.my_rank_tier = mp_cfg.rank_tier;
+                    frame_mp.my_rank_rr = mp_cfg.rank_rr;
+                    frame_mp.mp_mode = "infinite_dm";
                 } else if (!drill->playback() && mp_session.mode() != MpMode::offline) {
                     const auto mp_cfg = mp_bridge.config_snapshot();
                     auto hits_dealt = drill->round_mut().drain_network_hits();
@@ -4628,13 +4708,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
 
                     const auto& pl = drill->round().player();
                     const auto& ws = drill->round().weapon_state();
+                    const bool aa_vis = active_sdk_override.enabled && active_sdk_override.anti_aim_visual;
                     MpLocalState lstate{};
                     lstate.position = pl.position;
                     lstate.velocity = pl.velocity;
-                    lstate.yaw = pl.view.yaw + std::numbers::pi
-                        + ((cheat_cfg.aa_enabled && resolved_binds.aa) ? aa_frame_rel_yaw_rad : 0.0);
-                    lstate.pitch = (cheat_cfg.aa_enabled && resolved_binds.aa)
-                        ? aa_frame_pitch_rad : pl.view.pitch;
+                    lstate.yaw = aa_vis ? (active_sdk_override.aa_yaw_rad + std::numbers::pi) : (pl.view.yaw + std::numbers::pi);
+                    lstate.pitch = aa_vis ? active_sdk_override.aa_pitch_rad : pl.view.pitch;
                     lstate.crouch = pl.crouchAmount;
                     lstate.alive = !now_dead;
                     lstate.grounded = pl.grounded;
@@ -4656,10 +4735,11 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     }
                     mp_session.step(base_elapsed, lstate, std::move(hits_dealt), sent_fire, s_orig, s_dir, s_end);
 
+                    const bool net_god = active_sdk_override.enabled && active_sdk_override.god_mode;
                     for (const auto& rs : mp_session.drain_remote_shots()) {
                         drill->add_network_shot_fx(rs.origin, rs.direction, rs.hit_point, rs.hit_us, rs.hit_zone);
                         if (rs.hit_us) {
-                            drill->round_mut().apply_network_damage(rs.damage, rs.origin, rs.hit_zone, cheat_cfg.god_mode);
+                            drill->round_mut().apply_network_damage(rs.damage, rs.origin, rs.hit_zone, net_god);
                         }
                     }
 
@@ -4690,26 +4770,26 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     frame.network_stats.packet_loss_percent = mp_session.connected() ? std::optional<double>(mp_session.packet_loss_pct()) : std::nullopt;
                     frame.network_stats.room_code = std::format("UDP:{}", mp_session.port());
 
-                    frame.esp.mp.active = true;
-                    frame.esp.mp.connected = mp_session.connected();
-                    frame.esp.mp.local_dead = st.local_dead;
-                    frame.esp.mp.respawn_remaining = st.respawn_remaining;
-                    frame.esp.mp.my_kills = st.my_kills;
-                    frame.esp.mp.peer_kills = st.peer_kills;
-                    frame.esp.mp.rtt_ms = st.rtt_ms;
-                    frame.esp.mp.peer_name = st.peer_name;
-                    frame.esp.mp.my_name = mp_cfg.player_name;
-                    frame.esp.mp.my_rank_tier = mp_cfg.rank_tier;
-                    frame.esp.mp.my_rank_rr = mp_cfg.rank_rr;
-                    frame.esp.mp.peer_rank_tier = mp_session.peer_rank_tier();
-                    frame.esp.mp.peer_rank_rr = mp_session.peer_rank_rr();
-                    frame.esp.mp.mp_mode = mp_cfg.mp_mode;
+                    frame_mp.active = true;
+                    frame_mp.connected = mp_session.connected();
+                    frame_mp.local_dead = st.local_dead;
+                    frame_mp.respawn_remaining = st.respawn_remaining;
+                    frame_mp.my_kills = st.my_kills;
+                    frame_mp.peer_kills = st.peer_kills;
+                    frame_mp.rtt_ms = st.rtt_ms;
+                    frame_mp.peer_name = st.peer_name;
+                    frame_mp.my_name = mp_cfg.player_name;
+                    frame_mp.my_rank_tier = mp_cfg.rank_tier;
+                    frame_mp.my_rank_rr = mp_cfg.rank_rr;
+                    frame_mp.peer_rank_tier = mp_session.peer_rank_tier();
+                    frame_mp.peer_rank_rr = mp_session.peer_rank_rr();
+                    frame_mp.mp_mode = mp_cfg.mp_mode;
                 } else {
                     MpStatusSnapshot st{};
                     st.local_ips = mp_cached_ips;
                     st.status_text = mp_session.status_text();
                     mp_bridge.update_status(st);
-                    frame.esp.mp.active = false;
+                    frame_mp.active = false;
                 }
                 if (options.switch_test && previous_slot != drill->active_slot()) {
                     switch_timings.push_back({{"slot", drill->active_slot()},
@@ -4719,27 +4799,30 @@ nlohmann::json run(const Options& options, const Settings& settings,
             previous_frame_time = now;
             const double alpha = drill->alpha();
             presentation.emplace(drill->presentation());
-            const double world_fov = cheat_cfg.fov_override_enabled
-                ? static_cast<double>(cheat_cfg.fov_override) : settings.fov_16_9;
+            const double world_fov = (active_sdk_override.enabled && active_sdk_override.fov_override_enabled)
+                ? static_cast<double>(active_sdk_override.fov_override) : settings.fov_16_9;
             frame.map_camera = drill->camera(world_fov, alpha);
-            frame.no_flash = cheat_cfg.no_flash;
-            frame.no_smoke = cheat_cfg.no_smoke;
-            frame.aspect_override = cheat_cfg.aspect_override_enabled ? cheat_cfg.aspect_ratio : 0.0f;
-            if (cheat_cfg.night_mode || cheat_cfg.no_fog || cheat_cfg.custom_fog) {
+            frame.no_flash = active_sdk_override.enabled && active_sdk_override.no_flash;
+            frame.no_smoke = active_sdk_override.enabled && active_sdk_override.no_smoke;
+            frame.hide_game_crosshair = active_sdk_override.enabled && active_sdk_override.hide_game_crosshair;
+            frame.aspect_override = (active_sdk_override.enabled && active_sdk_override.aspect_override_enabled)
+                ? active_sdk_override.aspect_ratio : 0.0f;
+            if (active_sdk_override.enabled &&
+                (active_sdk_override.night_mode || active_sdk_override.no_fog || active_sdk_override.custom_fog)) {
                 av::MapEnvironment env = map_environment;
-                if (cheat_cfg.night_mode) {
-                    const float b = std::clamp(cheat_cfg.night_brightness, 0.05f, 1.0f);
+                if (active_sdk_override.night_mode) {
+                    const float b = std::clamp(active_sdk_override.night_brightness, 0.05f, 1.0f);
                     env.ambient *= b;
                     env.key *= b;
                     env.sky = {env.sky[0] * b, env.sky[1] * b, env.sky[2] * b};
                 }
-                if (cheat_cfg.no_fog) {
+                if (active_sdk_override.no_fog) {
                     env.fog = false;
-                } else if (cheat_cfg.custom_fog) {
+                } else if (active_sdk_override.custom_fog) {
                     env.fog = true;
-                    env.fog_near = cheat_cfg.fog_near;
-                    env.fog_far = std::max(cheat_cfg.fog_near + 2.0f, cheat_cfg.fog_far);
-                    env.sky = {cheat_cfg.world_sky_color[0], cheat_cfg.world_sky_color[1], cheat_cfg.world_sky_color[2]};
+                    env.fog_near = active_sdk_override.fog_near;
+                    env.fog_far = std::max(active_sdk_override.fog_near + 2.0f, active_sdk_override.fog_far);
+                    env.sky = {active_sdk_override.sky_rgb[0], active_sdk_override.sky_rgb[1], active_sdk_override.sky_rgb[2]};
                 }
                 frame.env_override = env;
             }
@@ -4766,8 +4849,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
             const auto throws = drill->flash_throws();
             frame.flash_throws.assign(throws.begin(), throws.end());
             const auto xray_id = drill->next_bot_xray_id(presentation->hud.bot_order);
-            // cypher-reveal-xray-v1: bots tethered by a Trapwire or pinged by the Spycam dart show their own
-            // body through walls (the agent x-ray pass) instead of a floating capsule.
             const auto cypher_revealed = [&, cy_tick = static_cast<std::int64_t>(drill->round().tick())](std::uint32_t id) {
                 const auto& st = drill->round().ability_state();
                 if (st.agent != av::sim::AgentId::cypher) return false;
@@ -4780,7 +4861,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
             const auto& cloud = drill->round().ability_state().cloudburst;
             const auto& cloud_rules = drill->round().cloudburst_rules();
             const auto cloud_tick = static_cast<std::int64_t>(drill->round().tick());
-            if (cloud.phase == 2 && !cheat_cfg.no_smoke) {
+            if (cloud.phase == 2 && !frame.no_smoke) {
                 const double age = (cloud_tick - cloud.since + alpha) * av::sim::tick_seconds;
                 const auto f = av::map_forward(frame.map_camera.yaw, frame.map_camera.pitch);
                 const av::sim::Vec3 forward{f[0], f[1], f[2]};
@@ -4790,11 +4871,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 frame.clouds.push_back({cloud.position + cloud.velocity * (alpha * av::sim::tick_seconds)
                                         + offset, .12, age, 0, true});
             }
-            // jett-shell-hide-v1: OkAdunfX.js b.apply(aimPlayerSmoke.ready ? zones [] : zones), the
-            // shell spheres only stand in while the real cloud is not loaded.
             const bool real_cloud = agent_smoke && agent_smoke->ready("jett", "enemy");
             for (const auto& zone : cloud.zones) {
-                if (real_cloud || cheat_cfg.no_smoke) break;
+                if (real_cloud || frame.no_smoke) break;
                 const auto age = cloud_tick - zone.bornTick;
                 if (zone.bornTick < 0) continue;
                 const auto scale = av::sim::cloudburst_scale(cloud_rules, age);
@@ -4805,8 +4884,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 frame.clouds.push_back({zone.position, cloud_rules.radius * scale, seconds,
                                         tele > 0 ? .5 + .5 * std::sin(tele * 26) : 0, false});
             }
-            // port: app/site/local/bot-ragdoll.mjs as hooked into the actor renderer by
-            // original/tools/patch-bot-ragdoll.cjs (update, seen, start, clear).
             ++ragdoll_frame;
             if (drill->round().tick() < ragdoll_tick) bot_ragdolls.clear();
             ragdoll_tick = drill->round().tick();
@@ -4835,70 +4912,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 if (bot.alive && bot.visible) {
                     ++frame.visible_bots;
                     av::sim::DrillBodies::Shapes buffer;
-                    // bot-render-pose-v1: draw bots at render time like the camera.
                     const auto pose = drill->bot_draw_pose(bot, alpha);
                     const auto shapes = drill->bodies().place(*bot.body, pose, buffer);
                     frame.blood_anchors.push_back(blood_anchor_pose(bot.id, pose.yaw, shapes));
-                    {
-                        EspTarget target;
-                        target.id = bot.id;
-                        target.is_sphere = (bot.body->shape == av::sim::BodyShape::sphere);
-                        target.feet = pose.position;
-                        target.head = target.is_sphere ? pose.position
-                            : (shapes.size() > 12 ? shapes[12].center
-                                                  : pose.position + av::sim::Vec3{0.0, 1.55 * bot.scale, 0.0});
-                        target.joint_count = std::min(shapes.size(), target.joints.size());
-                        for (std::size_t ji = 0; ji < target.joint_count; ++ji) {
-                            target.joints[ji] = shapes[ji].center;
-                        }
-                        if (target.is_sphere && !shapes.empty()) {
-                            target.radius = static_cast<float>(shapes[0].radius);
-                        }
-                        target.health = bot.health;
-                        target.armor = bot.armor;
-                        target.max_health = std::max(100.0, bot.health);
-                        for (const auto& actor : drill->drill_file().doc.actors) {
-                            if (actor.id == bot.templateId) {
-                                if (actor.health && *actor.health > 0.0) {
-                                    target.max_health = std::max(*actor.health, bot.health);
-                                }
-                                if (!actor.name.empty()) target.name = actor.name;
-                                break;
-                            }
-                        }
-                        if (target.name.empty()) {
-                            target.name = target.is_sphere ? std::string("Target")
-                                : (bot.body->look ? std::string(*bot.body->look) : std::string("Bot"));
-                        }
-                        const av::sim::Vec3 eye{frame.map_camera.eye[0], frame.map_camera.eye[1], frame.map_camera.eye[2]};
-                        target.distance = glm::length(target.head - eye);
-                        target.visible = !drill->camera_world() || drill->camera_world()->sight_clear(eye, target.head);
-                        target.wallbangable = !target.visible && !target.is_sphere && cheat_cfg.esp_wallbang_flag &&
-                            drill->round().can_wallbang(bot.id, target.head, cheat_cfg.aim_min_damage, cheat_cfg.pierce_all_walls);
-                        target.is_locked = locked_target && locked_target->id == bot.id;
-                        target.yaw_rad = pose.yaw;
-                        target.pitch_rad = pose.pitch;
-                        target.velocity = pose.velocity;
-                        target.weapon_name = bot.body->weapon ? std::string(*bot.body->weapon) : std::string{};
-                        target.reloading = bot.reloading;
-                        target.airborne = (bot.airPhase != 0);
-                        target.scoped = (bot.body->weaponPose == "ads");
-                        if (av::sim::is_net_peer_id(bot.id)) {
-                            if (!bot.spawnerId.empty()) target.name = bot.spawnerId;
-                            target.spawn_protected = drill->round().is_network_peer_protected(bot.id);
-                        } else if (!drill->playback() && cheat_cfg.bm_enabled && mp_session.mode() == MpMode::offline && !idm_active) {
-                            const auto bms = drill->bot_match_status();
-                            target.carrying_spike = (bms.active && !bms.spikePlanted && !bms.spikeDropped && bms.carrierBotId == bot.id);
-                            target.planting_spike = (bms.active && bms.planting && bms.planterBotId == bot.id);
-                            if (bot.id >= av::sim::kCsAllyIdBase && bot.id < av::sim::kCsAllyIdBase + 16) {
-                                target.is_ally = true;
-                                target.name = std::format("ALLY {}", (bot.id - av::sim::kCsAllyIdBase) + 1);
-                            } else if (bot.id >= av::sim::kCsBotIdBase && bot.id < av::sim::kCsBotIdBase + 16) {
-                                target.name = std::format("BOT {}", (bot.id - av::sim::kCsBotIdBase) + 1);
-                            }
-                        }
-                        frame.esp.targets.push_back(std::move(target));
-                    }
                     if (bot.body->shape != av::sim::BodyShape::sphere && drill_draw->has_agents()) {
                         av::agents::Instance agent{bot.id, bot.bornTick,
                             glm::vec3(pose.position), float(pose.yaw),
@@ -4908,10 +4924,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                             bot.body->weapon ? std::string_view(*bot.body->weapon)
                                              : std::string_view{},
                             bot.body->weaponPose == "ads"};
-                        // port: CnrSARj_.js aimLerpPitch + aimApplyBotPitch: the bot looks up or
-                        // down at you (the sim's facing pitch, eased and tick-interpolated).
                         agent.pitch = static_cast<float>(pose.pitch);
-                        // bot-air-anim-v1: jump / fall / land clips from the sim's air phase.
                         agent.air_phase = pose.airPhase;
                         agent.air_time = pose.airTime;
                         agent.health = bot.health + bot.armor;
@@ -4920,18 +4933,13 @@ nlohmann::json run(const Options& options, const Settings& settings,
                         agent.has_velocity = pose.hasVelocity;
                         agent.grounded = pose.airPhase == 0;
                         agent.reloading = bot.reloading;
-                        // Drill shooters reload only when the magazine reaches zero.
                         agent.empty_reload = bot.reloading;
                         agent.shot_serial = bot.shotSerial;
-                        // copycat-anim-native-v1: slide / dash / Updraft / glide / satchel clips.
                         agent.cc_ms = bot.ccMs;
                         agent.cc_mst = bot.ccMst;
-                        // copycat-ghost-native-v1: Dismiss (state 8) draws her as the purple ghost.
                         if (bot.ccMs == 8) agent.ghost = static_cast<float>(std::max(0.0, 1 - bot.ccMst / .35));
                         agent.cc_velocity = {float(pose.velocity.x), float(pose.velocity.z)};
                         agent.cc_has_velocity = pose.hasVelocity;
-                        // raze-bot-anim-v1: COUNTER RAZE ULT bot in its layered Raze clips, drawn
-                        // between ticks like the web (razeLocalPose dt = (alpha - 1) / 128).
                         if (bot.razeAnim) {
                             if (const auto* clips = drill->bodies().raze_clips()) {
                                 std::array<av::sim::Vec3, av::sim::RazeClips::slots> rt{};
@@ -4947,17 +4955,13 @@ nlohmann::json run(const Options& options, const Settings& settings,
                                 agent.local_pose = std::move(lp);
                             }
                         }
-                        // bot-red-display-v1: BOT TRACKING's grey bot with red lights.
                         agent.red_display = drill->drill_file().doc.rules.extras.value("botLook", std::string{}) == "red-display";
                         agent.outline_color =
                             static_cast<unsigned>(player_settings().enemy_highlight);
-                        // settings-forward-v1: web enemy highlight look (al-display-settings-v1).
                         {
                             const auto& ps = player_settings();
                             const bool drill_outline = drill && drill->track_enemy_outline();
                             agent.outline = ps.enemy_highlight_enabled || drill_outline;
-                            // bot-tracking-glow-v1: no-gun tracking drills hide the enemy outline
-                            // (strength 0) unless rules.trackEnemyOutline keeps it.
                             if (drill && drill->track_no_fire() && !drill_outline) agent.outline = false;
                             if (const auto glow = drill ? drill->track_glow() : std::nullopt;
                                 glow && glow->id == bot.id) {
@@ -4977,18 +4981,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
                             }
                         }
                         agent.xray = (xray_id && bot.id == *xray_id) || cypher_revealed(bot.id);
-                        if (cheat_cfg.chams_enabled && resolved_binds.chams) {
-                            const auto vis_col = cheat_cfg.rainbow_mode
-                                ? sample_rainbow(cheat_cfg.rainbow_speed, 0.0f)
-                                : cheat_cfg.chams_vis_color;
-                            const auto occ_col = cheat_cfg.rainbow_mode
-                                ? sample_rainbow(cheat_cfg.rainbow_speed, 0.45f)
-                                : cheat_cfg.chams_occ_color;
+                        if (active_sdk_override.enabled && active_sdk_override.chams_enabled) {
                             agent.chams = true;
-                            agent.chams_xqz = cheat_cfg.chams_xqz;
-                            agent.chams_style = cheat_cfg.chams_style;
-                            agent.chams_vis_rgba = {vis_col[0], vis_col[1], vis_col[2], cheat_cfg.chams_vis_color[3]};
-                            agent.chams_occ_rgba = {occ_col[0], occ_col[1], occ_col[2], cheat_cfg.chams_occ_color[3]};
+                            agent.chams_xqz = active_sdk_override.chams_xqz;
+                            agent.chams_style = active_sdk_override.chams_style;
+                            agent.chams_vis_rgba = {active_sdk_override.chams_vis_rgba[0], active_sdk_override.chams_vis_rgba[1], active_sdk_override.chams_vis_rgba[2], active_sdk_override.chams_vis_rgba[3]};
+                            agent.chams_occ_rgba = {active_sdk_override.chams_occ_rgba[0], active_sdk_override.chams_occ_rgba[1], active_sdk_override.chams_occ_rgba[2], active_sdk_override.chams_occ_rgba[3]};
                         }
                         place_agent_head(agent, shapes, drill->bodies());
                         frame.agents.push_back(agent);
@@ -5003,11 +5001,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
                             if (actor.extras.value("studioTargetContrast", false)) own = parse_hex_rgb(actor.color);
                             break;
                         }
-                        if (cheat_cfg.chams_enabled && resolved_binds.chams && cheat_cfg.chams_targets) {
-                            const auto t_col = cheat_cfg.rainbow_mode
-                                ? sample_rainbow(cheat_cfg.rainbow_speed, 0.0f)
-                                : cheat_cfg.chams_vis_color;
-                            own = av::sim::Vec3{t_col[0], t_col[1], t_col[2]};
+                        if (active_sdk_override.enabled && active_sdk_override.chams_enabled && active_sdk_override.chams_targets) {
+                            own = av::sim::Vec3{active_sdk_override.chams_vis_rgba[0], active_sdk_override.chams_vis_rgba[1], active_sdk_override.chams_vis_rgba[2]};
                         }
                         frame.shape_colors.resize(frame.shapes.size() - shapes.size(), std::nullopt);
                         frame.shape_colors.insert(frame.shape_colors.end(), shapes.size(), own);
@@ -5016,75 +5011,25 @@ nlohmann::json run(const Options& options, const Settings& settings,
             }
             bot_ragdolls.emit(frame.agents);
             bot_ragdolls.end_frame(ragdoll_frame);
-            frame.esp.active = true;
-            frame.esp.camera = frame.map_camera;
-            frame.esp.local_feet = drill->round().player().position;
-            frame.esp.sim_yaw_rad = static_cast<float>(drill->round().player().view.yaw);
-            frame.esp.aa_rel_yaw_rad = aa_frame_rel_yaw_rad;
-            frame.esp.aa_active_now = cheat_cfg.aa_enabled && resolved_binds.aa;
-            frame.esp.third_person_active = cheat_cfg.third_person && resolved_binds.third_person;
-            frame.esp.esp_active_now = cheat_cfg.esp_enabled && resolved_binds.esp;
-            frame.esp.weapon_name = drill->active_weapon();
-            const auto& pv = drill->round().player().velocity;
-            frame.esp.speed_mps = std::hypot(pv.x, pv.z);
-            frame.esp.on_ground = drill->round().player().grounded;
-            if (locked_target) frame.esp.locked_point = locked_target->point;
-            frame.esp.hitmarker_age = drill->hitmarker_age();
-            frame.esp.kill_flash_age = drill->kill_flash_age();
-            frame.esp.hitmarker_headshot = drill->hitmarker_headshot();
-            frame.esp.hitmarker_kill = drill->hitmarker_kill();
-            const auto [ry_rad, rp_rad] = drill->camera_recoil_rad();
-            frame.esp.recoil_yaw_rad = ry_rad;
-            frame.esp.recoil_pitch_rad = rp_rad;
-            frame.esp.is_sniper_unscoped = drill->is_sniper_unscoped();
-            frame.esp.bot_match = (!drill->playback() && cheat_cfg.bm_enabled && mp_session.mode() == MpMode::offline)
+            frame.site_markers.active = true;
+            frame.site_markers.camera = frame.map_camera;
+            frame.site_markers.bot_match = (!drill->playback() && bm_cfg.bm_enabled && mp_session.mode() == MpMode::offline)
                 ? drill->bot_match_status() : av::sim::BotMatchStatus{};
-            if (frame.esp.bot_match.active && !frame.esp.bot_match.matchOver) {
+            if (frame.site_markers.bot_match.active && !frame.site_markers.bot_match.matchOver) {
                 blup_match_reported = false;
             }
-            if (host && frame.esp.bot_match.active && frame.esp.bot_match.matchOver && !blup_match_reported) {
+            if (host && frame.site_markers.bot_match.active && frame.site_markers.bot_match.matchOver && !blup_match_reported) {
                 blup_match_reported = true;
                 host->send("blup-match-result", {
                     {"mode", blup_active_mode},
                     {"map", blup_active_map},
-                    {"won", frame.esp.bot_match.matchWinner == 1},
-                    {"score", std::format("{}:{}", frame.esp.bot_match.playerScore, frame.esp.bot_match.botScore)},
+                    {"won", frame.site_markers.bot_match.matchWinner == 1},
+                    {"score", std::format("{}:{}", frame.site_markers.bot_match.playerScore, frame.site_markers.bot_match.botScore)},
                     {"kills", drill->round().result().kills},
-                    {"deaths", frame.esp.bot_match.playerDeaths}
+                    {"deaths", frame.site_markers.bot_match.playerDeaths}
                 });
             }
-            frame.esp.show_site_markers = cheat_cfg.bm_show_site_markers;
-            frame.esp.local_health = drill->round().health();
-            frame.esp.local_max_health = 100.0;
-            frame.esp.local_armor = drill->round().armor().value_or(0.0);
-            frame.esp.local_max_armor = std::max(50.0, drill->round().armor_max());
-            frame.esp.local_invuln = cheat_cfg.god_mode
-                || drill->round().abilities().reynaDismissing
-                || drill->round().pvp_spawn_protect_remaining() > 0.0;
-            frame.esp.local_dead = drill->round().pvp_dead() || drill->round().result().playerDied;
-            for (const auto& imp : drill->recent_impacts(2.0)) {
-                frame.esp.impacts.push_back({imp.point, imp.hit_bot, static_cast<float>(imp.timestamp)});
-            }
-            for (const auto& hl : drill->recent_hit_logs(4.0)) {
-                frame.esp.hit_logs.push_back({hl.text, hl.headshot, hl.kill, static_cast<float>(hl.timestamp)});
-            }
-            if (cheat_cfg.backtrack_enabled) {
-                frame.esp.backtrack_ghosts = drill->round().backtrack_ghosts();
-            }
-            const auto add_bind = [&](const char* label, bool on, const Keybind& kb) {
-                if (on) frame.esp.active_binds.push_back({label, kb.vk != 0 ? kb.mode : 0});
-            };
-            add_bind("Aimbot", cheat_cfg.aim_enabled && resolved_binds.aim, cheat_cfg.kb_aim);
-            add_bind("Triggerbot", cheat_cfg.trigger_enabled && resolved_binds.trigger, cheat_cfg.kb_trigger);
-            add_bind("Spinbot / AA", cheat_cfg.aa_enabled && resolved_binds.aa, cheat_cfg.kb_aa);
-            add_bind("Third Person", cheat_cfg.third_person && resolved_binds.third_person, cheat_cfg.kb_third_person);
-            add_bind("Fake Duck", cheat_cfg.fake_duck && resolved_binds.fake_duck, cheat_cfg.kb_fake_duck);
-            add_bind("Slow Walk", cheat_cfg.slow_walk && resolved_binds.slow_walk, cheat_cfg.kb_slow_walk);
-            add_bind("Defuse Spike", frame.esp.bot_match.defusing, cheat_cfg.kb_defuse);
-            add_bind("Double Tap", cheat_cfg.double_tap, {});
-            add_bind("Backtrack", cheat_cfg.backtrack_enabled, {});
-            add_bind("Knife Aura", cheat_cfg.knife_aura, {});
-            add_bind("God Mode", cheat_cfg.god_mode, {});
+            frame.site_markers.show_site_markers = bm_cfg.bm_show_site_markers;
         } else {
             frame.weapon = options.weapon_view;
             frame.weapon.seconds = static_cast<float>(av::monotonic_ns() - session_start) / 1e9f;
@@ -5154,7 +5099,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 hurt_prev_health = cur_hp;
                 hurt_prev_armor = cur_arm;
                 hurt_prev_hits = cur_hits;
-                if (cheat_cfg.hurt_vignette_enabled) {
+                {
                     float v = 0.f;
                     if (hurt_last_ns > 0) {
                         const float age_s = static_cast<float>(now_hurt_ns - hurt_last_ns) / 1e9f;
@@ -5356,16 +5301,13 @@ nlohmann::json run(const Options& options, const Settings& settings,
             }
             if (p.effects) {
                 frame.tracers.assign(p.effects->tracers().begin(), p.effects->tracers().end());
-                if (cheat_cfg.custom_tracers) {
-                    const auto t_col = cheat_cfg.rainbow_mode
-                        ? sample_rainbow(cheat_cfg.rainbow_speed, 0.2f)
-                        : cheat_cfg.tracer_color;
+                if (active_sdk_override.enabled && active_sdk_override.custom_tracers) {
                     const auto to_byte = [](float c) -> std::uint32_t {
                         return static_cast<std::uint32_t>(std::clamp(c, 0.0f, 1.0f) * 255.0f + 0.5f);
                     };
-                    const std::uint32_t rgb = (to_byte(t_col[0]) << 16) |
-                                              (to_byte(t_col[1]) << 8) |
-                                              to_byte(t_col[2]);
+                    const std::uint32_t rgb = (to_byte(active_sdk_override.tracer_rgb[0]) << 16) |
+                                              (to_byte(active_sdk_override.tracer_rgb[1]) << 8) |
+                                              to_byte(active_sdk_override.tracer_rgb[2]);
                     for (auto& tr : frame.tracers) {
                         if (tr.shooter == 0) tr.beam_rgb = rgb;
                     }
@@ -5426,9 +5368,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 const double path = std::max(0.0, rec.path), turn = path + std::max(0.0, rec.jerk);
                 chips.smoothness = static_cast<int>(std::lround(turn > 0 ? path / turn * 100.0 : 100.0));
                 frame.ingame_hud.threat = true;
-                if (frame.esp.bot_match.active || frame.esp.mp.active) {
-                    const auto& bm = frame.esp.bot_match;
-                    const auto& mp = frame.esp.mp;
+                if (frame.site_markers.bot_match.active || frame_mp.active) {
+                    const auto& bm = frame.site_markers.bot_match;
+                    const auto& mp = frame_mp;
                     auto& mh = frame.ingame_hud.match;
                     mh.active = true;
                     mh.is_mp = mp.active;
@@ -5487,16 +5429,10 @@ nlohmann::json run(const Options& options, const Settings& settings,
                         mh.roster = bm.roster;
                         mh.round_history = bm.roundHistory;
                         mh.kill_feed = bm.killFeed;
-                        mh.show_scoreboard = window.focused() && !cheat_cfg.menu_open && !buy_open &&
+                        mh.show_scoreboard = window.focused() && !plugin_menu_open && !buy_open &&
                             av::physical_key_down(VK_TAB);
                         mh.buy_key = hud_keybind_label(menus->settings().binds, "buyMenu", "B");
-                        if (const int dvk = cheat_store.snapshot().kb_defuse.vk; dvk > 0) {
-                            char kbuf[32]{};
-                            const UINT scan = MapVirtualKeyW(static_cast<UINT>(dvk), MAPVK_VK_TO_VSC);
-                            if (scan && GetKeyNameTextA(static_cast<LONG>(scan << 16), kbuf, static_cast<int>(sizeof(kbuf))) > 0) {
-                                mh.defuse_key = kbuf;
-                            }
-                        }
+                        mh.defuse_key = "E";
                     }
                     // Keep training HUD chips hidden so match HUD never overlaps.
                     frame.ingame_hud.web_chips.reset();
@@ -5509,6 +5445,11 @@ nlohmann::json run(const Options& options, const Settings& settings,
             }
             frame.ingame_hud.web_minimap = host_minimap;
         }
+        frame.ingame_hud.spray_wheel.open = spray_wheel_open;
+        frame.ingame_hud.spray_wheel.selected_slot = std::clamp(spray_selected_slot, 0, 3);
+        frame.ingame_hud.spray_wheel.cursor_x = spray_wheel_dx;
+        frame.ingame_hud.spray_wheel.cursor_y = spray_wheel_dy;
+        frame.ingame_hud.spray_wheel.slot_ids = spray_slots;
         {
             const double now_s = static_cast<double>(av::monotonic_ns()) / 1e9;
             frame.ingame_hud.chat.open = chat_open;
@@ -5676,8 +5617,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
             last_death_frame_ns = 0;
         }
         const bool bm_dead_now = drill && !drill->playback() && !options.play_test &&
-            frame.esp.bot_match.active &&
-            (frame.esp.bot_match.mode == 0 || frame.esp.bot_match.mode == 3) &&
+            frame.site_markers.bot_match.active &&
+            (frame.site_markers.bot_match.mode == 0 || frame.site_markers.bot_match.mode == 3) &&
             drill->round().health() <= 0.0;
         if (bm_dead_now) {
             frame.ingame_hud.dead = true;
@@ -5685,7 +5626,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
             frame.viewmodel.reset();
             frame.damage_angle.reset();
             streaming_body = false;
-            if (cheat_cfg.bm_spectate_on_death) {
+            if (bm_cfg.bm_spectate_on_death) {
                 struct SpecTarget {
                     av::sim::Vec3 pos{};
                     double yaw{};
@@ -5743,7 +5684,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     frame.map_camera.eye = {float(cam_pos.x), float(cam_pos.y), float(cam_pos.z)};
                     frame.map_camera.yaw = syaw;
                     frame.map_camera.pitch = spitch;
-                    frame.esp.camera = frame.map_camera;
+                    frame.site_markers.camera = frame.map_camera;
                     frame.ingame_hud.match.spectating = true;
                     frame.ingame_hud.match.spectating_name = t.name;
                     frame.ingame_hud.match.spectating_hp = t.hp;
@@ -5770,12 +5711,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
         else if (preview_key && !preview_key_down && !suppress_game_input)
             body_preview = !body_preview;
         preview_key_down = preview_key;
-        if (cheat_cfg.vm_fov_override_enabled) {
-            frame.weapon.fov_horizontal = cheat_cfg.vm_fov_override;
+        if (active_sdk_override.enabled && active_sdk_override.vm_fov_override_enabled) {
+            frame.weapon.fov_horizontal = active_sdk_override.vm_fov_override;
         }
-        const bool tp_enabled_now = cheat_cfg.third_person && resolved_binds.third_person;
+        const bool tp_enabled_now = active_sdk_override.enabled && active_sdk_override.third_person;
         const bool third_person_on = body_preview || tp_enabled_now;
-        const bool tp_scope_ok = frame.hud.scope == 0 || (tp_enabled_now && cheat_cfg.tp_allow_ads);
+        const bool tp_scope_ok = frame.hud.scope == 0 || (tp_enabled_now && active_sdk_override.tp_allow_ads);
         // Update the player every frame, including when the feet are outside the camera.
         if ((player_settings().first_person_legs || third_person_on) && drill && drill_draw &&
             drill_draw->has_agents() && (frame.viewmodel || streaming_body || tp_enabled_now) &&
@@ -5790,9 +5731,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
             frame.player_weapon = blades ? "bladestorm" : vm.is_melee ? "melee" : drill->weapon().id;
             float body_yaw = vm.camera_yaw + std::numbers::pi_v<float>;
             float body_pitch = frame.map_camera.pitch;
-            if (third_person_on && cheat_cfg.aa_enabled && resolved_binds.aa) {
-                body_pitch = aa_frame_pitch_rad;
-                body_yaw += aa_frame_rel_yaw_rad;
+            if (third_person_on && active_sdk_override.enabled && active_sdk_override.anti_aim_visual) {
+                body_pitch = static_cast<float>(active_sdk_override.aa_pitch_rad);
+                body_yaw = static_cast<float>(active_sdk_override.aa_yaw_rad) + std::numbers::pi_v<float>;
             }
             av::agents::Instance body{0x7fffff01u, 0,
                 {float(feet.x), float(feet.y), float(feet.z)},
@@ -5840,7 +5781,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
             }
             if (frame.player_weapon == "tourdeforce") body.quick_equip = !vm.tourdeforce_initial_equip;
             const bool allow_boom = third_person_on &&
-                (tp_enabled_now ? (cheat_cfg.tp_allow_ads || vm.ads < .01f) : (vm.ads < .01f)) &&
+                (tp_enabled_now ? (active_sdk_override.tp_allow_ads || vm.ads < .01f) : (vm.ads < .01f)) &&
                 drill->camera_world();
             if (allow_boom) {
                 auto& camera = frame.map_camera;
@@ -5849,9 +5790,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 const av::sim::Vec3 right{std::cos(camera.yaw), 0., -std::sin(camera.yaw)};
                 const auto up = glm::cross(right, forward);
                 const av::sim::Vec3 eye{camera.eye[0], camera.eye[1], camera.eye[2]};
-                const double dist = tp_enabled_now ? double(cheat_cfg.tp_distance) : 2.45;
-                const double off_r = tp_enabled_now ? double(cheat_cfg.tp_right) : 0.45;
-                const double off_u = tp_enabled_now ? double(cheat_cfg.tp_up) : 0.14;
+                const double dist = tp_enabled_now ? double(active_sdk_override.tp_distance) : 2.45;
+                const double off_r = tp_enabled_now ? double(active_sdk_override.tp_right) : 0.45;
+                const double off_u = tp_enabled_now ? double(active_sdk_override.tp_up) : 0.14;
                 const auto boom = -dist * forward + off_r * right + off_u * up;
                 double length = glm::length(boom);
                 const auto dir = boom / length;
@@ -5862,22 +5803,19 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 if (length > .72) {
                     const auto pos = eye + dir * length;
                     frame.preview_eye = std::array<float, 3>{float(pos.x), float(pos.y), float(pos.z)};
-                    frame.esp.camera.eye = *frame.preview_eye;
+                    frame.site_markers.camera.eye = *frame.preview_eye;
                     body.first_person = false;
                     frame.viewmodel.reset();
-                    if (tp_enabled_now && cheat_cfg.tp_allow_ads) {
+                    if (tp_enabled_now && active_sdk_override.tp_allow_ads) {
                         frame.hud.scope = 0;
                     }
-                    if (cheat_cfg.chams_enabled && resolved_binds.chams && cheat_cfg.chams_local) {
-                        const auto l_col = cheat_cfg.rainbow_mode
-                            ? sample_rainbow(cheat_cfg.rainbow_speed, 0.2f)
-                            : cheat_cfg.chams_local_color;
+                    if (active_sdk_override.enabled && active_sdk_override.chams_enabled && active_sdk_override.chams_local) {
                         body.chams = true;
                         body.chams_xqz = false;
-                        body.chams_style = cheat_cfg.chams_style;
+                        body.chams_style = active_sdk_override.chams_style;
                         body.chams_vis_rgba = {
-                            l_col[0], l_col[1],
-                            l_col[2], cheat_cfg.chams_local_color[3]};
+                            active_sdk_override.chams_local_rgba[0], active_sdk_override.chams_local_rgba[1],
+                            active_sdk_override.chams_local_rgba[2], active_sdk_override.chams_local_rgba[3]};
                     }
                 }
             }
@@ -5980,6 +5918,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
     if (render_thread) {
         render_thread->flush();
     }
+    PluginHost::instance().clear_render_env();
     if (options.death_shot && !death_captured) {
         throw std::runtime_error("Session ended before the death PNG capture");
     }

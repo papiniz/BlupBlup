@@ -8,12 +8,12 @@
   "swatch": "#ec4899",
   "files": {
     "viewmodel/prism-spectre.pack": {
-      "bytes": 2464162,
-      "sha256": "76dfc919c8ee066d5caee444c2e39ec641b5028b4901477c8e1d579f3bd2834e"
+      "bytes": 9050509,
+      "sha256": "c6f09c791ad3fec121645d336403c29baca2cbaa720111345240b4ff25c755bf"
     },
     "ui/thumbnail.png": {
-      "bytes": 17777,
-      "sha256": "b32ec37a01fe7646c8f08e994d14a388a1f366a22e54234e24e91134f322cbf6"
+      "bytes": 308321,
+      "sha256": "624e36b5116586fefbc843cd6cb31ff8660c2d380b993917596584ee5056f4f1"
     }
   }
 }

@@ -8,12 +8,12 @@
   "swatch": "#06b6d4",
   "files": {
     "viewmodel/volt-stinger.pack": {
-      "bytes": 2452754,
-      "sha256": "c6c757dcc2790db4abde2402d77d2956936edc1b6b3a163a26102741e1c136b3"
+      "bytes": 7833038,
+      "sha256": "1d9d3b6624fa10300a5053d49ea9e440a8636d783a402f2fa45d568645f538be"
     },
     "ui/thumbnail.png": {
-      "bytes": 18245,
-      "sha256": "387a129489582d678353ce52c45d1f606207c65e67edc7142fc441b72777484f"
+      "bytes": 267376,
+      "sha256": "af36ea1dc16084e2810f81783ea95ad7b7fcd3d2e2c9629a8b28c6f824492552"
     }
   }
 }

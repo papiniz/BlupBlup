@@ -260,6 +260,9 @@ struct DrillRound::State {
     ReverseField csFieldMid{};
     Vec3 csPlantSpot{};
     bool csHasPendingPlayerSpawn = false;
+    bool csPendingRoundResetAmmo = false;
+    bool csPlayerPlanting = false;
+    bool csPlayerDefusing = false;
     Vec3 csPendingPlayerSpawn{};
     double csPendingPlayerYaw = 0.0;
     std::uint64_t csBotBornGen = 200;
@@ -3975,6 +3978,41 @@ struct DrillRound::State {
         for (const auto& event : abilityStep.events) {
             abilityEvents.push_back(event);
         }
+        csPlayerDefusing = false;
+        csPlayerPlanting = false;
+        if (botMatchStatus.active && health > 0.0 && !localDead) {
+            if (botMatchStatus.spikeDropped && (botMatchCfg.mode == 0 || botMatchCfg.mode == 3) && !botMatchStatus.spikePlanted) {
+                const double dPick = std::hypot(player.position.x - botMatchStatus.spikePos.x,
+                                                player.position.z - botMatchStatus.spikePos.z);
+                if (dPick <= 2.2 && std::abs(player.position.y - botMatchStatus.spikePos.y) <= 2.2) {
+                    botMatchStatus.spikeDropped = false;
+                    botMatchStatus.carrierBotId = 1u;
+                    botMatchStatus.spikePos = player.position;
+                }
+            }
+            const bool inDefuseRange = botMatchStatus.spikePlanted
+                && std::hypot(player.position.x - botMatchStatus.spikePos.x,
+                              player.position.z - botMatchStatus.spikePos.z) <= 2.8
+                && std::abs(player.position.y - botMatchStatus.spikePos.y) <= 2.5;
+            if (inDefuseRange && (input.assist.defuseHeld || input.useHeld || input.use)) {
+                csPlayerDefusing = true;
+            } else if ((botMatchCfg.mode == 0 || botMatchCfg.mode == 3) && botMatchStatus.roundPhase == 0
+                && !botMatchStatus.spikePlanted && (input.assist.defuseHeld || input.useHeld || input.use)
+                && (botMatchStatus.carrierBotId == 0 || botMatchStatus.carrierBotId == 1u)) {
+                const bool inAnySite = in_cs_plant_zone('A', player.position)
+                    || in_cs_plant_zone('B', player.position)
+                    || (botMatchStatus.hasSiteC && in_cs_plant_zone('C', player.position));
+                if (inAnySite) csPlayerPlanting = true;
+            }
+        }
+        if (csPlayerDefusing || csPlayerPlanting) {
+            move.crouch = true;
+            move.forward = 0.0;
+            move.strafe = 0.0;
+            move.jump = false;
+            abilityStep.blockFire = true;
+            abilityStep.blockAlternate = true;
+        }
         if (abilityStep.forceCrouch) {
             move.crouch = true;
         }
@@ -4126,7 +4164,9 @@ struct DrillRound::State {
                     abilityEvents.push_back({AbilityEventType::end, AbilitySlot::c, 0,
                                              "cloudburst"});
                 }
-                abilityStep.blockFire |= tick < ability.cloudburst.blockUntil;
+                abilityStep.blockFire |= (tick < ability.cloudburst.blockUntil
+                    || ability.cloudburst.phase == 1
+                    || (ability.cloudburst.phase == 2 && ability.cloudburst.bending));
             }
         }
         propSmokes.resize(sceneSmokeCount);
@@ -4353,12 +4393,13 @@ struct DrillRound::State {
             }
         }
 
+        const bool blockAllWeaponFire = localDead || abilityStep.blockFire || csPlayerDefusing || csPlayerPlanting;
         WeaponInput fire;
         fire.meleeSwingCount = input.meleeSwingCount;
-        fire.fire = !localDead && input.fire && !abilityStep.blockFire;
-        fire.reload = !localDead && input.reload;
-        fire.alternate = !localDead && input.alternate && !abilityStep.blockFire && !abilityStep.blockAlternate;
-        fire.inspect = !localDead && input.inspect && !abilityStep.blockFire;
+        fire.fire = !blockAllWeaponFire && input.fire;
+        fire.reload = !localDead && !csPlayerDefusing && !csPlayerPlanting && input.reload;
+        fire.alternate = !blockAllWeaponFire && input.alternate && !abilityStep.blockAlternate;
+        fire.inspect = !blockAllWeaponFire && input.inspect;
         fire.inspectHeld = !localDead && input.inspectHeld;
         fire.naruKami = !localDead && input.naruKami;
         fire.kuronamiMelee = !localDead && input.kuronamiMelee;
@@ -4370,7 +4411,7 @@ struct DrillRound::State {
              || networkMode
              || (abilityWeaponActive && abilityWeaponId == abilityRules.jett.bladestormWeapon));
         fire.movable = movable;
-        fire.blocked = abilityStep.blockFire;
+        fire.blocked = abilityStep.blockFire || csPlayerDefusing || csPlayerPlanting;
         fire.crouchHeld = move.crouch;
         if (player.hitSlowType >= 0) { // player-hit-slow-v1: gun error while slowed.
             fire.taggedStance = player.hitSlowStance;
@@ -4414,14 +4455,13 @@ struct DrillRound::State {
              weapon->id == "operator" || weapon->id == "tourdeforce")) {
             update_weapon_zoom(gun, *weapon, 1);
         }
-        if (!localDead && input.assist.autoFire && assistTarget && weapon->canFire && gun.reloadEndTick == 0 &&
-            tick >= gun.equipReadyTick && !abilityStep.blockFire && !noGun()) {
+        if (!blockAllWeaponFire && input.assist.autoFire && assistTarget && weapon->canFire && gun.reloadEndTick == 0 &&
+            tick >= gun.equipReadyTick && !noGun()) {
             fire.fire = true;
             fire.ignoreSemiAutoDelay = true;
             gun.firedThisPress = false;
-        } else if (!localDead && input.assist.triggerbot && !fire.fire && weapon->canFire &&
-                   gun.reloadEndTick == 0 && tick >= gun.equipReadyTick &&
-                   !abilityStep.blockFire && !noGun()) {
+        } else if (!blockAllWeaponFire && input.assist.triggerbot && !fire.fire && weapon->canFire &&
+                   gun.reloadEndTick == 0 && tick >= gun.equipReadyTick && !noGun()) {
             make_targets();
             ViewAngles trigBase = player.view;
             if (input.assist.hasTpAimPoint) {
@@ -4769,7 +4809,8 @@ struct DrillRound::State {
             recorder.finish(record_input(eye, shot.has_value()));
         }
         abilityView = ability_view(ability, abilityRules, tick);
-        abilityView.fireBlocked |= tick < ability.cloudburst.blockUntil;
+        abilityView.fireBlocked |= tick < ability.cloudburst.blockUntil
+                                || csPlayerDefusing || csPlayerPlanting;
         abilityView.abilityWeapon = abilityWeaponActive ? std::string_view(abilityWeaponId)
                                                        : std::string_view{};
         abilityView.chamberWeapon = ability.chamberActive ? abilityView.abilityWeapon
@@ -5478,7 +5519,9 @@ struct DrillRound::State {
         botMatchStatus.plantProgress = 0.0;
         botMatchStatus.defuseProgress = 0.0;
         botMatchStatus.roundEndRemaining = 0.0;
-        botMatchStatus.carrierBotId = isSpike ? kCsBotIdBase : 0;
+        botMatchStatus.carrierBotId = isSpike
+            ? (botMatchCfg.botsPlantSpike ? kCsBotIdBase : 1u)
+            : 0;
         botMatchStatus.planterBotId = 0;
         botMatchStatus.siteAPos = csSites.siteA;
         botMatchStatus.siteBPos = csSites.siteB;
@@ -5496,7 +5539,9 @@ struct DrillRound::State {
                 spawn_cs_ally_slot(a, allySpawns[a]);
             }
         }
-        if (const auto* cBot = find_cs_bot(0)) {
+        if (botMatchStatus.carrierBotId == 1u) {
+            botMatchStatus.spikePos = (botMatchCfg.mode == 2) ? csSites.atkMid : csSites.ctSpawn;
+        } else if (const auto* cBot = find_cs_bot(0)) {
             botMatchStatus.spikePos = cBot->view.position;
         }
         if (teleportPlayer) {
@@ -5518,6 +5563,9 @@ struct DrillRound::State {
             result.playerDied = false;
             result.complete = false;
         }
+        gun = equip_weapon(*weapon);
+        baseGun = equip_weapon(*baseWeapon);
+        csPendingRoundResetAmmo = true;
         armorMax = std::max(armorMax, 50.0);
         armor = armorMax;
         armorAbsorb = 0.66;
@@ -5968,6 +6016,23 @@ struct DrillRound::State {
             bot.view.walkTime += tick_seconds * (actualSpd > 0.25 ? std::clamp(actualSpd / 2.97, 0.25, 1.5) : 1.0);
         }
 
+        if (csPlayerPlanting && !botMatchStatus.spikePlanted) {
+            plantingThisTick = true;
+            botMatchStatus.planting = true;
+            botMatchStatus.planterBotId = 1u;
+            botMatchStatus.spikePos = snap_cs_ground(player.position, 1.5);
+            botMatchStatus.plantProgress += tick_seconds / std::max(0.5, botMatchCfg.plantDuration);
+            if (botMatchStatus.plantProgress >= 1.0) {
+                botMatchStatus.plantProgress = 0.0;
+                botMatchStatus.planting = false;
+                botMatchStatus.spikePlanted = true;
+                botMatchStatus.roundPhase = 1;
+                botMatchStatus.spikeTimerRemaining = botMatchCfg.spikeFuseSeconds;
+                botMatchStatus.carrierBotId = 0;
+                botMatchStatus.planterBotId = 0;
+                botMatchStatus.spikePos = snap_cs_ground(player.position, 1.5);
+            }
+        }
         if (!plantingThisTick && botMatchStatus.planting) {
             botMatchStatus.planting = false;
             botMatchStatus.plantProgress = 0.0;
@@ -6108,6 +6173,12 @@ struct DrillRound::State {
 
         int aliveCount = 0;
         bool carrierAlive = false;
+        if (botMatchStatus.carrierBotId == 1u && health > 0.0 && !result.playerDied && !pvpDead) {
+            carrierAlive = true;
+            if (!botMatchStatus.spikePlanted && !botMatchStatus.spikeDropped) {
+                botMatchStatus.spikePos = player.position;
+            }
+        }
         Bot* nearestAlive = nullptr;
         double nearestDist = std::numeric_limits<double>::infinity();
 
@@ -6213,7 +6284,7 @@ struct DrillRound::State {
                 botMatchStatus.plantProgress = 0.0;
                 botMatchStatus.spikePos = snap_cs_ground(botMatchStatus.spikePos);
             }
-            if (botMatchStatus.spikeDropped && nearestAlive && nearestDist <= 2.1) {
+            if (botMatchCfg.botsPlantSpike && botMatchStatus.spikeDropped && nearestAlive && nearestDist <= 2.1) {
                 botMatchStatus.carrierBotId = nearestAlive->view.id;
                 botMatchStatus.spikeDropped = false;
             }
@@ -6640,6 +6711,12 @@ bool DrillRound::consume_bot_match_spawn(Vec3& outPos, double& outYawRad)
     outPos = state_->csPendingPlayerSpawn;
     outYawRad = state_->csPendingPlayerYaw;
     state_->csHasPendingPlayerSpawn = false;
+    return true;
+}
+bool DrillRound::consume_bot_match_round_reset()
+{
+    if (!state_->csPendingRoundResetAmmo) return false;
+    state_->csPendingRoundResetAmmo = false;
     return true;
 }
 std::vector<BacktrackGhost> DrillRound::backtrack_ghosts() const

@@ -113,6 +113,7 @@ public:
     // Nothing for melee, an unknown gun, or the gun that slot already holds.
     [[nodiscard]] std::optional<Selection> buy(const std::string& weapon,
                                                const av::sim::WeaponState& live);
+    void refill_all();
 
 private:
     struct Slot {

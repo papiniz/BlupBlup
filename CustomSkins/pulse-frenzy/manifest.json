@@ -8,12 +8,12 @@
   "swatch": "#a855f7",
   "files": {
     "viewmodel/pulse-frenzy.pack": {
-      "bytes": 2108411,
-      "sha256": "038c7eb6f71c30752c4f4539b7d7f3d7bfeabf26145ee6e3cf9f5da1f3c4193c"
+      "bytes": 7743711,
+      "sha256": "07072ac9db9fe0ba03328ddb88301ea8181ce4e8b0e55dc90cf5a15aef645c64"
     },
     "ui/thumbnail.png": {
-      "bytes": 15542,
-      "sha256": "adc38c2bfee6b12d6f9b314d901b4dadad2d47bf46b9f6cacc5045cdd49a13e3"
+      "bytes": 323658,
+      "sha256": "93d34b84b775ec04289a1343342509df8c88a47395567197431a2b2268ff41ba"
     }
   }
 }

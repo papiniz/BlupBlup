@@ -1,6 +1,7 @@
 #include "overlay.hpp"
-#include "cheat_menu.hpp"
 #include "font_sizes.hpp"
+#include "game_match_state.hpp"
+#include "plugin_host.hpp"
 
 #include "av/latency/latency.hpp"
 #include "av/render/d3d11_renderer.hpp"
@@ -97,8 +98,7 @@ void Overlay::draw(const av::D3D11Renderer& renderer, const av::Latency& latency
                    double frame_ms, std::int64_t dx, std::int64_t dy,
                    const OverlayNetworkStats& network, std::optional<float> damage_angle,
                    int frame_meter, float minimap_bottom,
-                   const EspFrameData* esp, CheatStore* cheat_store,
-                   MpBridge* mp_bridge)
+                   const MatchSiteMarkers* site_markers)
 {
     auto* previous = ImGui::GetCurrentContext();
     ImGui::SetCurrentContext(context_);
@@ -123,27 +123,13 @@ void Overlay::draw(const av::D3D11Renderer& renderer, const av::Latency& latency
     next_ = (next_ + 1) % static_cast<unsigned>(history_.size());
     count_ = std::min(count_ + 1, static_cast<unsigned>(history_.size()));
 
-    CheatSettings cheat_cfg;
-    if (cheat_store) {
-        cheat_cfg = cheat_store->snapshot();
-    }
     auto& io = ImGui::GetIO();
-    if (cheat_cfg.menu_open) {
-        io.ConfigFlags &= ~(ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange);
-    } else {
-        io.ConfigFlags |= (ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange);
-    }
+    io.ConfigFlags |= (ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange);
     {
         std::vector<PendingMsg> msgs;
         {
             std::scoped_lock lock(msg_mutex_);
             msgs.swap(pending_msgs_);
-        }
-        if (hwnd_ && cheat_cfg.menu_open) {
-            for (const auto& m : msgs) {
-                ImGui_ImplWin32_WndProcHandler(static_cast<HWND>(hwnd_), m.message,
-                                               static_cast<WPARAM>(m.wp), static_cast<LPARAM>(m.lp));
-            }
         }
     }
     io.DisplaySize = ImVec2(static_cast<float>(renderer.width()),
@@ -156,30 +142,57 @@ void Overlay::draw(const av::D3D11Renderer& renderer, const av::Latency& latency
     }
     ImGui_ImplDX11_NewFrame();
     ImGui::NewFrame();
-    {
-        const CheatFonts fonts{
-            web_head_font_ ? pick_font(web_head_font_, 25.f, true) : nullptr,
-            web_label_font_ ? pick_font(web_label_font_, 14.f) : nullptr,
-            web_value_font_ ? pick_font(web_value_font_, 13.f) : nullptr,
+    if (site_markers && site_markers->active && site_markers->bot_match.active &&
+        site_markers->show_site_markers && (site_markers->bot_match.mode == 0 || site_markers->bot_match.mode == 3)) {
+        auto* bg = ImGui::GetBackgroundDrawList();
+        auto* mfont = web_value_font_ ? pick_font(web_value_font_, 13.f) : ImGui::GetFont();
+        const auto& cam = site_markers->camera;
+        const auto fwd_a = av::map_forward(cam.yaw, cam.pitch);
+        const double fx = fwd_a[0], fy = fwd_a[1], fz = fwd_a[2];
+        const double rx = std::cos(double(cam.yaw)), ry = 0.0, rz = -std::sin(double(cam.yaw));
+        const double ux = fy * rz - fz * ry, uy = fz * rx - fx * rz, uz = fx * ry - fy * rx;
+        const double tan_h = std::tan((double(cam.fov_16_9) * 3.14159265358979323846 / 180.0) * 0.5);
+        const double aspect = io.DisplaySize.x / std::max(1.0f, io.DisplaySize.y);
+        const auto proj = [&](const av::sim::Vec3& p, ImVec2& out) -> bool {
+            const double dx = p.x - double(cam.eye[0]);
+            const double dy = p.y - double(cam.eye[1]);
+            const double dz = p.z - double(cam.eye[2]);
+            const double d = dx * fx + dy * fy + dz * fz;
+            if (d <= 0.05) return false;
+            const double nx = (dx * rx + dy * ry + dz * rz) / (d * tan_h);
+            const double ny = (dx * ux + dy * uy + dz * uz) / (d * (tan_h / aspect));
+            out = {float((nx + 1.0) * 0.5 * io.DisplaySize.x), float((1.0 - ny) * 0.5 * io.DisplaySize.y)};
+            return true;
         };
-        if (esp) {
-            const float fps = frame_ms > 0 ? static_cast<float>(1000.0 / frame_ms)
-                : (meter && meter->ready ? static_cast<float>(meter->fps) : 0.0f);
-            draw_cheat_esp_and_hud(ImGui::GetBackgroundDrawList(), io.DisplaySize.x, io.DisplaySize.y,
-                                   *esp, cheat_cfg, fps, fonts);
-        }
-        if (cheat_store && cheat_cfg.menu_open) {
-            CheatStore::ConfigAction cfg_action = CheatStore::ConfigAction::none;
-            draw_cheat_menu(cheat_cfg, fonts, io.DisplaySize.x, io.DisplaySize.y, &cfg_action,
-                            {}, mp_bridge);
-            if (cfg_action != CheatStore::ConfigAction::none) {
-                cheat_store->request_config_action(cfg_action);
+        const auto draw_site = [&](const av::sim::Vec3& p, const char* label, bool target) {
+            ImVec2 s{};
+            if (proj(p + av::sim::Vec3{0.0, 2.25, 0.0}, s)) {
+                bg->AddCircleFilled(s, 11.5f, target ? IM_COL32(34, 24, 8, 215) : IM_COL32(12, 18, 28, 195), 16);
+                bg->AddCircle(s, 11.5f, target ? IM_COL32(255, 205, 72, 245) : IM_COL32(130, 190, 255, 210), 16, 1.5f);
+                const ImVec2 tsz = mfont->CalcTextSizeA(12.5f, FLT_MAX, 0.0f, label);
+                bg->AddText(mfont, 12.5f, {s.x - tsz.x * 0.5f + 1.f, s.y - tsz.y * 0.5f + 1.f}, IM_COL32(0, 0, 0, 210), label);
+                bg->AddText(mfont, 12.5f, {s.x - tsz.x * 0.5f, s.y - tsz.y * 0.5f}, IM_COL32(255, 255, 255, 255), label);
             }
-            cheat_store->mutate([&](CheatSettings& s) {
-                const bool keep_open = s.menu_open;
-                s = cheat_cfg;
-                s.menu_open = keep_open;
-            });
+        };
+        const auto& bm = site_markers->bot_match;
+        draw_site(bm.siteAPos, "A", bm.activeSite == 'A');
+        draw_site(bm.siteBPos, "B", bm.activeSite == 'B');
+        if (bm.hasSiteC) draw_site(bm.siteCPos, "C", bm.activeSite == 'C');
+        if (bm.spikePlanted || bm.spikeDropped) {
+            const ImU32 scol = bm.spikePlanted ? IM_COL32(255, 70, 82, 255) : IM_COL32(255, 215, 72, 245);
+            ImVec2 s{};
+            if (proj(bm.spikePos + av::sim::Vec3{0.0, 0.95, 0.0}, s)) {
+                const std::string lbl = bm.spikePlanted
+                    ? std::format("SPIKE {:.1f}s", std::max(0.0, bm.spikeTimerRemaining))
+                    : std::string("DROPPED SPIKE");
+                const ImVec2 lsz = mfont->CalcTextSizeA(12.0f, FLT_MAX, 0.0f, lbl.c_str());
+                bg->AddRectFilled({s.x - lsz.x * 0.5f - 7.0f, s.y - 10.0f},
+                                  {s.x + lsz.x * 0.5f + 7.0f, s.y + 10.0f}, IM_COL32(14, 10, 14, 225), 4.0f);
+                bg->AddRect({s.x - lsz.x * 0.5f - 7.0f, s.y - 10.0f},
+                            {s.x + lsz.x * 0.5f + 7.0f, s.y + 10.0f}, scol, 4.0f, 0, 1.1f);
+                bg->AddText(mfont, 12.0f, {s.x - lsz.x * 0.5f + 1.f, s.y - 5.0f}, IM_COL32(0, 0, 0, 210), lbl.c_str());
+                bg->AddText(mfont, 12.0f, {s.x - lsz.x * 0.5f, s.y - 6.0f}, scol, lbl.c_str());
+            }
         }
     }
     const float scale = renderer.height() / 1080.f;
@@ -340,6 +353,7 @@ void Overlay::draw(const av::D3D11Renderer& renderer, const av::Latency& latency
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     ImGui::SetCurrentContext(previous);
+    PluginHost::instance().dispatch_overlay_present(io.DisplaySize.x, io.DisplaySize.y);
 }
 
 }

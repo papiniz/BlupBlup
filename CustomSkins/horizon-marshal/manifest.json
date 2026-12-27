@@ -8,12 +8,12 @@
   "swatch": "#14b8a6",
   "files": {
     "viewmodel/horizon-marshal.pack": {
-      "bytes": 2502097,
-      "sha256": "5dcbfe5b8f7c22e46a077a8d4c38246c4b067e4224dcf418b72c2e75199e86db"
+      "bytes": 8956272,
+      "sha256": "413f00e8b5a0bf1dbead07bf5e5c590a47e10b4408caeb6c0aa68f781f534a32"
     },
     "ui/thumbnail.png": {
-      "bytes": 11600,
-      "sha256": "6cd974a134108af4c8d377ce682bad5158ae441e36ee48dcc1466bd21660949f"
+      "bytes": 203165,
+      "sha256": "8b0f4b1cdece0e7322c580615aa4bb370d207667ee13ac814c1b41a1334b4761"
     }
   }
 }

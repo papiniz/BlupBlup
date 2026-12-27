@@ -330,6 +330,20 @@
       toolsMenu.appendChild(button);
     }
 
+    if (window.__aimDesktop?.blupPlugin) {
+      const isTrLoc = (window.__aimLang?.code || "") === "tr";
+      const dllBtn = document.createElement("button");
+      dllBtn.type = "button";
+      dllBtn.className = "es-bar-btn";
+      dllBtn.title = isTrLoc ? "Otomatik yüklenecek Internal DLL seç" : "Choose an Internal DLL to auto-load";
+      dllBtn.innerHTML = BACKUP_ICON;
+      const dllLbl = document.createElement("span");
+      dllLbl.textContent = isTrLoc ? "Otomatik DLL Seç" : "Pick Auto-Load DLL";
+      dllBtn.appendChild(dllLbl);
+      dllBtn.addEventListener("click", async () => { await window.__aimDesktop.blupPlugin.choose(); });
+      toolsMenu.appendChild(dllBtn);
+    }
+
     // Check for updates (release-updates-ui.js), in the installed and portable apps.
     if (window.__aimDesktop?.updates) {
       const button = document.createElement("button");

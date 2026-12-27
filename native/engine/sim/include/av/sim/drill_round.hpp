@@ -601,6 +601,7 @@ struct DrillInput {
     bool jumpHeld = false;
     bool weaponSelect = false; // 1, 2 or 3 pressed.
     bool use = false; // player-ropes-v1: Use (F) pressed.
+    bool useHeld = false; // Held Use (F) / Spike key for continuous plant/defuse.
     DrillAssistInput assist{};
 };
 
@@ -747,6 +748,7 @@ public:
     void restart_bot_match(bool resetScores = true);
     [[nodiscard]] BotMatchStatus bot_match_status() const;
     bool consume_bot_match_spawn(Vec3& outPos, double& outYawRad);
+    bool consume_bot_match_round_reset();
     [[nodiscard]] const ProjectileWorld& projectile_world() const;
 
 private:

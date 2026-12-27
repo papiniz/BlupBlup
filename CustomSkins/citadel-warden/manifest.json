@@ -8,12 +8,12 @@
   "swatch": "#f59e0b",
   "files": {
     "viewmodel/citadel-warden.pack": {
-      "bytes": 2474886,
-      "sha256": "6dbb922ed5b9d2d8df4f97f99f215be9a5b29283336255d7bb75454d98abfdcf"
+      "bytes": 72338645,
+      "sha256": "fa75edb72cec1f5900f0b06961b5dcdde4360e9d475e4a9ef753fbb54d094d25"
     },
     "ui/thumbnail.png": {
-      "bytes": 15249,
-      "sha256": "626c45273bf5e59baf768162dc485496a864a94755ede07c2a544aad57ae583b"
+      "bytes": 234628,
+      "sha256": "aaa9d13718fc15eacc1491d5b158f98947c56d69eac95dfcd876170e027f8727"
     }
   }
 }

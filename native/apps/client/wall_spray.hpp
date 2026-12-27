@@ -39,6 +39,7 @@ namespace wall_spray {
 using Microsoft::WRL::ComPtr;
 
 inline constexpr std::uint64_t cooldown_ns = 1'500'000'000ULL;
+inline constexpr std::uint64_t lifetime_ns = 20'000'000'000ULL;
 inline constexpr double reveal_ms = 213.02032;
 inline constexpr double size = 1.28;
 inline constexpr double art_aspect = 194.0 / 259.0;
@@ -64,7 +65,8 @@ struct Placement {
     std::vector<SprayVertex> vertices;
     std::uint64_t placed_ns = 0;
     std::uint64_t round = 0;
-    std::string spray_id = "cat-stare";
+    std::uint64_t owner_id = 0;
+    std::string spray_id = "cheatglobal";
 };
 
 // Wall point and normal under the crosshair from the round's collision, within reach. The normal
@@ -192,7 +194,7 @@ inline std::optional<Placement> place(const av::sim::CollisionWorld& world,
 }
 
 inline const char shader[] = R"(
-cbuffer SprayCamera : register(b0) { row_major float4x4 view_projection; float upper; float3 pad; };
+cbuffer SprayCamera : register(b0) { row_major float4x4 view_projection; float upper; float fade; float2 pad; };
 Texture2D art : register(t0);
 Texture2D mask : register(t1);
 SamplerState linear_clamp : register(s0);
@@ -210,7 +212,7 @@ float4 ps(VsOut input) : SV_Target {
     float streak = saturate((m.r - .33) / .22);
     float t = 2. - upper;
     float paint = smoothstep(streak - .18, streak, t * 1.18);
-    color.a *= m.g * paint;
+    color.a *= m.g * paint * fade;
     return color;
 }
 )";
@@ -221,7 +223,8 @@ public:
 
     // Main thread: the wall spray key was pressed.
     void press(const av::sim::CollisionWorld& world, const av::MapCamera& camera,
-               std::uint64_t round, av::audio::Mixer* mixer, std::string_view spray_id = "cat-stare")
+               std::uint64_t round, av::audio::Mixer* mixer,
+               std::string_view spray_id = "cheatglobal", std::uint64_t owner_id = 0)
     {
         const auto now = av::monotonic_ns();
         if (now < next_ns_) return;
@@ -232,11 +235,15 @@ public:
         next_ns_ = now + cooldown_ns;
         spray->placed_ns = now;
         spray->round = round;
+        spray->owner_id = owner_id;
         spray->spray_id = sanitize_id(spray_id);
         {
             std::lock_guard lock(mutex_);
+            std::erase_if(sprays_, [&](const Placement& p) {
+                return p.owner_id == owner_id || (now >= p.placed_ns && now - p.placed_ns >= lifetime_ns);
+            });
             sprays_.push_back(std::move(*spray));
-            if (sprays_.size() > 8) sprays_.erase(sprays_.begin());
+            while (sprays_.size() > 6) sprays_.erase(sprays_.begin());
         }
         if (mixer) {
             if (!sounds_looked) {
@@ -261,9 +268,13 @@ public:
               ID3D11DepthStencilView* depth, unsigned width, unsigned height,
               const av::MapCamera& camera, std::uint64_t round)
     {
+        const auto now = av::monotonic_ns();
         std::vector<Placement> active;
         {
             std::lock_guard lock(mutex_);
+            std::erase_if(sprays_, [&](const Placement& p) {
+                return p.round != round || (now >= p.placed_ns && now - p.placed_ns >= lifetime_ns);
+            });
             active = sprays_;
         }
         if (active.empty() || !depth || width == 0 || height == 0) return;
@@ -292,17 +303,20 @@ public:
             if (spray.round != round || spray.vertices.empty()) continue;
             auto art = art_for(device, spray.spray_id);
             if (!art) continue;
-            const float upper = float(2.0 - std::min(1.0,
-                double(av::monotonic_ns() - spray.placed_ns) / 1e6 / reveal_ms));
+            const double age_ms = static_cast<double>(now - spray.placed_ns) / 1e6;
+            const double age_s = age_ms / 1000.0;
+            const float upper = float(2.0 - std::min(1.0, age_ms / reveal_ms));
+            const float fade = age_s > 18.5 ? std::clamp(float((20.0 - age_s) / 1.5), 0.f, 1.f) : 1.f;
             const std::size_t vcount = std::min<std::size_t>(spray.vertices.size(), max_vertices_);
             D3D11_MAPPED_SUBRESOURCE mapped{};
             if (FAILED(context->Map(vertex_buffer_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) continue;
             std::memcpy(mapped.pData, spray.vertices.data(), vcount * sizeof(SprayVertex));
             context->Unmap(vertex_buffer_.Get(), 0);
 
-            struct Constants { DirectX::XMFLOAT4X4 view_projection; float upper; float pad[3]; } constants{};
+            struct Constants { DirectX::XMFLOAT4X4 view_projection; float upper; float fade; float pad[2]; } constants{};
             constants.view_projection = vp;
             constants.upper = upper;
+            constants.fade = fade;
             context->UpdateSubresource(constant_buffer_.Get(), 0, nullptr, &constants, 0, 0);
 
             ID3D11ShaderResourceView* views[2]{art.Get(), mask_.Get()};

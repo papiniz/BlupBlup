@@ -8,12 +8,12 @@
   "swatch": "#f97316",
   "files": {
     "viewmodel/breach-shorty.pack": {
-      "bytes": 2135886,
-      "sha256": "e883397c8bbd75550e31295109fdc8431346eee2327c786f73e90aff9ee55804"
+      "bytes": 8686130,
+      "sha256": "40b076ec41f15bf87f0f141bdd367405084f47e74b2ccc74375796323529152a"
     },
     "ui/thumbnail.png": {
-      "bytes": 14438,
-      "sha256": "4bd3263ac9ca8cf739ae2774b9122fc9da92510c1027ff2e8b95b91e6f9c9db9"
+      "bytes": 281756,
+      "sha256": "9abfe1c109544d12bf910ba70419e3ef87ecc56f4764df7e18db1038acb4a2ef"
     }
   }
 }

@@ -204,6 +204,7 @@ const BRAND_NAME_JS = fs.readFileSync(path.join(__dirname, "brand-name.js"), "ut
 const LANGUAGE_JS = fs.readFileSync(path.join(__dirname, "language.js"), "utf-8");
 const MULTIPLAYER_HUB_JS = fs.readFileSync(path.join(__dirname, "multiplayer-hub.js"), "utf-8");
 const BLUP_CLIENT_JS = fs.readFileSync(path.join(__dirname, "blup-client.js"), "utf-8");
+const BLUP_PAUSE_MENU_JS = fs.readFileSync(path.join(__dirname, "blup-pause-menu.js"), "utf-8");
 const LANG_CODES = ["en", "tr", "ko", "ja", "zh", "ru", "pt-BR"];
 const LANG_PACK = "/_aim_lang/";
 const LANG_DIR = path.join(__dirname, "i18n");
@@ -322,6 +323,7 @@ const UI_SCRIPTS = [
   ["BRAND NAME", BRAND_NAME_JS],
   ["MULTIPLAYER HUB", MULTIPLAYER_HUB_JS],
   ["BLUP CLIENT", BLUP_CLIENT_JS],
+  ["BLUP PAUSE MENU", BLUP_PAUSE_MENU_JS],
 ];
 // The startup screen goes in on its own, straight away (see createWindow).
 // Test copy: with the recorder on, each script runs under its own name so the slow-frame
@@ -2323,9 +2325,61 @@ app.whenReady().then(async () => {
   const updater = require(process.platform === "darwin" ? "./mac-update" : "./release-updates").register(() => mainWindow);
   if (process.platform === "win32") require("./aimval-install").register(() => mainWindow); // aimval-install-v1
   // native-round-v1 (bridge step 4): Video > 3D engine Native plays rounds in aimval-engine.exe (native-round.js).
+  const pluginConfigFile = path.join(app.getPath("userData"), "blup-plugin.json");
+  function loadBlupPlugin() {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(pluginConfigFile, "utf-8"));
+      return {
+        enabled: parsed?.enabled === true,
+        dllPath: typeof parsed?.dllPath === "string" ? parsed.dllPath : "",
+      };
+    } catch {
+      return { enabled: false, dllPath: "" };
+    }
+  }
+  function saveBlupPlugin(next) {
+    const clean = { enabled: next?.enabled === true, dllPath: typeof next?.dllPath === "string" ? next.dllPath : "" };
+    try { fs.writeFileSync(pluginConfigFile, JSON.stringify(clean, null, 2)); } catch {}
+    nativeRoundApi?.pluginChanged?.();
+    return clean;
+  }
+  ipcMain.handle("aim:blup:plugin:get", () => {
+    const cfg = loadBlupPlugin();
+    return { ...cfg, exists: !!(cfg.dllPath && fs.existsSync(cfg.dllPath)) };
+  });
+  ipcMain.handle("aim:blup:plugin:choose", async (_event, locale) => {
+    const isTrLoc = String(locale || "").startsWith("tr");
+    const cur = loadBlupPlugin();
+    const defaultDir = cur.dllPath && fs.existsSync(path.dirname(cur.dllPath))
+      ? path.dirname(cur.dllPath)
+      : path.resolve(__dirname, "..", "native", "build", "release", "plugins");
+    const result = await dialog.showOpenDialog(mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined, {
+      title: isTrLoc ? "Otomatik Yüklenecek Internal DLL Seç" : "Select Internal Plugin DLL to Auto-Load",
+      defaultPath: fs.existsSync(defaultDir) ? defaultDir : undefined,
+      filters: [{ name: "Internal Plugin DLL (*.dll)", extensions: ["dll"] }],
+      properties: ["openFile"],
+    });
+    if (result.canceled || !result.filePaths?.length) {
+      return { ok: false, canceled: true, ...loadBlupPlugin() };
+    }
+    const picked = result.filePaths[0];
+    const saved = saveBlupPlugin({ enabled: true, dllPath: picked });
+    return { ok: true, canceled: false, ...saved, exists: fs.existsSync(picked) };
+  });
+  ipcMain.handle("aim:blup:plugin:setEnabled", (_event, on) => {
+    const cur = loadBlupPlugin();
+    const saved = saveBlupPlugin({ enabled: on === true && !!cur.dllPath, dllPath: cur.dllPath });
+    return { ok: true, ...saved, exists: !!(saved.dllPath && fs.existsSync(saved.dllPath)) };
+  });
+  ipcMain.handle("aim:blup:plugin:clear", () => {
+    const saved = saveBlupPlugin({ enabled: false, dllPath: "" });
+    return { ok: true, ...saved, exists: false };
+  });
+
   const nativeMod = require("./native-round");
   nativeRoundApi = nativeMod.register({
     app, ipcMain, getWindow: () => mainWindow, appId: "local.aimtrainer.offline",
+    getPluginConfig: loadBlupPlugin,
     shuffleFor: (code) => servedShuffles.get(code),
     itemFor: (code) => trainingSet.items.find((i) => i.shareCode === code)
       || [...studio.all(), ...downloadedList()].find((e) => e && e.item && e.item.shareCode === code)?.item,

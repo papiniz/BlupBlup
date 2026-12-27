@@ -397,7 +397,16 @@ struct IngameHudData {
     double hud_time_seconds{};
     double last_slot_change_seconds{-10.0};
 
+struct HudSprayWheel {
+    bool open{};
+    int selected_slot{}; // 0=Top, 1=Right, 2=Bottom, 3=Left
+    float cursor_x{};    // normalized -1..1 offset inside wheel
+    float cursor_y{};
+    std::array<std::string, 4> slot_ids{"cheatglobal", "cat-stare", "surprised-pikachu", "this-is-fine"};
+};
+
     std::optional<BuyMenuHud> buy_menu; // buy-menu-v1: drawn over everything when set.
+    HudSprayWheel spray_wheel;
 
     // web-hud-v1: the arena hint under the minimap, ".al-arena-tag" (theme): e.g.
     // "N change agent · B buy menu". Empty draws nothing.
@@ -462,8 +471,11 @@ private:
     };
     void load_buy_data();
     void draw_buy_menu(ImDrawList*, float width, float height, const BuyMenuHud&);
+    void draw_spray_wheel(ImDrawList*, float width, float height, const IngameHudData::HudSprayWheel&);
+    [[nodiscard]] const Sprite* spray_sprite_for(std::string_view id);
     std::unordered_map<std::string, BuyStats> buy_stats_;
     std::unordered_map<std::string, BuyArmor> buy_armor_;
+    std::unordered_map<std::string, Sprite> spray_sprites_;
 
     Microsoft::WRL::ComPtr<ID3D11Device> device_;
     std::filesystem::path root_;

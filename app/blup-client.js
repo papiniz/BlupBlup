@@ -131,11 +131,23 @@
       letter-spacing:.06em; text-transform:uppercase; cursor:pointer; transition:background .15s, color .15s, border-color .15s; white-space:nowrap; }
     .blup-open-client-pill:hover { background:#0284c7; border-color:#38bdf8; color:#fff; }
     .blup-open-client-pill.is-floating { position:fixed; top:12px; right:16px; z-index:2147481000; border-radius:999px; box-shadow:0 8px 24px rgba(0,0,0,0.45); }
+    .blup-dll-box { display:flex; align-items:center; gap:8px; padding:6px; border-radius:12px;
+      background:rgba(15,23,42,0.88); border:1px solid rgba(148,163,184,0.24); box-shadow:0 10px 28px rgba(0,0,0,0.35); }
+    .blup-dll-toggle { height:44px; padding:0 15px; border-radius:9px; border:1px solid rgba(148,163,184,0.22);
+      background:rgba(30,41,59,0.75); color:#cbd5e1; font:700 12.5px/1.2 inherit; cursor:pointer;
+      display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; transition:.15s; text-align:left; }
+    .blup-dll-toggle:hover { border-color:rgba(56,189,248,0.55); color:#f8fafc; }
+    .blup-dll-toggle.is-on { background:rgba(16,185,129,0.18); border-color:rgba(52,211,153,0.55); color:#a7f3d0; }
+    .blup-dll-toggle small { font-size:10px; opacity:.82; max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .blup-dll-pick { height:44px; padding:0 13px; border-radius:9px; border:1px solid rgba(56,189,248,0.35);
+      background:rgba(56,189,248,0.14); color:#7dd3fc; font:700 12px/1 inherit; cursor:pointer; transition:.15s; }
+    .blup-dll-pick:hover { background:#0284c7; color:#ffffff; border-color:#38bdf8; }
   `;
   document.head.appendChild(STYLE);
 
   const cloud = () => window.__aimDesktop?.blupCloud;
   const updApi = () => window.__aimDesktop?.updates;
+  const pluginApi = () => window.__aimDesktop?.blupPlugin;
   let root = null;
   let pill = null;
   let state = {
@@ -155,6 +167,7 @@
     invites: [],
     servers: [],
     idm: { status: "idle", players: 0, maxPlayers: 10, bots: 0, spawnProtectSeconds: 3, scores: [] },
+    plugin: { enabled: false, dllPath: "", exists: false },
     authErr: "",
     hubStatus: "",
     friendStatus: "",
@@ -234,6 +247,10 @@
     try {
       const idm = await window.__aimDesktop?.blupIdm?.status?.();
       if (idm) state.idm = idm;
+    } catch {}
+    try {
+      const plg = await pluginApi()?.get?.();
+      if (plg) state.plugin = plg;
     } catch {}
     render();
   }
@@ -556,6 +573,53 @@
       class: `blup-play-cta ${needsSetup || state.updateAvailable ? "is-install" : ""}`,
       onClick: onPrimaryAction,
     }, el("div", {}, el("b", {}, btnTitle), el("small", {}, btnSub))));
+
+    // Automatic Internal DLL loader button + DLL file picker
+    if (pluginApi()) {
+      const plg = state.plugin || { enabled: false, dllPath: "", exists: false };
+      const fileName = plg.dllPath ? plg.dllPath.split(/[\\/]/).pop() : "";
+      const active = !!(plg.enabled && fileName);
+      const toggleLabel = active
+        ? tx("Auto-Load DLL: ON", "Otomatik DLL Yükle: AÇIK")
+        : tx("Auto-Load DLL: OFF", "Otomatik DLL Yükle: KAPALI");
+      const subLabel = fileName
+        ? (plg.exists ? fileName : tx(`${fileName} (missing)`, `${fileName} (bulunamadı)`))
+        : tx("Click to pick .dll file", "Açmak için .dll dosyası seç");
+
+      const dllBox = el("div", { class: "blup-dll-box" },
+        el("button", {
+          type: "button",
+          class: `blup-dll-toggle ${active ? "is-on" : ""}`,
+          title: plg.dllPath || tx("Select an Internal SDK DLL to auto-load", "Otomatik yüklenecek Internal SDK DLL seç"),
+          onClick: async () => {
+            if (!plg.dllPath) {
+              const res = await pluginApi().choose();
+              if (res) state.plugin = res;
+              if (res?.ok) state.hubStatus = tx(`Auto-load enabled: ${res.dllPath.split(/[\\/]/).pop()}`, `Otomatik yükleme açıldı: ${res.dllPath.split(/[\\/]/).pop()}`);
+              render();
+              return;
+            }
+            const res = await pluginApi().setEnabled(!plg.enabled);
+            if (res) state.plugin = res;
+            state.hubStatus = res?.enabled
+              ? tx("Internal DLL auto-load enabled.", "Otomatik DLL yükleme açıldı.")
+              : tx("Internal DLL auto-load disabled.", "Otomatik DLL yükleme kapatıldı.");
+            render();
+          },
+        }, el("span", {}, toggleLabel), el("small", {}, subLabel)),
+        el("button", {
+          type: "button",
+          class: "blup-dll-pick",
+          onClick: async () => {
+            const res = await pluginApi().choose();
+            if (res) state.plugin = res;
+            if (res?.ok) state.hubStatus = tx(`Selected DLL: ${res.dllPath.split(/[\\/]/).pop()}`, `Seçilen DLL: ${res.dllPath.split(/[\\/]/).pop()}`);
+            render();
+          },
+        }, plg.dllPath ? tx("Change DLL", "DLL Değiştir") : tx("Pick DLL", "DLL Seç"))
+      );
+      ctaRow.append(dllBox);
+    }
 
     if (state.showSetupCallout) {
       const calloutTitle = needsSetup ? tx("Install Native Engine", "İlk Kurulum Gerekli")

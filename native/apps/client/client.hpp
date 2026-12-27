@@ -69,6 +69,8 @@ struct Options {
     std::uintptr_t owner_hwnd{};
     // The host's AppUserModelID, so any window of ours groups with the host's taskbar entry.
     std::optional<std::wstring> app_id;
+    // Developer/SDK flag: optional external internal plugin DLL path (not bundled by default).
+    std::optional<std::filesystem::path> plugin_dll;
 };
 
 struct Settings {
