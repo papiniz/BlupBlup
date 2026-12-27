@@ -3,22 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BLUPBLUP</title>
-  <meta name="description" content="BlupBlup — Gerçek haritalarda aim antrenmanı, 5v5 bot maçları, özel sunucular ve HvH desteği.">
+  <title>BLUPBLUP — Taktiksel Nişan &amp; 5v5 Arena</title>
+  <meta name="description" content="BlupBlup — Gerçek haritalarda aim antrenmanı, 5v5 bot maçları, özel sunucular, canlı sohbet ve HvH SDK desteği.">
   <link rel="icon" type="image/png" href="images/sitelogo.png">
   <style>
-    @font-face {
-      font-family: "Valorant";
-      src: url("fonts/valorant.ttf") format("truetype");
-      font-display: swap;
-    }
+    @font-face { font-family: "Valorant"; src: url("fonts/valorant.ttf") format("truetype"); font-display: swap; }
+    @font-face { font-family: "Inter"; src: url("fonts/Inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: "Space Grotesk"; src: url("fonts/SpaceGrotesk-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+    @font-face { font-family: "Space Grotesk"; src: url("fonts/SpaceGrotesk-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
     :root {
-      --deep: #04111d;
-      --sea: #062137;
-      --panel: rgba(6, 26, 44, 0.72);
+      --deep: #03101d;
+      --panel: rgba(5, 22, 39, 0.78);
       --border: rgba(125, 211, 252, 0.22);
       --text: #f0f9ff;
-      --muted: #a5cbe2;
+      --muted: #98c3df;
       --aqua: #38bdf8;
       --coral: #ff4655;
       --coral-hi: #ff5e6c;
@@ -29,216 +27,198 @@
       margin: 0;
       min-height: 100vh;
       color: var(--text);
-      background: linear-gradient(180deg, #072844 0%, #051b2f 42%, #03111f 100%);
-      font: 400 16px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(ellipse at 50% 0%, #0b3a60 0%, #051b30 48%, #020c18 100%);
+      font: 400 15.5px/1.6 "Inter", "Segoe UI", system-ui, sans-serif;
       overflow-x: hidden;
     }
-    #ocean {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 0;
-      pointer-events: none;
-    }
-    .page {
-      position: relative;
-      z-index: 1;
-      max-width: 980px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
+    #ocean { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+    .page { position: relative; z-index: 1; max-width: 1020px; margin: 0 auto; padding: 0 24px; }
     a { color: inherit; text-decoration: none; }
 
     header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 22px 0;
-      gap: 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0; gap: 16px;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 14px;
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-orb {
+      width: 44px; height: 44px; border-radius: 50%; overflow: hidden;
+      -webkit-mask-image: radial-gradient(circle, #000 48%, transparent 72%);
+      mask-image: radial-gradient(circle, #000 48%, transparent 72%);
     }
-    .brand img {
-      width: 54px;
-      height: 54px;
-      border-radius: 14px;
-      object-fit: cover;
-      border: 1.5px solid rgba(125, 211, 252, 0.45);
-      box-shadow: 0 8px 26px rgba(14, 165, 233, 0.35);
-    }
+    .brand-orb img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.42); display: block; }
     .brand span {
-      font-family: "Valorant", "Segoe UI", sans-serif;
-      font-size: 26px;
-      letter-spacing: 0.08em;
-      color: #ffffff;
-      line-height: 1;
-      padding-top: 4px;
+      font-family: "Valorant", "Space Grotesk", sans-serif;
+      font-size: 24px; letter-spacing: 0.08em; color: #fff; line-height: 1; padding-top: 4px;
     }
-    .nav {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--muted);
-    }
-    .nav a:hover { color: #ffffff; }
+    .nav { display: flex; align-items: center; gap: 18px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+    .nav a:hover { color: #fff; }
     .lang-btn {
-      background: rgba(125, 211, 252, 0.1);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 7px 12px;
-      border-radius: 8px;
-      font: 700 12px/1 inherit;
-      cursor: pointer;
+      background: rgba(125, 211, 252, 0.1); border: 1px solid var(--border); color: var(--text);
+      padding: 7px 12px; border-radius: 9px; font: 700 12px/1 "Inter", sans-serif; cursor: pointer;
     }
     .lang-btn:hover { border-color: var(--aqua); }
 
-    .hero {
-      padding: 46px 0 38px;
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 36px;
-      align-items: center;
-    }
-    .hero-emblem {
-      width: 156px;
-      height: 156px;
-      border-radius: 32px;
-      object-fit: cover;
-      border: 2px solid rgba(125, 211, 252, 0.52);
-      box-shadow: 0 22px 60px rgba(2, 132, 199, 0.45);
+    .hero { padding: 40px 0 34px; display: grid; grid-template-columns: auto 1fr; gap: 36px; align-items: center; }
+    .hero-orb-wrap {
+      position: relative; width: 168px; height: 168px; display: flex; align-items: center; justify-content: center;
       animation: bob 5.5s ease-in-out infinite;
     }
-    @keyframes bob {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-7px); }
+    .hero-orb-glow {
+      position: absolute; inset: 14px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.45) 0%, rgba(14, 165, 233, 0.14) 55%, transparent 75%);
+      filter: blur(12px); pointer-events: none;
     }
+    .hero-orb {
+      position: relative; width: 158px; height: 158px; border-radius: 50%; overflow: hidden;
+      -webkit-mask-image: radial-gradient(circle, #000 47%, transparent 72%);
+      mask-image: radial-gradient(circle, #000 47%, transparent 72%);
+    }
+    .hero-orb img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.42); display: block; }
+    @keyframes bob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-7px); } }
+
     .hero h1 {
       margin: 0 0 10px;
-      font-family: "Valorant", "Segoe UI", sans-serif;
-      font-size: clamp(40px, 6.2vw, 66px);
-      letter-spacing: 0.06em;
-      line-height: 1.02;
-      color: #ffffff;
-      text-shadow: 0 8px 30px rgba(2, 132, 199, 0.4);
+      font-family: "Valorant", "Space Grotesk", sans-serif;
+      font-size: clamp(42px, 6vw, 66px);
+      letter-spacing: 0.06em; line-height: 1.02; color: #fff;
+      text-shadow: 0 8px 30px rgba(2, 132, 199, 0.42);
     }
-    .hero p {
-      margin: 0 0 24px;
-      font-size: 17.5px;
-      color: var(--muted);
-      max-width: 52ch;
-    }
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 14px;
-    }
+    .hero p { margin: 0 0 22px; font-size: 16.5px; color: var(--muted); max-width: 54ch; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
     .dl-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 11px;
-      background: var(--coral);
-      color: #ffffff;
-      font: 700 15.5px/1 inherit;
-      padding: 15px 26px;
-      border-radius: 12px;
+      display: inline-flex; align-items: center; gap: 10px;
+      background: var(--coral); color: #fff;
+      font: 700 15px/1 "Space Grotesk", "Inter", sans-serif;
+      padding: 15px 25px; border-radius: 12px;
       box-shadow: 0 12px 32px rgba(255, 70, 85, 0.36);
       transition: transform 0.16s ease, background 0.16s ease;
     }
     .dl-btn:hover { background: var(--coral-hi); transform: translateY(-2px); }
     .sub-btn {
-      display: inline-flex;
-      align-items: center;
-      padding: 14px 18px;
-      border-radius: 12px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      font: 600 14px/1 inherit;
-      color: var(--text);
+      display: inline-flex; align-items: center; padding: 14px 18px; border-radius: 12px;
+      background: var(--panel); border: 1px solid var(--border);
+      font: 600 14px/1 "Inter", sans-serif; color: var(--text);
     }
     .sub-btn:hover { border-color: var(--aqua); }
+    .meta-note { margin-top: 11px; font-size: 12.5px; color: #7eb0d0; }
 
     .screen {
-      margin: 18px 0 42px;
-      border-radius: 18px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      backdrop-filter: blur(8px);
-      box-shadow: 0 26px 70px rgba(2, 10, 20, 0.55);
+      margin: 14px 0 38px; border-radius: 18px; overflow: hidden;
+      border: 1px solid var(--border); background: var(--panel);
+      backdrop-filter: blur(8px); box-shadow: 0 26px 70px rgba(2, 10, 20, 0.55);
     }
-    .screen img {
-      width: 100%;
-      display: block;
-      max-height: 460px;
-      object-fit: cover;
-    }
+    .screen img { width: 100%; display: block; max-height: 460px; object-fit: cover; }
 
-    .highlights {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 18px;
-      margin-bottom: 52px;
-    }
+    .highlights { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 34px; }
     .box {
-      background: var(--panel);
-      backdrop-filter: blur(10px);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px 24px;
-      opacity: 0;
-      transform: translateY(18px);
-      transition: opacity 0.55s ease, transform 0.55s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      background: var(--panel); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px;
+      opacity: 0; transform: translateY(16px);
+      transition: opacity 0.5s ease, transform 0.5s ease, border-color 0.2s ease;
     }
-    .box.in {
-      opacity: 1;
-      transform: translateY(0);
+    .box.in { opacity: 1; transform: translateY(0); }
+    .box:hover { border-color: rgba(125, 211, 252, 0.48); }
+    .box h2 { margin: 0 0 8px; font-family: "Space Grotesk", "Inter", sans-serif; font-size: 18px; font-weight: 700; color: #fff; }
+    .box p { margin: 0; font-size: 14.2px; color: var(--muted); line-height: 1.58; }
+
+    .lb-panel {
+      background: var(--panel); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px 24px; margin-bottom: 46px;
     }
-    .box:hover {
-      border-color: rgba(125, 211, 252, 0.45);
-      box-shadow: 0 14px 36px rgba(2, 132, 199, 0.2);
+    .lb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .lb-head h2 { margin: 0; font-family: "Space Grotesk", "Inter", sans-serif; font-size: 18px; color: #fff; }
+    .status-chip {
+      font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); color: #7dd3fc;
     }
-    .box h2 {
-      margin: 0 0 8px;
-      font-size: 18px;
-      font-weight: 700;
-      color: #ffffff;
-    }
-    .box p {
-      margin: 0;
-      font-size: 14.5px;
-      color: var(--muted);
-      line-height: 1.58;
+    .lb-list { display: grid; gap: 8px; }
+    .lb-row {
+      display: grid; grid-template-columns: 42px 1fr 96px 86px 72px; align-items: center;
+      padding: 9px 13px; border-radius: 10px; background: rgba(3, 14, 26, 0.65);
+      border: 1px solid rgba(125, 211, 252, 0.12); font-size: 13px; font-variant-numeric: tabular-nums;
     }
 
     footer {
-      border-top: 1px solid var(--border);
-      padding: 24px 0 40px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      font-size: 13px;
-      color: var(--muted);
+      border-top: 1px solid var(--border); padding: 24px 0 42px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; font-size: 13px; color: var(--muted);
     }
     .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
-    .foot-links a:hover { color: #ffffff; }
+    .foot-links a:hover { color: #fff; }
 
-    @media (prefers-reduced-motion: reduce) {
-      .hero-emblem { animation: none; }
+    /* Live Chat Floating Widget */
+    .chat-fab {
+      position: fixed; right: 22px; bottom: 22px; z-index: 40;
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 12px 18px; border-radius: 999px; cursor: pointer;
+      background: rgba(5, 24, 42, 0.94); border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #f0f9ff; font: 700 13.5px/1 "Space Grotesk", "Inter", sans-serif;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52); backdrop-filter: blur(10px);
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }
+    .chat-fab:hover { transform: translateY(-2px); border-color: #7dd3fc; }
+    .chat-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px #4ade80; }
+
+    .chat-box {
+      position: fixed; right: 22px; bottom: 78px; z-index: 41;
+      width: min(360px, calc(100vw - 28px)); height: 430px;
+      background: rgba(4, 17, 31, 0.96); border: 1px solid rgba(125, 211, 252, 0.3);
+      border-radius: 16px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(14px); display: none; flex-direction: column; overflow: hidden;
+    }
+    .chat-box.is-open { display: flex; }
+    .chat-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 15px; border-bottom: 1px solid rgba(125, 211, 252, 0.16);
+      background: rgba(3, 12, 22, 0.72);
+    }
+    .chat-hdr strong { font-family: "Space Grotesk", "Inter", sans-serif; font-size: 14px; color: #fff; display: flex; align-items: center; gap: 8px; }
+    .chat-x {
+      border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1;
+      cursor: pointer; padding: 2px 6px; border-radius: 6px;
+    }
+    .chat-x:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .chat-nick-row {
+      display: flex; gap: 6px; padding: 8px 12px;
+      border-bottom: 1px solid rgba(125, 211, 252, 0.1); background: rgba(6, 23, 40, 0.55);
+    }
+    .chat-nick-row input {
+      flex: 1; min-width: 0; background: rgba(2, 11, 20, 0.85);
+      border: 1px solid rgba(125, 211, 252, 0.22); border-radius: 7px;
+      color: #e0f2fe; padding: 6px 9px; font: 600 12px "Inter", sans-serif; outline: none;
+    }
+    .chat-nick-row input:focus { border-color: var(--aqua); }
+    .chat-msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .chat-msg { padding: 8px 10px; border-radius: 10px; background: rgba(9, 31, 52, 0.72); border: 1px solid rgba(125, 211, 252, 0.12); font-size: 13px; line-height: 1.42; overflow-wrap: anywhere; }
+    .chat-msg b { color: #7dd3fc; font-size: 12px; margin-right: 6px; }
+    .chat-msg small { color: #6c96b4; font-size: 10.5px; float: right; margin-left: 8px; }
+    .chat-form {
+      display: flex; gap: 8px; padding: 10px 12px;
+      border-top: 1px solid rgba(125, 211, 252, 0.14); background: rgba(3, 12, 22, 0.8);
+    }
+    .chat-form input {
+      flex: 1; min-width: 0; background: rgba(6, 23, 40, 0.9);
+      border: 1px solid rgba(125, 211, 252, 0.24); border-radius: 9px;
+      color: #fff; padding: 9px 11px; font: 400 13px "Inter", sans-serif; outline: none;
+    }
+    .chat-form input:focus { border-color: var(--aqua); }
+    .chat-form button {
+      border: 0; border-radius: 9px; padding: 0 14px; cursor: pointer;
+      background: #0ea5e9; color: #031322; font: 700 12.5px "Space Grotesk", "Inter", sans-serif;
+    }
+    .chat-form button:hover { filter: brightness(1.1); }
+    .chat-note { font-size: 11px; color: #f87171; padding: 0 12px 6px; min-height: 0; }
+
+    @media (prefers-reduced-motion: reduce) { .hero-orb-wrap { animation: none; } }
     @media (max-width: 720px) {
-      .hero { grid-template-columns: 1fr; text-align: center; justify-items: center; padding-top: 26px; }
-      .hero-emblem { width: 120px; height: 120px; }
+      .hero { grid-template-columns: 1fr; text-align: center; justify-items: center; padding-top: 24px; }
+      .hero-orb-wrap { width: 126px; height: 126px; }
+      .hero-orb { width: 118px; height: 118px; }
       .actions { justify-content: center; }
       .highlights { grid-template-columns: 1fr; }
+      .lb-row { grid-template-columns: 36px 1fr 78px 66px; }
+      .lb-row > :last-child { display: none; }
       .nav a:not(:last-of-type) { display: none; }
     }
   </style>
@@ -249,10 +229,11 @@
   <div class="page">
     <header>
       <a class="brand" href="#top">
-        <img src="images/sitelogo.png" alt="BlupBlup Logo">
+        <div class="brand-orb"><img src="images/sitelogo.png" alt="BlupBlup Logo"></div>
         <span>BLUPBLUP</span>
       </a>
       <nav class="nav">
+        <a href="#leaderboard" data-tr="Sıralama" data-en="Leaderboard">Sıralama</a>
         <a href="privacy.html" data-tr="Gizlilik Politikası" data-en="Privacy Policy">Gizlilik Politikası</a>
         <a href="https://github.com/papiniz/BlupBlup" target="_blank" rel="noopener">GitHub</a>
         <button class="lang-btn" id="langBtn" type="button">EN</button>
@@ -261,7 +242,10 @@
 
     <main id="top">
       <section class="hero">
-        <img class="hero-emblem" src="images/sitelogo.png" alt="BlupBlup">
+        <div class="hero-orb-wrap">
+          <div class="hero-orb-glow"></div>
+          <div class="hero-orb"><img src="images/sitelogo.png" alt="BlupBlup"></div>
+        </div>
         <div>
           <h1>BLUPBLUP</h1>
           <p data-tr="Gerçek VALORANT haritalarında peek ve flick antrenmanları, akıllı botlarla 5v5 Spike maçları, skinler, Spray Wheel ve kendi kurallarınla açabileceğin özel sunucular." data-en="Real-map VALORANT peek and flick drills, 5v5 Spike bot matches, custom skins, Spray Wheel, and player-hosted servers for competitive or HvH play.">
@@ -274,6 +258,9 @@
             </a>
             <a class="sub-btn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener" data-tr="Sürümler" data-en="Releases">Sürümler</a>
           </div>
+          <div class="meta-note" data-tr="2.2 MB WebView Kurulum · Windows SmartScreen çıkarsa &ldquo;Ek bilgi → Yine de çalıştır&rdquo; seçin." data-en="2.2 MB WebView Setup · If SmartScreen appears, click &ldquo;More info → Run anyway&rdquo;.">
+            2.2 MB WebView Kurulum · Windows SmartScreen çıkarsa &ldquo;Ek bilgi → Yine de çalıştır&rdquo; seçin.
+          </div>
         </div>
       </section>
 
@@ -284,14 +271,14 @@
       <section class="highlights">
         <div class="box">
           <h2 data-tr="Herkes Kendi Sunucusunu Kurabilecek" data-en="Host Your Own Server">Herkes Kendi Sunucusunu Kurabilecek</h2>
-          <p data-tr="İster anti-cheat korumalı temiz rekabetçi maçlar aç, istersen de hilenin serbest olduğu HvH maçları kur. Sunucunun kuralını tamamen sen belirlersin." data-en="Run clean competitive servers with anti-cheat rules, or open chaotic HvH lobbies where anything goes. Every server follows your own ruleset.">
-            İster anti-cheat korumalı temiz rekabetçi maçlar aç, istersen de hilenin serbest olduğu HvH maçları kur. Sunucunun kuralını tamamen sen belirlersin.
+          <p data-tr="İster Anti-Cheat korumalı (DLL kapalı) temiz rekabetçi maçlar aç, istersen de Internal SDK DLL'lerin serbest olduğu HvH maçları kur. Oda koduyla (BLUP-XXXX) arkadaşlarını çağır." data-en="Run Anti-Cheat competitive rooms (DLL locked) or open HvH lobbies with full Internal SDK freedom. Share instant room codes (BLUP-XXXX) or host headless dedicated servers.">
+            İster Anti-Cheat korumalı (DLL kapalı) temiz rekabetçi maçlar aç, istersen de Internal SDK DLL'lerin serbest olduğu HvH maçları kur. Oda koduyla (BLUP-XXXX) arkadaşlarını çağır.
           </p>
         </div>
         <div class="box">
           <h2 data-tr="5v5 Bot Maçları &amp; Infinite Deathmatch" data-en="5v5 Bot Matches &amp; Infinite DM">5v5 Bot Maçları &amp; Infinite Deathmatch</h2>
-          <p data-tr="ESC menüsünden bot sayısını ve rank seviyesini seçip anında Spike maçına veya Deathmatch'e gir, ya da online Infinite DM lobisinde oyuncularla kapış." data-en="Adjust bot count and rank right from the ESC menu for Spike or Deathmatch, or jump straight into the live 10-player Infinite DM arena.">
-            ESC menüsünden bot sayısını ve rank seviyesini seçip anında Spike maçına veya Deathmatch'e gir, ya da online Infinite DM lobisinde oyuncularla kapış.
+          <p data-tr="ESC menüsünden bot sayısını ve rank seviyesini seçip anında Spike maçına veya Deathmatch'e gir, ya da Cloudflare üzerindeki 10 kişilik Infinite DM lobisinde oyuncularla kapış." data-en="Adjust bot count and rank right from ESC for Spike or Deathmatch, or jump straight into the 10-player Cloudflare Infinite DM arena.">
+            ESC menüsünden bot sayısını ve rank seviyesini seçip anında Spike maçına veya Deathmatch'e gir, ya da Cloudflare üzerindeki 10 kişilik Infinite DM lobisinde oyuncularla kapış.
           </p>
         </div>
         <div class="box">
@@ -301,10 +288,20 @@
           </p>
         </div>
         <div class="box">
-          <h2 data-tr="Skinler, Kill Bannerlar &amp; Spray Wheel" data-en="Skins, Kill Banners &amp; Spray Wheel">Skinler, Kill Bannerlar &amp; Spray Wheel</h2>
-          <p data-tr="Orijinal kill banner efektleri, animasyonlu silah skinleri, T tuşuyla açılan 4 slotlu Spray Wheel ve istediğin zaman yüklenebilen eklenti desteği oyunla birlikte gelir." data-en="Original kill banners, animated weapon skins, a 4-slot Spray Wheel on T, and optional client plugin loading ready out of the box.">
-            Orijinal kill banner efektleri, animasyonlu silah skinleri, T tuşuyla açılan 4 slotlu Spray Wheel ve istediğin zaman yüklenebilen eklenti desteği oyunla birlikte gelir.
+          <h2 data-tr="Skinler, Sesli Sohbet &amp; Spray Wheel" data-en="Skins, Voice PTT &amp; Spray Wheel">Skinler, Sesli Sohbet &amp; Spray Wheel</h2>
+          <p data-tr="Orijinal kill banner efektleri, animasyonlu silah skinleri, T tuşuyla Spray Wheel, V ile bas-konuş sesli sohbet ve Client üzerinden eklenti (.dll) desteği tek pakette gelir." data-en="Original kill banners, animated weapon skins, Spray Wheel on T, Push-to-Talk voice chat on V, and optional Client .dll plugin loading in one package.">
+            Orijinal kill banner efektleri, animasyonlu silah skinleri, T tuşuyla Spray Wheel, V ile bas-konuş sesli sohbet ve Client üzerinden eklenti (.dll) desteği tek pakette gelir.
           </p>
+        </div>
+      </section>
+
+      <section class="lb-panel" id="leaderboard">
+        <div class="lb-head">
+          <h2 data-tr="Canlı Küresel Sıralama" data-en="Live Global Leaderboard">Canlı Küresel Sıralama</h2>
+          <span class="status-chip" id="apiChip" data-tr="Cloudflare Bağlanıyor…" data-en="Connecting to Cloudflare…">Cloudflare Bağlanıyor…</span>
+        </div>
+        <div class="lb-list" id="lbList">
+          <div style="color:var(--muted);font-size:13.5px" data-tr="Sıralama yükleniyor…" data-en="Loading leaderboard…">Sıralama yükleniyor…</div>
         </div>
       </section>
     </main>
@@ -321,8 +318,30 @@
     </footer>
   </div>
 
+  <button class="chat-fab" id="chatFab" type="button">
+    <span class="chat-dot"></span>
+    <span data-tr="Canlı Sohbet" data-en="Live Chat">Canlı Sohbet</span>
+  </button>
+
+  <section class="chat-box" id="chatBox" aria-label="BlupBlup Live Chat">
+    <div class="chat-hdr">
+      <strong><span class="chat-dot"></span><span data-tr="Topluluk Canlı Sohbet" data-en="Community Live Chat">Topluluk Canlı Sohbet</span></strong>
+      <button class="chat-x" id="chatClose" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="chat-nick-row">
+      <input id="chatNick" type="text" maxlength="16" placeholder="Takma ad (A-Z, 0-9)">
+    </div>
+    <div class="chat-msgs" id="chatMsgs"></div>
+    <div class="chat-note" id="chatNote"></div>
+    <form class="chat-form" id="chatForm">
+      <input id="chatInput" type="text" maxlength="220" placeholder="Mesaj yaz..." autocomplete="off">
+      <button type="submit" id="chatSend" data-tr="Gönder" data-en="Send">Gönder</button>
+    </form>
+  </section>
+
   <script>
     (() => {
+      const API = "https://blupblup-api.papinizbilir.workers.dev";
       let lang = (navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en";
       const btn = document.getElementById("langBtn");
       function apply() {
@@ -331,94 +350,196 @@
           el.innerHTML = el.getAttribute(lang === "tr" ? "data-tr" : "data-en");
         }
         btn.textContent = lang === "tr" ? "EN" : "TR";
+        document.getElementById("chatInput").placeholder = lang === "tr" ? "Mesaj yaz..." : "Type a message...";
+        document.getElementById("chatNick").placeholder = lang === "tr" ? "Takma ad (A-Z, 0-9)" : "Nickname (A-Z, 0-9)";
       }
-      btn.addEventListener("click", () => { lang = lang === "tr" ? "en" : "tr"; apply(); });
+      btn.addEventListener("click", () => { lang = lang === "tr" ? "en" : "tr"; apply(); loadLeaderboard(); });
       apply();
 
       const boxes = document.querySelectorAll(".box");
       if ("IntersectionObserver" in window) {
         const io = new IntersectionObserver((entries) => {
-          for (const e of entries) {
-            if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-          }
+          for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
         }, { threshold: 0.12 });
-        boxes.forEach((b, idx) => { b.style.transitionDelay = (idx * 70) + "ms"; io.observe(b); });
+        boxes.forEach((b, idx) => { b.style.transitionDelay = (idx * 65) + "ms"; io.observe(b); });
       } else {
         boxes.forEach((b) => b.classList.add("in"));
       }
 
+      async function loadLeaderboard() {
+        const chip = document.getElementById("apiChip");
+        const list = document.getElementById("lbList");
+        try {
+          const [hRes, lbRes] = await Promise.all([
+            fetch(API + "/health").then((r) => r.json()).catch(() => null),
+            fetch(API + "/v1/leaderboard").then((r) => r.json()).catch(() => null),
+          ]);
+          chip.textContent = hRes?.ok
+            ? (lang === "tr" ? "API Çevrimiçi · Şifreli D1" : "API Online · Encrypted D1")
+            : (lang === "tr" ? "Çevrimdışı" : "Offline");
+          const rows = lbRes?.players || [];
+          list.replaceChildren();
+          if (!rows.length) {
+            const p = document.createElement("div");
+            p.style.cssText = "color:var(--muted);font-size:13.5px";
+            p.textContent = lang === "tr"
+              ? "Henüz sıralamaya giren oyuncu yok. Client'tan giriş yapıp ilk maçını oyna!"
+              : "No ranked players recorded yet. Sign in from the BlupBlup Client and play a match!";
+            list.append(p);
+            return;
+          }
+          for (const [i, pl] of rows.slice(0, 6).entries()) {
+            const row = document.createElement("div");
+            row.className = "lb-row";
+            const rk = document.createElement("b"); rk.textContent = "#" + (i + 1); rk.style.color = i < 3 ? "#fde047" : "#94a3b8";
+            const nm = document.createElement("b"); nm.textContent = pl.username || "Player";
+            const tier = document.createElement("span"); tier.textContent = pl.tier_name || "Gold"; tier.style.color = "#7dd3fc";
+            const elo = document.createElement("span"); elo.textContent = (pl.elo || 1000) + " ELO";
+            const kd = document.createElement("span");
+            kd.textContent = (pl.deaths ? (Number(pl.kills || 0) / Number(pl.deaths)).toFixed(2) : (pl.kills || 0)) + " K/D";
+            row.append(rk, nm, tier, elo, kd);
+            list.append(row);
+          }
+        } catch {
+          chip.textContent = lang === "tr" ? "Bağlantı Yok" : "Unreachable";
+        }
+      }
+      loadLeaderboard();
+
+      // Live Chat Widget (WebSocket + HTTP Auto-Fallback, XSS-Safe DOM)
+      const chatFab = document.getElementById("chatFab");
+      const chatBox = document.getElementById("chatBox");
+      const chatClose = document.getElementById("chatClose");
+      const chatNick = document.getElementById("chatNick");
+      const chatMsgs = document.getElementById("chatMsgs");
+      const chatNote = document.getElementById("chatNote");
+      const chatForm = document.getElementById("chatForm");
+      const chatInput = document.getElementById("chatInput");
+
+      const savedNick = localStorage.getItem("blup-site-nick") || ("Blup" + Math.floor(100 + Math.random() * 899));
+      chatNick.value = savedNick;
+      chatNick.addEventListener("input", () => {
+        const clean = chatNick.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16);
+        if (clean !== chatNick.value) chatNick.value = clean;
+        if (clean.length >= 2) localStorage.setItem("blup-site-nick", clean);
+      });
+
+      const seenIds = new Set();
+      function appendMsg(m) {
+        if (!m || !m.id || seenIds.has(m.id)) return;
+        seenIds.add(m.id);
+        const item = document.createElement("div");
+        item.className = "chat-msg";
+        const tm = document.createElement("small");
+        try { tm.textContent = new Date(m.created_at || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch {}
+        const b = document.createElement("b");
+        b.textContent = m.sender || "Guest";
+        const tx = document.createElement("span");
+        tx.textContent = m.text || "";
+        item.append(tm, b, tx);
+        chatMsgs.append(item);
+        while (chatMsgs.children.length > 35) chatMsgs.firstChild.remove();
+        chatMsgs.scrollTop = chatMsgs.scrollHeight;
+      }
+
+      async function loadChat() {
+        try {
+          const data = await fetch(API + "/v1/chat").then((r) => r.json());
+          if (data?.ok && Array.isArray(data.messages)) {
+            for (const m of data.messages) appendMsg(m);
+          }
+        } catch {}
+      }
+
+      let ws = null, pollTimer = null;
+      function connectChat() {
+        loadChat();
+        if (ws && ws.readyState < 2) return;
+        try {
+          ws = new WebSocket(API.replace(/^https:/, "wss:") + "/v1/chat/ws");
+          ws.addEventListener("message", (ev) => {
+            try {
+              const p = JSON.parse(ev.data);
+              if (p?.type === "chat" && p.message) appendMsg(p.message);
+            } catch {}
+          });
+          ws.addEventListener("close", () => {
+            if (chatBox.classList.contains("is-open") && !pollTimer) {
+              pollTimer = setInterval(loadChat, 3500);
+            }
+          });
+        } catch {
+          if (!pollTimer) pollTimer = setInterval(loadChat, 3500);
+        }
+      }
+
+      chatFab.addEventListener("click", () => {
+        const open = chatBox.classList.toggle("is-open");
+        if (open) { connectChat(); chatInput.focus(); }
+      });
+      chatClose.addEventListener("click", () => {
+        chatBox.classList.remove("is-open");
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      });
+
+      chatForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = chatInput.value.trim();
+        if (!text) return;
+        chatNote.textContent = "";
+        chatInput.value = "";
+        try {
+          const res = await fetch(API + "/v1/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sender: chatNick.value.trim() || "Guest", text }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.ok) {
+            chatNote.textContent = data?.error || (lang === "tr" ? "Gönderilemedi." : "Failed to send.");
+          } else if (data.message) {
+            appendMsg(data.message);
+          }
+        } catch {
+          chatNote.textContent = lang === "tr" ? "Bağlantı hatası." : "Network error.";
+        }
+      });
+
+      // Ocean background animation
       const canvas = document.getElementById("ocean");
       const ctx = canvas.getContext("2d");
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       let w = 0, h = 0;
       const bubbles = Array.from({ length: 28 }, (_, i) => ({
-        x: Math.random(),
-        y: Math.random(),
-        r: 2 + (i % 5) * 2.1,
-        s: 0.00018 + (i % 6) * 0.00007,
-        drift: 0.4 + Math.random() * 0.8,
-        phase: Math.random() * Math.PI * 2
+        x: Math.random(), y: Math.random(), r: 1.5 + (i % 5) * 1.4,
+        s: 0.00018 + (i % 6) * 0.00007, drift: 0.4 + Math.random() * 0.8, phase: Math.random() * Math.PI * 2
       }));
-
       function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        w = window.innerWidth;
-        h = window.innerHeight;
-        canvas.width = w * dpr;
-        canvas.height = h * dpr;
+        w = window.innerWidth; h = window.innerHeight;
+        canvas.width = w * dpr; canvas.height = h * dpr;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
-      window.addEventListener("resize", resize);
-      resize();
-
+      window.addEventListener("resize", resize); resize();
       function drawWave(yBase, amp, freq, speed, t, fill) {
-        ctx.beginPath();
-        ctx.moveTo(0, h);
-        for (let x = 0; x <= w + 24; x += 24) {
-          const y = yBase + Math.sin(x * freq + t * speed) * amp + Math.cos(x * freq * 0.5 - t * speed * 0.7) * (amp * 0.45);
-          ctx.lineTo(x, y);
-        }
-        ctx.lineTo(w, h);
-        ctx.closePath();
-        ctx.fillStyle = fill;
-        ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, h);
+        for (let x = 0; x <= w + 24; x += 24) ctx.lineTo(x, yBase + Math.sin(x * freq + t * speed) * amp);
+        ctx.lineTo(w, h); ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
       }
-
-      let start = performance.now();
-      function frame(now) {
+      const start = performance.now();
+      (function frame(now) {
         const t = (now - start) * 0.001;
         ctx.clearRect(0, 0, w, h);
-
-        const ray = ctx.createRadialGradient(w * 0.5, -h * 0.1, 20, w * 0.5, h * 0.15, Math.max(w, h) * 0.85);
-        ray.addColorStop(0, "rgba(56, 189, 248, 0.22)");
-        ray.addColorStop(0.5, "rgba(14, 116, 180, 0.09)");
-        ray.addColorStop(1, "rgba(3, 17, 31, 0)");
-        ctx.fillStyle = ray;
-        ctx.fillRect(0, 0, w, h);
-
-        drawWave(h * 0.74, 22, 0.0042, 0.85, t, "rgba(14, 116, 180, 0.18)");
-        drawWave(h * 0.80, 26, 0.0056, -1.05, t, "rgba(56, 189, 248, 0.14)");
-        drawWave(h * 0.87, 18, 0.0072, 1.25, t, "rgba(6, 48, 82, 0.46)");
-
+        drawWave(h * 0.78, 16, 0.0045, 0.8, t, "rgba(14, 116, 180, 0.18)");
+        drawWave(h * 0.85, 20, 0.006, -1.0, t, "rgba(56, 189, 248, 0.14)");
         for (const b of bubbles) {
-          if (!reduced) {
-            b.y -= b.s * 16;
-            if (b.y < -0.05) { b.y = 1.05; b.x = Math.random(); }
-          }
-          const bx = b.x * w + Math.sin(t * b.drift + b.phase) * 14;
-          const by = b.y * h;
+          if (!reduced) { b.y -= b.s * 16; if (b.y < -0.05) { b.y = 1.05; b.x = Math.random(); } }
           ctx.beginPath();
-          ctx.arc(bx, by, b.r, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(186, 230, 253, 0.16)";
-          ctx.fill();
-          ctx.strokeStyle = "rgba(125, 211, 252, 0.34)";
-          ctx.lineWidth = 1;
-          ctx.stroke();
+          ctx.arc(b.x * w + Math.sin(t * b.drift + b.phase) * 12, b.y * h, b.r, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(186, 230, 253, 0.15)"; ctx.fill();
         }
-
         if (!reduced) requestAnimationFrame(frame);
-      }
-      requestAnimationFrame(frame);
+      })(start);
     })();
   </script>
 </body>

@@ -123,3 +123,10 @@ CREATE TABLE IF NOT EXISTS bug_reports (
   meta TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS site_chat (
+  id TEXT PRIMARY KEY,
+  sender TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);

@@ -19,6 +19,10 @@ function createMockD1() {
     servers: new Map(),
     rate_limits: new Map(),
     idm_scores: new Map(),
+    leaderboard_stats: new Map(),
+    rooms: new Map(),
+    bug_reports: new Map(),
+    site_chat: new Map(),
   };
 
   function runStmt(sql, args) {
@@ -88,6 +92,56 @@ function createMockD1() {
           });
         },
       };
+    }
+    if (s.startsWith("INSERT INTO leaderboard_stats")) {
+      return {
+        run: async () => tables.leaderboard_stats.set(args[0], {
+          user_id: args[0], username: args[1], elo: args[2], tier: args[3], tier_name: args[4], rr: args[5],
+          wins: args[6] ?? 0, losses: args[7] ?? 0, kills: args[8] ?? 0, deaths: args[9] ?? 0, headshots: args[10] ?? 0, updated_at: args[11] ?? args[6],
+        }),
+      };
+    }
+    if (s.startsWith("SELECT user_id, username, elo")) {
+      return { all: async () => ({ results: Array.from(tables.leaderboard_stats.values()).sort((a, b) => b.elo - a.elo).slice(0, 100) }) };
+    }
+    if (s.startsWith("DELETE FROM rooms")) {
+      return { run: async () => { for (const [k, v] of tables.rooms.entries()) if (v.updated_at < args[0]) tables.rooms.delete(k); } };
+    }
+    if (s.startsWith("INSERT INTO rooms")) {
+      return {
+        run: async () => tables.rooms.set(args[0], {
+          code: args[0], host_user_id: args[1], name: args[2], host_name: args[3], ip: args[4], port: args[5],
+          map: args[6], mode: args[7], anti_cheat: args[8], players: args[9], max_players: args[10], has_password: args[11], updated_at: args[12],
+        }),
+      };
+    }
+    if (s.startsWith("SELECT code, name, host_name") && s.includes("WHERE code = ?")) {
+      return { first: async () => { const r = tables.rooms.get(args[0]); return r && r.updated_at >= args[1] ? r : null; } };
+    }
+    if (s.startsWith("SELECT code, name, host_name")) {
+      return { all: async () => ({ results: Array.from(tables.rooms.values()) }) };
+    }
+    if (s.startsWith("INSERT INTO bug_reports")) {
+      return { run: async () => tables.bug_reports.set(args[0], { id: args[0], user_id: args[1], username: args[2], category: args[3], message: args[4], meta: args[5], created_at: args[6] }) };
+    }
+    if (s.startsWith("DELETE FROM site_chat WHERE created_at")) {
+      return { run: async () => { for (const [k, v] of tables.site_chat.entries()) if (v.created_at < args[0]) tables.site_chat.delete(k); } };
+    }
+    if (s.startsWith("DELETE FROM site_chat WHERE id NOT IN")) {
+      return {
+        run: async () => {
+          const sorted = Array.from(tables.site_chat.values()).sort((a, b) => b.created_at - a.created_at).slice(0, 30);
+          tables.site_chat.clear();
+          for (const m of sorted) tables.site_chat.set(m.id, m);
+        },
+      };
+    }
+    if (s.startsWith("INSERT INTO site_chat")) {
+      return { run: async () => tables.site_chat.set(args[0], { id: args[0], sender: args[1], text: args[2], created_at: args[3] }) };
+    }
+    if (s.startsWith("SELECT id, sender, text, created_at FROM site_chat")) {
+      const sorted = Array.from(tables.site_chat.values()).sort((a, b) => b.created_at - a.created_at).slice(0, 30);
+      return { all: async () => ({ results: sorted }) };
     }
     return { first: async () => null, all: async () => ({ results: [] }), run: async () => {} };
   }
@@ -337,4 +391,75 @@ test("InfiniteDmRoom enforces 10-player cap, 0 bots, 5-min idle/wake lifecycle, 
     globalThis.WebSocketPair = origWSP;
     globalThis.Response = origResponse;
   }
+});
+
+test("v1 leaderboard, room codes, bug reports, and live site chat sanitize XSS & rate-limit spam", async () => {
+  const db = createMockD1();
+  const env = { ...ENV, DB: db };
+
+  // Register + create room + join by room code
+  const regRes = await handleRequest(new Request("https://api.test/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ username: "RoomHost1", password: "StrongPass99!" }),
+  }), env);
+  assert.equal(regRes.status, 201);
+  const { token } = await regRes.json();
+
+  const crRes = await handleRequest(new Request("https://api.test/v1/rooms/create", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name: "TR 5v5 Competitive", map: "ascent", mode: "5v5", antiCheat: true, port: 27015 }),
+  }), env);
+  assert.equal(crRes.status, 200);
+  const crJson = await crRes.json();
+  assert.match(crJson.room.code, /^BLUP-[A-Z0-9]{4}$/);
+
+  const jnRes = await handleRequest(new Request("https://api.test/v1/rooms/join", {
+    method: "POST",
+    body: JSON.stringify({ code: crJson.room.code }),
+  }), env);
+  assert.equal(jnRes.status, 200);
+  const jnJson = await jnRes.json();
+  assert.equal(jnJson.room.anti_cheat, 1);
+
+  // Global Top 100 leaderboard
+  const lbRes = await handleRequest(new Request("https://api.test/v1/leaderboard"), env);
+  assert.equal(lbRes.status, 200);
+  const lbJson = await lbRes.json();
+  assert.equal(lbJson.players.length, 1);
+  assert.equal(lbJson.players[0].username, "RoomHost1");
+
+  // Bug report stored sanitized
+  const brRes = await handleRequest(new Request("https://api.test/v1/bug-report", {
+    method: "POST",
+    body: JSON.stringify({ category: "ui", message: "Test bug <b>tag</b> report!", username: "Tester" }),
+  }), env);
+  assert.equal(brRes.status, 201);
+
+  // Live site chat XSS strip + 30s spam mute
+  for (let i = 1; i <= 3; i++) {
+    const r = await handleRequest(new Request("https://api.test/v1/chat", {
+      method: "POST",
+      headers: { "CF-Connecting-IP": "1.2.3.4" },
+      body: JSON.stringify({ sender: "Test<User>", text: `Merhaba <script>alert(${i})</script> #${i}` }),
+    }), env);
+    assert.equal(r.status, 201);
+    const body = await r.json();
+    assert.ok(!body.message.text.includes("<script>"));
+    assert.equal(body.message.sender, "TestUser");
+  }
+  const spamRes = await handleRequest(new Request("https://api.test/v1/chat", {
+    method: "POST",
+    headers: { "CF-Connecting-IP": "1.2.3.4" },
+    body: JSON.stringify({ sender: "TestUser", text: "spam 4" }),
+  }), env);
+  assert.equal(spamRes.status, 429);
+  const spamJson = await spamRes.json();
+  assert.equal(spamJson.muted, true);
+  assert.equal(spamJson.remainingSec, 30);
+
+  const histRes = await handleRequest(new Request("https://api.test/v1/chat"), env);
+  assert.equal(histRes.status, 200);
+  const histJson = await histRes.json();
+  assert.equal(histJson.messages.length, 3);
 });

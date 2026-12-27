@@ -193,6 +193,9 @@ function jsonResp(body, status = 200) {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "no-referrer",
@@ -228,6 +231,17 @@ export async function handleRequest(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
+  if (method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        "Access-Control-Max-Age": "86400",
+      },
+    });
+  }
   const db = env.DB;
   const ip = request.headers.get("CF-Connecting-IP") || "local";
 
@@ -447,6 +461,69 @@ export async function handleRequest(request, env) {
       .bind(reportId, sanitizeCleanText(body.userId, 64, ""), username, category, message, meta, Date.now())
       .run();
     return jsonResp({ ok: true, id: reportId }, 201);
+  }
+
+  if (method === "GET" && path === "/v1/chat") {
+    const cutoff = Date.now() - 4 * 3600_000;
+    try {
+      await db.prepare("DELETE FROM site_chat WHERE created_at < ?").bind(cutoff).run();
+      const { results } = await db
+        .prepare("SELECT id, sender, text, created_at FROM site_chat ORDER BY created_at DESC LIMIT 30")
+        .all();
+      return jsonResp({ ok: true, messages: (results || []).reverse() });
+    } catch {
+      return jsonResp({ ok: true, messages: [] });
+    }
+  }
+
+  if (method === "POST" && path === "/v1/chat") {
+    const now = Date.now();
+    const muteRow = await db.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?").bind(`chatmute:${ip}`).first();
+    if (muteRow && now - muteRow.window_start < 30_000) {
+      const rem = Math.ceil((30_000 - (now - muteRow.window_start)) / 1000);
+      return jsonResp({ ok: false, muted: true, remainingSec: rem, error: `Spam mute active (${rem}s left).` }, 429);
+    }
+    if (!(await checkRateLimit(db, `chat:${ip}`, 3, 6000))) {
+      await db
+        .prepare("INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start")
+        .bind(`chatmute:${ip}`, now)
+        .run();
+      return jsonResp({ ok: false, muted: true, remainingSec: 30, error: "Too fast! Muted for 30s." }, 429);
+    }
+    let body;
+    try { body = await readJsonBody(request, 4096); } catch { return jsonResp({ ok: false, error: "Invalid JSON." }, 400); }
+    const senderRaw = String(body.sender || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16);
+    const sender = senderRaw.length >= 2 ? senderRaw : "Guest";
+    const text = sanitizeCleanText(body.text, 220, "");
+    if (!text) return jsonResp({ ok: false, error: "Empty message." }, 400);
+
+    const msgObj = { id: crypto.randomUUID(), sender, text, created_at: now };
+    await db
+      .prepare("INSERT INTO site_chat (id, sender, text, created_at) VALUES (?, ?, ?, ?)")
+      .bind(msgObj.id, msgObj.sender, msgObj.text, msgObj.created_at)
+      .run();
+    try {
+      await db
+        .prepare("DELETE FROM site_chat WHERE id NOT IN (SELECT id FROM site_chat ORDER BY created_at DESC LIMIT 30)")
+        .run();
+    } catch {}
+    if (env.IDM_ROOM) {
+      try {
+        const stub = env.IDM_ROOM.get(env.IDM_ROOM.idFromName("site-live-chat"));
+        await stub.fetch("https://idm.internal/site-chat/broadcast", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "chat", message: msgObj }),
+        });
+      } catch {}
+    }
+    return jsonResp({ ok: true, message: msgObj }, 201);
+  }
+
+  if (method === "GET" && path === "/v1/chat/ws") {
+    if (!env.IDM_ROOM) return jsonResp({ ok: false, error: "Live chat unavailable." }, 503);
+    const stub = env.IDM_ROOM.get(env.IDM_ROOM.idFromName("site-live-chat"));
+    return stub.fetch(new Request("https://idm.internal/site-chat/ws", { method: "GET", headers: request.headers }));
   }
 
   // Protected routes below require valid Bearer JWT!
@@ -874,6 +951,33 @@ export class InfiniteDmRoom {
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/site-chat/ws") {
+      const upgrade = (request.headers.get("Upgrade") || "").toLowerCase();
+      if (upgrade !== "websocket") return jsonResp({ ok: false, error: "Expected WebSocket upgrade." }, 426);
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      if (typeof this.ctx.acceptWebSocket === "function") this.ctx.acceptWebSocket(server);
+      else server.accept?.();
+      this._writePlayer(server, { siteChat: true });
+      this._send(server, { type: "site-chat-ready" });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (url.pathname === "/site-chat/broadcast") {
+      let payload = null;
+      try { payload = await request.json(); } catch {}
+      if (payload) {
+        const wire = JSON.stringify(payload);
+        for (const ws of this.ctx.getWebSockets()) {
+          if (ws.__closed || ws.readyState === 3 || ws.readyState === 2) continue;
+          const att = this._readPlayer(ws);
+          if (att && att.siteChat) {
+            try { ws.send(wire); } catch {}
+          }
+        }
+      }
+      return jsonResp({ ok: true });
+    }
+
     const now = this._now();
     const meta = await this._loadMeta();
     const active = this._activePlayers();
