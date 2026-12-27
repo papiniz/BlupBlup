@@ -172,8 +172,8 @@ struct BuyMenuStage {
 [[nodiscard]] BuyMenuStage buy_menu_stage(unsigned width, unsigned height);
 // Tile id under a client-area point, empty when none.
 [[nodiscard]] std::string_view buy_menu_hit(unsigned width, unsigned height, float x, float y);
-// MP pause button under client-area point: -1 (none), 0 (resume), 1 (buy), 2 (leave to lobby).
-[[nodiscard]] int mp_pause_menu_hit(unsigned width, unsigned height, float x, float y, bool buy_allowed);
+// MP pause button under client-area point: -1 (none), 0..3 main buttons, 10..16 settings controls.
+[[nodiscard]] int mp_pause_menu_hit(unsigned width, unsigned height, float x, float y, bool buy_allowed, bool settings_open);
 
 // replay-controls-v1 (16 Dec 2026): Watch bar (banner, timeline, kill marks, key hints).
 struct ReplayHud {
@@ -411,8 +411,14 @@ struct HudSprayWheel {
     struct MpPauseMenuHud {
         std::string mode_label;
         std::string map_label;
-        int hovered{-1}; // 0=Resume, 1=Buy Menu, 2=Leave Match
+        int hovered{-1}; // 0=Resume, 1=Buy Menu, 2=Settings toggle/back, 3=Leave Match, 10..16=Settings controls
         bool buy_allowed{};
+        bool settings_open{};
+        double sens{1.0};
+        double volume{1.0};
+        bool left_handed{};
+        bool raw_input{true};
+        int fps_mode{1};
     };
     std::optional<MpPauseMenuHud> mp_pause_menu;
     HudSprayWheel spray_wheel;

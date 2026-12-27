@@ -193,6 +193,11 @@
     bugMsg: "",
     bugCat: "crash",
     bugStatus: "",
+    hvhState: "idle", // "idle" | "queued" | "matched" | "launching"
+    hvhQueueCount: 0,
+    hvhGuestId: "guest-" + Math.random().toString(36).slice(2, 10),
+    hvhTimer: null,
+    hvhMatch: null,
     idm: { status: "idle", players: 0, maxPlayers: 10, bots: 0, spawnProtectSeconds: 3, scores: [] },
     plugin: { enabled: false, dllPath: "", exists: false },
     authErr: "",
@@ -234,6 +239,80 @@
     c2.setAttribute("fill", "#7dd3fc");
     svg.append(c1, c2);
     return svg;
+  }
+
+  function stopHvhPoll() {
+    if (state.hvhTimer) { clearInterval(state.hvhTimer); state.hvhTimer = null; }
+  }
+
+  async function launchHvhMatch(res) {
+    stopHvhPoll();
+    state.hvhState = "launching";
+    state.hvhMatch = res;
+    state.hubStatus = tx(
+      `Match found on ${String(res.map || "ascent").toUpperCase()} (${res.players || 2}p HvH)! Launching...`,
+      `Eşleşme bulundu: ${String(res.map || "ascent").toUpperCase()} (${res.players || 2} kişi HvH)! Başlatılıyor...`
+    );
+    render();
+    const joined = await window.__aimDesktop?.blupIdm?.hvhJoin?.({
+      arenaId: res.arenaId,
+      map: res.map,
+      username: state.profile?.username || state.user?.username || "Player",
+      storage: collectStorage(),
+    });
+    if (joined?.ok) {
+      state.hvhState = "idle";
+      state.open = false;
+      state.hubStatus = "";
+      render();
+    } else {
+      state.hvhState = "idle";
+      state.hubStatus = joined?.error || tx("Could not enter HvH match.", "HvH maçına girilemedi.");
+      render();
+    }
+  }
+
+  async function toggleHvhQueue() {
+    const idm = window.__aimDesktop?.blupIdm;
+    if (!idm?.hvhQueue) return;
+    if (state.hvhState === "queued") {
+      stopHvhPoll();
+      await idm.hvhLeave?.(state.hvhMatch?.userId || state.user?.id || state.hvhGuestId);
+      state.hvhState = "idle";
+      state.hvhQueueCount = 0;
+      state.hubStatus = tx("Left 1v1 HvH queue.", "1v1 HvH sırasından çıkıldı.");
+      render();
+      return;
+    }
+    state.hvhState = "queued";
+    state.hubStatus = tx("Searching for HvH opponent (random map)...", "HvH rakibi aranıyor (rastgele harita)...");
+    render();
+    const username = state.profile?.username || state.user?.username || "Player";
+    const res = await idm.hvhQueue({ username, guestId: state.hvhGuestId });
+    if (!res?.ok) {
+      state.hvhState = "idle";
+      state.hubStatus = res?.error || tx("Matchmaking unavailable.", "Eşleştirme servisine bağlanılamadı.");
+      render();
+      return;
+    }
+    state.hvhMatch = res;
+    if (res.status === "matched" && res.arenaId) {
+      await launchHvhMatch(res);
+      return;
+    }
+    state.hvhQueueCount = res.queueCount || 1;
+    render();
+    stopHvhPoll();
+    state.hvhTimer = setInterval(async () => {
+      if (state.hvhState !== "queued") { stopHvhPoll(); return; }
+      const q = await idm.hvhQueue({ username, guestId: state.hvhGuestId });
+      if (q?.ok && q.status === "matched" && q.arenaId) {
+        await launchHvhMatch(q);
+      } else if (q?.ok) {
+        state.hvhQueueCount = q.queueCount || 1;
+        render();
+      }
+    }, 1400);
   }
 
   async function refreshCloudAndReleases() {
@@ -489,12 +568,10 @@
       el("div", { class: "blup-wordmark" }, "BLUPBLUP", el("small", {}, "OPENVAIM FORK")),
       el("div", { class: "blup-nav" },
         navTab("overview", tx("Overview", "Genel Bakış")),
-        navTab("lobbies", tx("Lobbies", "Lobiler")),
+        navTab("lobbies", tx("1v1 HvH & Lobbies", "1v1 HvH & Lobiler")),
         navTab("servers", tx("Infinite DM", "Infinite DM")),
         navTab("leaderboard", tx("Top 100", "Sıralama")),
-        navTab("notes", tx("Notes", "Sürümler")),
-        navTab("bug", tx("Report Bug", "Hata Bildir")),
-        navTab("setup", tx("Updates", "Güncelleme"))
+        navTab("setup", tx("Updates", "Sürüm & Destek"))
       )
     ));
 
@@ -536,7 +613,24 @@
         onInput: (e) => { state.lobbyCodeInp = e.target.value; },
       });
 
+      const hvhCard = el("div", { class: "blup-rel-item", style: "border:1px solid rgba(255,70,85,0.42);background:linear-gradient(135deg, rgba(28,16,28,0.92), rgba(12,18,30,0.92));margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:14px;" },
+        el("div", {},
+          el("b", { style: "color:#ff7b89;font-size:14px;display:block;" },
+            tx("1v1 HvH Matchmaking · Random Map · DLL Unlocked", "1v1 HvH Eşleştirme · Rastgele Harita · DLL Açık")),
+          el("div", { style: "font-size:12px;color:#cbd5e1;margin-top:4px;" },
+            state.hvhState === "queued"
+              ? tx(`Searching... (${state.hvhQueueCount} in queue · 2+ merges into 1 HvH arena)`, `Sırada bekleniyor... (${state.hvhQueueCount} kişi · 2 kişi 1v1, çok kişi tek ortak HvH lobisi)`)
+              : tx("2 players match into a random-map 1v1 HvH duel. If multiple players queue together, everyone joins 1 shared HvH arena!", "2 kişi sıraya girerse rastgele haritada 1v1 HvH atar. Aynı anda çok kişi girerse herkes tek bir ortak HvH lobisinde oynar!"))
+        ),
+        el("button", {
+          class: `blup-play-cta ${state.hvhState === "queued" ? "is-install" : ""}`,
+          style: "height:42px;min-width:190px;justify-content:center;flex:none;",
+          onClick: toggleHvhQueue,
+        }, el("b", { style: "font-size:13px;" },
+          state.hvhState === "queued" ? tx("CANCEL QUEUE", "SIRADAN ÇIK") : tx("FIND 1v1 HvH MATCH", "1v1 HvH BUL")))
+      );
       const card = el("div", { class: "blup-panel-card", style: "max-width:760px;" },
+        hvhCard,
         el("h3", {}, tx("Zero-Config Player Lobbies", "Portsuz & Sunucusuz Oyun Lobileri")),
         el("p", { style: "color:#94a3b8;font-size:12.5px;margin:0 0 12px;" },
           tx("Create a lobby in 1 click without port forwarding or join any active room below.", "Port açmadan veya sunucu kiralamadan tek tıkla lobi kur ya da aşağıdaki açık lobilerden birine gir.")),
@@ -778,6 +872,15 @@
       class: `blup-play-cta ${needsSetup || state.updateAvailable ? "is-install" : ""}`,
       onClick: onPrimaryAction,
     }, el("div", {}, el("b", {}, btnTitle), el("small", {}, btnSub))));
+
+    ctaRow.append(el("button", {
+      class: `blup-play-cta ${state.hvhState === "queued" ? "is-install" : ""}`,
+      style: "min-width:205px;background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);border:1px solid rgba(56,189,248,0.45);box-shadow:0 10px 26px rgba(2,132,199,0.22);",
+      onClick: toggleHvhQueue,
+    }, el("div", {},
+      el("b", { style: "font-size:16px;" }, state.hvhState === "queued" ? tx("Searching HvH...", "HvH Aranıyor...") : tx("1v1 HvH Queue", "1v1 HvH Eşleşme")),
+      el("small", {}, state.hvhState === "queued" ? tx(`${state.hvhQueueCount} IN QUEUE · CANCEL`, `${state.hvhQueueCount} KİŞİ · İPTAL`) : tx("RANDOM MAP · DLL OPEN", "RASTGELE HARİTA · DLL AÇIK"))
+    )));
 
     // Automatic Internal DLL loader button + DLL file picker
     if (pluginApi()) {

@@ -543,3 +543,66 @@ test("v1 leaderboard, room codes, bug reports, and live site chat sanitize XSS &
   assert.match(openJson.room.code, /^BLUP-[A-Z0-9]{4}$/);
   assert.equal(db.tables.rooms.get(openJson.room.code).ip, "relay");
 });
+
+test("1v1 HvH Matchmaking: 2 players pair on random map; many concurrent players merge into ONE shared HvH lobby", async () => {
+  const db = createMockD1();
+  const storageMap = new Map();
+  let fakeNow = 2_000_000;
+  const doEnv = { ...ENV, DB: db, __now: () => fakeNow };
+  const mmRoom = new InfiniteDmRoom({
+    storage: {
+      get: async (k) => storageMap.get(k),
+      put: async (k, v) => { storageMap.set(k, v); },
+      setAlarm: async () => {},
+    },
+    getWebSockets: () => [],
+  }, doEnv);
+  const env = {
+    ...doEnv,
+    IDM_ROOM: {
+      idFromName: (name) => name,
+      get: () => mmRoom,
+    },
+  };
+
+  // Player 1 queues -> waiting
+  const q1 = await handleRequest(new Request("https://api.test/v1/hvh/queue", {
+    method: "POST",
+    body: JSON.stringify({ username: "DuelA", guestId: "g-a" }),
+  }), env);
+  const j1 = await q1.json();
+  assert.equal(j1.status, "queued");
+  assert.equal(j1.queueCount, 1);
+
+  // Player 2 queues -> matched 1v1 HvH on random map with antiCheat=false
+  const q2 = await handleRequest(new Request("https://api.test/v1/hvh/queue", {
+    method: "POST",
+    body: JSON.stringify({ username: "DuelB", guestId: "g-b" }),
+  }), env);
+  const j2 = await q2.json();
+  assert.equal(j2.status, "matched");
+  assert.equal(j2.antiCheat, false);
+  assert.equal(j2.mode, "1v1_hvh");
+  assert.match(j2.arenaId, /^HVH-[A-Z0-9]{4}$/);
+
+  // Player 1 polls status -> receives the exact same arenaId & map
+  const p1 = await handleRequest(new Request("https://api.test/v1/hvh/status?userId=g-a"), env);
+  const jp1 = await p1.json();
+  assert.equal(jp1.status, "matched");
+  assert.equal(jp1.arenaId, j2.arenaId);
+  assert.equal(jp1.map, j2.map);
+
+  // Players 3, 4, 5 join simultaneously -> ALL merge into the SAME single shared HvH lobby!
+  for (const id of ["g-c", "g-d", "g-e"]) {
+    const q = await handleRequest(new Request("https://api.test/v1/hvh/queue", {
+      method: "POST",
+      body: JSON.stringify({ username: "Bulk_" + id, guestId: id }),
+    }), env);
+    const jq = await q.json();
+    assert.equal(jq.status, "matched");
+    assert.equal(jq.arenaId, j2.arenaId);
+    assert.equal(jq.map, j2.map);
+    assert.equal(jq.mode, "hvh_lobby");
+    assert.equal(jq.antiCheat, false);
+  }
+});

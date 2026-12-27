@@ -452,6 +452,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                                                            : settings.cap_fps);
     av::Window window(options.window);
     av::RawInput input(&window);
+    const bool safe_mode = std::getenv("AIMVAL_SAFE_MODE") != nullptr;
     // Keep NVAPI loaded until D3D11 has released the Reflex device.
     std::optional<av::Latency> latency_owner;
     const SIZE fixed_size = options.shot_size
@@ -460,7 +461,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
             ? SIZE{static_cast<LONG>((*options.script_size)[0]), static_cast<LONG>((*options.script_size)[1])}
         : options.smoke && options.play_test ? SIZE{2560, 1440} : SIZE{};
     av::D3D11Renderer renderer(window.handle(), options.stretched, fixed_size);
-    auto& latency = latency_owner.emplace(renderer.device());
+    auto& latency = latency_owner.emplace(safe_mode ? nullptr : renderer.device());
     Overlay overlay(renderer, settings.trace_frames, window.handle());
     PluginHost::instance().set_render_env(window.handle(), renderer.device(), renderer.context());
     if (options.plugin_dll) {
@@ -492,8 +493,10 @@ nlohmann::json run(const Options& options, const Settings& settings,
     double idm_send_accum = 0.0;
     float idm_rtt_ms = 0.0f;
     struct IdmDamageEvent { double amount{}; av::sim::Vec3 from{}; av::sim::HitZone zone{av::sim::HitZone::body}; };
+    struct IdmPeerStat { std::string id, name, look, weapon; int kills{}, deaths{}, score{}; bool alive{true}; };
     std::vector<IdmDamageEvent> idm_damage_queue;
     std::vector<av::sim::NetworkPeerSnapshot> idm_peers;
+    std::vector<IdmPeerStat> idm_peer_stats;
     std::unordered_map<std::string, double> idm_walk_times;
     std::unordered_map<std::string, std::uint64_t> idm_shot_serials;
     {
@@ -2226,6 +2229,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
     std::string buy_notice, buy_hovered, buy_original_gun, buy_original_armor;
     bool buy_prev_key = false, buy_prev_click = false;
     bool mp_menu_open = false;
+    bool mp_settings_open = false;
     int mp_menu_hovered = -1;
     bool mp_menu_prev_click = false;
     const auto is_mp_or_blup = [&] {
@@ -2891,6 +2895,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
             idm_active = is_idm;
             idm_connected = false;
             idm_peers.clear();
+            idm_peer_stats.clear();
             idm_damage_queue.clear();
             idm_walk_times.clear();
             idm_shot_serials.clear();
@@ -2966,6 +2971,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
             }
             if (message->contains("peers") && message->at("peers").is_array()) {
                 std::vector<av::sim::NetworkPeerSnapshot> next_peers;
+                std::vector<IdmPeerStat> next_stats;
                 std::uint32_t next_slot = 0;
                 for (const auto& p : message->at("peers")) {
                     if (!p.is_object() || next_slot >= av::sim::kMaxNetPeers) continue;
@@ -2993,9 +2999,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     } else {
                         snap.shotSerial = idm_shot_serials[pid];
                     }
+                    next_stats.push_back({pid, snap.name, snap.look, snap.weapon,
+                        p.value("kills", 0), p.value("deaths", 0), p.value("score", 0), snap.alive});
                     next_peers.push_back(std::move(snap));
                 }
                 idm_peers = std::move(next_peers);
+                idm_peer_stats = std::move(next_stats);
             }
             return MenuAction::none;
         }
@@ -3054,8 +3063,10 @@ nlohmann::json run(const Options& options, const Settings& settings,
         // only after each hide (and only when exactly monitor-sized), so on Esc the taskbar
         // showed in the gap between this window hiding and Windows treating the menu as fullscreen.
         if (host_owner && IsWindow(host_owner)) (void)mark_host_fullscreen(host_owner, true);
-        // AIMVAL_NO_CAPTURE_MIRROR=1 turns it off (speed comparisons).
-        if (!std::getenv("AIMVAL_NO_CAPTURE_MIRROR")) capture_mirror.emplace(renderer.device(), host_owner);
+        // AIMVAL_NO_CAPTURE_MIRROR=1 turns it off (speed comparisons / driver crash workaround).
+        if (!safe_mode && !std::getenv("AIMVAL_NO_CAPTURE_MIRROR")) {
+            try { capture_mirror.emplace(renderer.device(), host_owner); } catch (...) { capture_mirror.reset(); }
+        }
     }
     // load-overlap-v1 (16 Dec 2026): pieces every round needs, built once. Host mode builds them right
     // after "hello" while the menu is idle (measured ~2.7 s of the first scenario's load).
@@ -3797,6 +3808,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
         const bool mp_menu_had_input = mp_menu_open;
         if (mp_menu_open && (!is_mp_or_blup() || !drill || drill->playback() || buy_open || plugin_menu_open)) {
             mp_menu_open = false;
+            mp_settings_open = false;
             mp_menu_hovered = -1;
         } else if (mp_menu_open) {
             const auto down = [](int vk) { return av::physical_key_down(static_cast<unsigned>(vk)); };
@@ -3817,22 +3829,29 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     menu_w = static_cast<unsigned>(shown_frame[2]);
                     menu_h = static_cast<unsigned>(shown_frame[3]);
                 }
-                mp_menu_hovered = mp_pause_menu_hit(menu_w, menu_h, x, y, buy_allowed);
+                mp_menu_hovered = mp_pause_menu_hit(menu_w, menu_h, x, y, buy_allowed, mp_settings_open);
             }
             if (escape.take()) {
-                mp_menu_open = false;
-                mp_menu_hovered = -1;
+                if (mp_settings_open) {
+                    mp_settings_open = false;
+                    mp_menu_hovered = -1;
+                } else {
+                    mp_menu_open = false;
+                    mp_menu_hovered = -1;
+                    first_game_frame = true;
+                    previous_frame_time = av::monotonic_ns();
+                }
                 awaiting_escape_release = down(VK_ESCAPE);
-                first_game_frame = true;
-                previous_frame_time = av::monotonic_ns();
             } else if (click_edge && mp_menu_hovered >= 0) {
                 if (mp_menu_hovered == 0) {
                     mp_menu_open = false;
+                    mp_settings_open = false;
                     mp_menu_hovered = -1;
                     first_game_frame = true;
                     previous_frame_time = av::monotonic_ns();
                 } else if (mp_menu_hovered == 1 && buy_allowed) {
                     mp_menu_open = false;
+                    mp_settings_open = false;
                     mp_menu_hovered = -1;
                     buy_open = true;
                     buy_notice.clear();
@@ -3840,12 +3859,29 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     buy_prev_key = false;
                     buy_prev_click = click_now;
                 } else if (mp_menu_hovered == 2) {
+                    mp_settings_open = !mp_settings_open;
+                    mp_menu_hovered = -1;
+                } else if (mp_menu_hovered >= 10 && mp_menu_hovered <= 16 && menus) {
+                    auto ps = menus->settings();
+                    auto pr = menus->ui_prefs();
+                    if (mp_menu_hovered == 10) ps.sensitivity = std::max(0.05, ps.sensitivity - 0.05);
+                    else if (mp_menu_hovered == 11) ps.sensitivity = std::min(5.0, ps.sensitivity + 0.05);
+                    else if (mp_menu_hovered == 12) ps.volume = static_cast<float>(std::max(0.0, ps.volume - 0.1));
+                    else if (mp_menu_hovered == 13) ps.volume = static_cast<float>(std::min(1.0, ps.volume + 0.1));
+                    else if (mp_menu_hovered == 14) ps.left_handed = !ps.left_handed;
+                    else if (mp_menu_hovered == 15) ps.raw_input_buffer = !ps.raw_input_buffer;
+                    else if (mp_menu_hovered == 16) ps.performance_counter = (ps.performance_counter + 1) % 3;
+                    menus->use_host_settings(std::move(ps), std::move(pr));
+                    update_audio_volume();
+                } else if (mp_menu_hovered == 3) {
                     mp_menu_open = false;
+                    mp_settings_open = false;
                     mp_menu_hovered = -1;
                     blup_session_active = false;
                     idm_active = false;
                     idm_connected = false;
                     idm_peers.clear();
+                    idm_peer_stats.clear();
                     bm_cfg.bm_enabled = false;
                     mp_bridge.push_action(MpBridge::Action::disconnect);
                     stop_render_thread();
@@ -4254,7 +4290,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                                     if (mp_session.connected()) {
                                         mp_session.send_chat(chat_draft);
                                     }
-                                    if (blup_active_mode == "infinite_dm" && host) {
+                                    if (idm_active && host) {
                                         host->send("idm-chat", {{"text", chat_draft}});
                                     }
                                 }
@@ -5388,6 +5424,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 mp_hud.map_label = blup_active_map;
                 mp_hud.hovered = mp_menu_hovered;
                 mp_hud.buy_allowed = buy_allowed;
+                mp_hud.settings_open = mp_settings_open;
+                mp_hud.sens = menus->settings().sensitivity;
+                mp_hud.volume = menus->settings().volume;
+                mp_hud.left_handed = menus->settings().left_handed;
+                mp_hud.raw_input = menus->settings().raw_input_buffer;
+                mp_hud.fps_mode = menus->settings().performance_counter;
                 frame.ingame_hud.mp_pause_menu = std::move(mp_hud);
             }
             if (drill && !drill->result().complete)
@@ -5512,6 +5554,52 @@ nlohmann::json run(const Options& options, const Settings& settings,
                         mh.rtt_ms = mp.rtt_ms;
                         mh.local_dead = mp.local_dead;
                         mh.respawn_remaining = mp.respawn_remaining;
+                        mh.roster.clear();
+                        {
+                            av::sim::BotMatchParticipant me_p{};
+                            me_p.id = 1u;
+                            me_p.team = 0;
+                            me_p.isLocal = true;
+                            me_p.alive = !mp.local_dead;
+                            me_p.name = mp.my_name.empty() ? std::string("YOU") : mp.my_name;
+                            me_p.look = std::string(av::sim::agent_name(drill->round().ability_state().agent));
+                            me_p.weapon = drill->active_weapon();
+                            me_p.kills = mp.my_kills;
+                            me_p.deaths = idm_active ? idm_my_deaths : mp.peer_kills;
+                            me_p.credits = mp.my_score;
+                            me_p.pingMs = static_cast<int>(std::lround(mp.rtt_ms));
+                            mh.roster.push_back(std::move(me_p));
+                            if (idm_active) {
+                                std::uint32_t pid_num = 100u;
+                                for (const auto& st : idm_peer_stats) {
+                                    av::sim::BotMatchParticipant rp{};
+                                    rp.id = pid_num++;
+                                    rp.team = 1;
+                                    rp.isLocal = false;
+                                    rp.alive = st.alive;
+                                    rp.name = st.name;
+                                    rp.look = st.look;
+                                    rp.weapon = st.weapon;
+                                    rp.kills = st.kills;
+                                    rp.deaths = st.deaths;
+                                    rp.credits = st.score;
+                                    mh.roster.push_back(std::move(rp));
+                                }
+                            } else if (const auto ps = mp_session.peer_snapshot()) {
+                                av::sim::BotMatchParticipant rp{};
+                                rp.id = ps->peerId;
+                                rp.team = 1;
+                                rp.isLocal = false;
+                                rp.alive = ps->alive;
+                                rp.name = ps->name;
+                                rp.look = ps->look;
+                                rp.weapon = ps->weapon;
+                                rp.kills = mp.peer_kills;
+                                rp.deaths = mp.my_kills;
+                                rp.pingMs = static_cast<int>(std::lround(mp.rtt_ms));
+                                mh.roster.push_back(std::move(rp));
+                            }
+                        }
                         last_bm_round = -1;
                     } else {
                         if (bm.roundNumber != last_bm_round) {
@@ -5551,11 +5639,11 @@ nlohmann::json run(const Options& options, const Settings& settings,
                         mh.roster = bm.roster;
                         mh.round_history = bm.roundHistory;
                         mh.kill_feed = bm.killFeed;
-                        mh.show_scoreboard = window.focused() && !plugin_menu_open && !buy_open &&
-                            !mp_menu_open && av::physical_key_down(VK_TAB);
                         mh.buy_key = hud_keybind_label(menus->settings().binds, "buyMenu", "B");
                         mh.defuse_key = "E";
                     }
+                    mh.show_scoreboard = window.focused() && !plugin_menu_open && !buy_open &&
+                        !mp_menu_open && av::physical_key_down(VK_TAB);
                     // Keep training HUD chips hidden so match HUD never overlaps.
                     frame.ingame_hud.web_chips.reset();
                     frame.ingame_hud.waves.reset();

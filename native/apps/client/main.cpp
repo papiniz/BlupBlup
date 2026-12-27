@@ -545,11 +545,27 @@ std::filesystem::path g_crash_log_dir;
 LONG WINAPI blup_crash_filter(EXCEPTION_POINTERS* ep)
 {
     if (!g_crash_log_dir.empty() && ep && ep->ExceptionRecord) {
+        char mod_name[MAX_PATH]{"unknown"};
+        std::uintptr_t rva = 0;
+        HMODULE mod = nullptr;
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                   GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               static_cast<LPCSTR>(ep->ExceptionRecord->ExceptionAddress), &mod) && mod) {
+            char full[MAX_PATH]{};
+            if (GetModuleFileNameA(mod, full, MAX_PATH) > 0) {
+                const char* base = std::strrchr(full, '\\');
+                std::snprintf(mod_name, sizeof(mod_name), "%s", base ? base + 1 : full);
+            }
+            rva = reinterpret_cast<std::uintptr_t>(ep->ExceptionRecord->ExceptionAddress) -
+                reinterpret_cast<std::uintptr_t>(mod);
+        }
         std::ofstream err(g_crash_log_dir / "client-error.txt", std::ios::app);
-        char line[160]{};
-        std::snprintf(line, sizeof(line), "SEH Crash code=0x%08lX addr=0x%p\n",
+        char line[320]{};
+        std::snprintf(line, sizeof(line), "SEH Crash code=0x%08lX addr=0x%p mod=%s+0x%llX\n",
                       ep->ExceptionRecord->ExceptionCode,
-                      ep->ExceptionRecord->ExceptionAddress);
+                      ep->ExceptionRecord->ExceptionAddress,
+                      mod_name,
+                      static_cast<unsigned long long>(rva));
         err << line;
         err.close();
         av::log(av::LogLevel::warning, line);

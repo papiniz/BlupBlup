@@ -628,6 +628,73 @@ export async function handleRequest(request, env) {
     return stub.fetch(new Request("https://idm.internal/site-chat/ws", { method: "GET", headers: request.headers }));
   }
 
+  if (method === "GET" && path === "/v1/hvh/status") {
+    if (!env.IDM_ROOM) return jsonResp({ ok: false, error: "Matchmaking unavailable." }, 503);
+    const stub = env.IDM_ROOM.get(env.IDM_ROOM.idFromName("hvh-matchmaker"));
+    const userId = url.searchParams.get("userId") || "";
+    return stub.fetch(new Request(`https://idm.internal/hvh/status?userId=${encodeURIComponent(userId)}`, { method: "GET" }));
+  }
+
+  if (method === "POST" && path === "/v1/hvh/queue") {
+    if (!env.IDM_ROOM) return jsonResp({ ok: false, error: "Matchmaking unavailable." }, 503);
+    let body = {};
+    try { body = await readJsonBody(request, 4096); } catch {}
+    const authHdr = request.headers.get("Authorization") || "";
+    const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
+    const claims = bearer ? await verifyJwt(bearer, env.JWT_SECRET) : null;
+    const username = claims?.usr || sanitizeCleanText(String(body.username || "Player").replace(/[^A-Za-z0-9_-]/g, ""), 16, "Player");
+    const userId = claims?.sub || sanitizeCleanText(String(body.guestId || ""), 48, "") || `guest:${username.toLowerCase()}:${crypto.randomUUID().slice(0, 8)}`;
+    const stub = env.IDM_ROOM.get(env.IDM_ROOM.idFromName("hvh-matchmaker"));
+    return stub.fetch(new Request("https://idm.internal/hvh/queue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, username }),
+    }));
+  }
+
+  if ((method === "DELETE" || method === "POST") && path === "/v1/hvh/leave") {
+    if (!env.IDM_ROOM) return jsonResp({ ok: true });
+    let body = {};
+    try { body = await readJsonBody(request, 2048); } catch {}
+    const authHdr = request.headers.get("Authorization") || "";
+    const bearer = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
+    const claims = bearer ? await verifyJwt(bearer, env.JWT_SECRET) : null;
+    const userId = claims?.sub || sanitizeCleanText(String(body.userId || ""), 48, "");
+    const stub = env.IDM_ROOM.get(env.IDM_ROOM.idFromName("hvh-matchmaker"));
+    return stub.fetch(new Request("https://idm.internal/hvh/leave", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId }),
+    }));
+  }
+
+  if (method === "GET" && path === "/v1/hvh/ws") {
+    if (!env.IDM_ROOM) return jsonResp({ ok: false, error: "HvH relay unavailable." }, 503);
+    const arenaId = sanitizeCleanText(String(url.searchParams.get("arena") || ""), 36, "");
+    const mapId = sanitizeCleanText(String(url.searchParams.get("map") || "ascent"), 20, "ascent");
+    if (!/^HVH-[A-Z0-9]{4,12}$/i.test(arenaId)) {
+      return jsonResp({ ok: false, error: "Invalid HvH arena ID." }, 400);
+    }
+    const qsToken = url.searchParams.get("token") || "";
+    const claims = qsToken ? await verifyJwt(qsToken.trim(), env.JWT_SECRET) : null;
+    let userId = claims?.sub || "";
+    let username = claims?.usr || "";
+    if (!userId) {
+      const cleanNick = String(url.searchParams.get("name") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16);
+      if (cleanNick.length < 2) return jsonResp({ ok: false, error: "Nickname required." }, 400);
+      username = cleanNick;
+      userId = `guest:${cleanNick.toLowerCase()}:${crypto.randomUUID().slice(0, 8)}`;
+    }
+    const headers = new Headers(request.headers);
+    headers.set("X-Blup-User-Id", userId);
+    headers.set("X-Blup-Username", username);
+    headers.set("X-Blup-Room-Code", arenaId.toUpperCase());
+    headers.set("X-Blup-Room-Map", mapId);
+    headers.set("X-Blup-Room-Max", "16");
+    const stub = env.IDM_ROOM.get(env.IDM_ROOM.idFromName(`hvh:${arenaId.toUpperCase()}`));
+    return stub.fetch(new Request("https://idm.internal/ws", { method: "GET", headers }));
+  }
+
   // Zero-config Minecraft-Essential-style Lobby Relay (no dedicated server or port-forwarding required)
   if (method === "POST" && path === "/v1/lobbies/open") {
     if (!(await checkRateLimit(db, `lobbyopen:${ip}`, 15, 10 * 60_000))) {
@@ -1145,6 +1212,107 @@ export class InfiniteDmRoom {
     }
 
     const now = this._now();
+    if (url.pathname.startsWith("/hvh/")) {
+      const MM_MAPS = ["ascent", "duality", "triad", "bonsai", "port", "jam", "pitt", "juliett", "canyon", "infinity", "rook", "plummet"];
+      const st = (await this.ctx.storage.get("hvhMm")) || { waiting: [], arena: null };
+      const QUEUE_TTL = 25_000;
+      const WAVE_TTL = 22_000;
+      st.waiting = (st.waiting || []).filter((w) => w && w.userId && now - (w.seenAt || 0) < QUEUE_TTL);
+      if (st.arena && now > (st.arena.expiresAt || 0)) {
+        st.arena = null;
+      }
+
+      if (url.pathname === "/hvh/queue" && request.method === "POST") {
+        let body = {};
+        try { body = await request.json(); } catch {}
+        const uid = String(body.userId || "").trim();
+        const uname = sanitizeCleanText(body.username, 16, "Player");
+        if (!uid) return jsonResp({ ok: false, error: "Missing userId" }, 400);
+
+        // If a shared wave arena was opened in the last 22s and has room, keep merging concurrent queuers into the same single lobby.
+        if (st.arena && st.arena.players.length < 16) {
+          if (!st.arena.players.includes(uid)) st.arena.players.push(uid);
+          st.waiting = st.waiting.filter((w) => w.userId !== uid);
+          await this.ctx.storage.put("hvhMm", st);
+          return jsonResp({
+            ok: true,
+            status: "matched",
+            userId: uid,
+            arenaId: st.arena.arenaId,
+            map: st.arena.map,
+            antiCheat: false,
+            mode: st.arena.players.length > 2 ? "hvh_lobby" : "1v1_hvh",
+            players: st.arena.players.length,
+          });
+        }
+
+        const idx = st.waiting.findIndex((w) => w.userId === uid);
+        if (idx >= 0) st.waiting[idx] = { userId: uid, username: uname, seenAt: now };
+        else st.waiting.push({ userId: uid, username: uname, seenAt: now });
+
+        if (st.waiting.length >= 2) {
+          const rnd = crypto.getRandomValues(new Uint8Array(5));
+          const alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+          const code = "HVH-" + Array.from(rnd.slice(0, 4), (x) => alpha[x % alpha.length]).join("");
+          const map = MM_MAPS[rnd[4] % MM_MAPS.length];
+          const players = st.waiting.slice(0, 16).map((w) => w.userId);
+          st.waiting = st.waiting.slice(16);
+          st.arena = { arenaId: code, map, players, openedAt: now, expiresAt: now + WAVE_TTL };
+          await this.ctx.storage.put("hvhMm", st);
+          return jsonResp({
+            ok: true,
+            status: "matched",
+            userId: uid,
+            arenaId: code,
+            map,
+            antiCheat: false,
+            mode: players.length > 2 ? "hvh_lobby" : "1v1_hvh",
+            players: players.length,
+          });
+        }
+
+        await this.ctx.storage.put("hvhMm", st);
+        return jsonResp({
+          ok: true,
+          status: "queued",
+          userId: uid,
+          queueCount: st.waiting.length,
+          activeArenaPlayers: st.arena ? st.arena.players.length : 0,
+        });
+      }
+
+      if (url.pathname === "/hvh/leave" && request.method === "POST") {
+        let body = {};
+        try { body = await request.json(); } catch {}
+        const uid = String(body.userId || "").trim();
+        if (uid) {
+          st.waiting = st.waiting.filter((w) => w.userId !== uid);
+          await this.ctx.storage.put("hvhMm", st);
+        }
+        return jsonResp({ ok: true });
+      }
+
+      // /hvh/status
+      const reqUid = url.searchParams.get("userId") || "";
+      if (st.arena && reqUid && st.arena.players.includes(reqUid)) {
+        return jsonResp({
+          ok: true,
+          status: "matched",
+          arenaId: st.arena.arenaId,
+          map: st.arena.map,
+          antiCheat: false,
+          mode: st.arena.players.length > 2 ? "hvh_lobby" : "1v1_hvh",
+          players: st.arena.players.length,
+        });
+      }
+      return jsonResp({
+        ok: true,
+        status: st.waiting.some((w) => w.userId === reqUid) ? "queued" : "idle",
+        queueCount: st.waiting.length,
+        activeArenaPlayers: st.arena ? st.arena.players.length : 0,
+      });
+    }
+
     const meta = await this._loadMeta();
     const active = this._activePlayers();
 
@@ -1194,7 +1362,7 @@ export class InfiniteDmRoom {
       const username = sanitizeCleanText(request.headers.get("X-Blup-Username"), 16, "Player");
       const roomCode = request.headers.get("X-Blup-Room-Code") || "";
       const roomMap = sanitizeCleanText(request.headers.get("X-Blup-Room-Map"), 20, IDM_MAP);
-      const maxPlayers = Math.max(2, Math.min(IDM_MAX_PLAYERS, Number(request.headers.get("X-Blup-Room-Max")) || IDM_MAX_PLAYERS));
+      const maxPlayers = Math.max(2, Math.min(16, Number(request.headers.get("X-Blup-Room-Max")) || IDM_MAX_PLAYERS));
       if (!userId) return jsonResp({ ok: false, error: "Missing player identity." }, 401);
 
       const meta = await this._loadMeta();

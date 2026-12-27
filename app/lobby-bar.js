@@ -371,6 +371,15 @@
       mpBtn.addEventListener("click", () => window.dispatchEvent(new CustomEvent("blup-open-mp")));
       bar.prepend(mpBtn);
     }
+    // Keep the top bar clean when BlupBlup Client pill is active: move secondary icon buttons into Tools menu
+    for (const cls of [".es-bar-updates"]) {
+      const extra = bar.querySelector(cls);
+      if (extra) toolsMenu.appendChild(extra);
+    }
+    for (const btn of bar.querySelectorAll(":scope > .es-bar-btn")) {
+      const lbl = (btn.textContent || "").trim().toLowerCase();
+      if (lbl === "favorites" || lbl === "manual") toolsMenu.appendChild(btn);
+    }
     try { window.__blupMountClientPill?.(); } catch {}
 
     // quick-start-removed-v1 (user, 14 Nov 2026): no Quick start button in the top bar.

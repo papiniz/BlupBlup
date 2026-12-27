@@ -274,6 +274,58 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
     return connectAndLaunch({ wsUrl, mapId: "ascent", kind: "infinite_dm", label: "INFINITE DM", antiCheat: false, maxPlayers: 10, storage: cfg.storage || {} });
   });
 
+  ipcMain.handle("blup:hvh:queue", async (_ev, cfg = {}) => {
+    const token = blupCloud?.getToken?.() || "";
+    const prof = blupCloud?.getProfile?.();
+    const username = prof?.username || String(cfg.username || "Player").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16) || "Player";
+    try {
+      return await fetchJson("/v1/hvh/queue", {
+        method: "POST",
+        token,
+        body: { username, guestId: cfg.guestId || "" },
+      });
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle("blup:hvh:status", async (_ev, userId = "") => {
+    try {
+      return await fetchJson(`/v1/hvh/status?userId=${encodeURIComponent(String(userId || ""))}`);
+    } catch (err) {
+      return { ok: false, status: "idle", queueCount: 0, error: err.message };
+    }
+  });
+
+  ipcMain.handle("blup:hvh:leave", async (_ev, userId = "") => {
+    const token = blupCloud?.getToken?.() || "";
+    try {
+      return await fetchJson("/v1/hvh/leave", { method: "POST", token, body: { userId: String(userId || "") } });
+    } catch {
+      return { ok: true };
+    }
+  });
+
+  ipcMain.handle("blup:hvh:join", async (_ev, cfg = {}) => {
+    const arenaId = String(cfg.arenaId || "").trim().toUpperCase();
+    const mapId = String(cfg.map || "ascent").trim().toLowerCase();
+    const token = blupCloud?.getToken?.() || "";
+    const prof = blupCloud?.getProfile?.();
+    const name = prof?.username || String(cfg.username || "Player").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16) || "Player";
+    const wsBase = cloudUrl.replace(/^http/i, "ws");
+    const qs = token ? `token=${encodeURIComponent(token)}` : `name=${encodeURIComponent(name)}`;
+    const wsUrl = `${wsBase}/v1/hvh/ws?arena=${encodeURIComponent(arenaId)}&map=${encodeURIComponent(mapId)}&${qs}`;
+    return connectAndLaunch({
+      wsUrl,
+      mapId,
+      kind: "infinite_dm",
+      label: `HVH ${arenaId}`,
+      antiCheat: false,
+      maxPlayers: 16,
+      storage: cfg.storage || {},
+    });
+  });
+
   // Open a zero-config player lobby (Minecraft Essential style: no port-forwarding or dedicated VPS needed)
   ipcMain.handle("blup:lobby:open", async (_ev, cfg = {}) => {
     const token = blupCloud?.getToken?.() || "";

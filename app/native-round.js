@@ -43,7 +43,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
   };
   try { fs.writeFileSync(logFile, `${new Date().toString()}  exe ${EXE}${NL}`); } catch {}
 
-  let inRound = false, directRound = false, skinPaused = false, lastRoundModded = false, antiCheatLocked = false;
+  let inRound = false, directRound = false, skinPaused = false, lastRoundModded = false, antiCheatLocked = false, safeGraphicsMode = false;
   let skinRequest = 0, pendingSkin = null;
   const SKIN_WEAPONS = new Set(["classic", "shorty", "frenzy", "ghost", "bandit", "sheriff",
     "stinger", "spectre", "bucky", "judge", "bulldog", "guardian", "warden", "phantom", "vandal",
@@ -209,10 +209,13 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
       if (engine !== e) return;
       const hwnd = win.getNativeWindowHandle().readBigUInt64LE(0).toString();
       const args = ["--host-pipe", pipeName, "--owner-hwnd", hwnd, "--app-id", appId];
+      if (safeGraphicsMode) args.push("--reflex", "off");
+      let usingPlugin = false;
       try {
         const pluginCfg = typeof getPluginConfig === "function" ? getPluginConfig() : null;
         if (!antiCheatLocked && pluginCfg?.enabled && typeof pluginCfg.dllPath === "string" && pluginCfg.dllPath && fs.existsSync(pluginCfg.dllPath)) {
           args.push("--plugin", pluginCfg.dllPath);
+          usingPlugin = true;
         }
       } catch {}
       log(`spawn ${args.join(" ")}`);
@@ -228,6 +231,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
             AIMVAL_RECORD_DIR: RUN_DIR,
             AIMVAL_LOG_DIR: LOG_DIR,
             APPDATA: process.env.APPDATA || app.getPath("appData"),
+            ...(safeGraphicsMode ? { AIMVAL_SAFE_MODE: "1", AIMVAL_NO_CAPTURE_MIRROR: "1" } : {}),
           },
         });
       } catch (err) { stop(`spawn failed: ${err.message}`); return; }
@@ -242,6 +246,10 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
             const file = path.join(LOG_DIR, "client-error.txt");
             if (fs.statSync(file).mtimeMs >= spawnedAt - 2000) why = fs.readFileSync(file, "utf8").trim().split(/\r?\n/)[0].slice(0, 300);
           } catch {}
+        }
+        if (code === 3221225477 || code === -1073741819 || /0xC0000005/i.test(why)) {
+          safeGraphicsMode = true;
+          if (usingPlugin && !/plugin/i.test(why)) why = (why ? why + " | " : "") + "Plugin DLL veya GPU sürücüsü güvenli moda geçirildi (Tekrar Dene'ye basın)";
         }
         stopThis(`engine exit ${code}${why ? ": " + why : ""}`);
       });

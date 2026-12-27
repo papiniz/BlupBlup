@@ -202,9 +202,35 @@ function ensure({ app, BrowserWindow, ipcMain, resources = process.resourcesPath
     return Promise.resolve({ close() {}, roots: localContent });
   }
   if (isTempPortable) linkCachedRoots(storeRoot, resources);
+  const stampFile = path.join(storeRoot, `.blup-verified-${app?.getVersion?.() || "0"}.json`);
+  const fastVerified = (() => {
+    if (!app?.isPackaged) return false;
+    try {
+      const s = JSON.parse(fs.readFileSync(stampFile, "utf8"));
+      if (s?.count !== list.length) return false;
+      for (const spot of [
+        "native/assets-local/content/maps/ascent.pack",
+        "native/assets-local/content/maps/bonsai.pack",
+        "native/assets-local/content/maps/plummet.pack",
+        "base/aim-maps/infinity.terrain.bin",
+      ]) {
+        const entry = list.find((r) => r[0] === spot);
+        if (entry) {
+          const st = fs.statSync(path.join(storeRoot, ...spot.split("/")));
+          if (!st.isFile() || st.size !== entry[1]) return false;
+        }
+      }
+      return true;
+    } catch { return false; }
+  })();
+  if (fastVerified) {
+    if (isTempPortable) linkCachedRoots(storeRoot, resources);
+    return Promise.resolve({ close() {}, roots: isTempPortable ? { "site/aim-maps": path.join(storeRoot, "site", "aim-maps"), "site/aim-viewmodel": path.join(storeRoot, "site", "aim-viewmodel") } : null });
+  }
   for (const root of CONTENT_ROOTS) removeParts(path.join(storeRoot, ...root.split("/")));
   let missing = missingFiles(storeRoot, list);
   if (!missing.length) {
+    if (app?.isPackaged) { try { fs.writeFileSync(stampFile, JSON.stringify({ count: list.length })); } catch {} }
     if (isTempPortable) linkCachedRoots(storeRoot, resources);
     return Promise.resolve({ close() {}, roots: isTempPortable ? { "site/aim-maps": path.join(storeRoot, "site", "aim-maps"), "site/aim-viewmodel": path.join(storeRoot, "site", "aim-viewmodel") } : null });
   }

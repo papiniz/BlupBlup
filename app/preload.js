@@ -229,6 +229,10 @@ contextBridge.exposeInMainWorld("__aimDesktop", {
     leave: () => ipcRenderer.invoke("blup:idm:leave"),
     openLobby: (cfg) => ipcRenderer.invoke("blup:lobby:open", cfg),
     joinLobby: (cfg) => ipcRenderer.invoke("blup:lobby:join", cfg),
+    hvhQueue: (cfg) => ipcRenderer.invoke("blup:hvh:queue", cfg),
+    hvhStatus: (userId) => ipcRenderer.invoke("blup:hvh:status", userId),
+    hvhLeave: (userId) => ipcRenderer.invoke("blup:hvh:leave", userId),
+    hvhJoin: (cfg) => ipcRenderer.invoke("blup:hvh:join", cfg),
     onDeepJoin: (cb) => ipcRenderer.on("blup:deep-join", (_e, code) => cb(code)),
   },
   blupPlugin: {

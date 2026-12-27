@@ -2311,6 +2311,8 @@ ipcMain.handle("aim:workshop:preview", async (_event, code) => {
 });
 
 app.whenReady().then(async () => {
+  const oceanSplash = require("./ocean-splash").showOceanSplash(BrowserWindow);
+  oceanSplash.setStage("BlupBlup başlatılıyor…");
   backups.onStartup();
   Menu.setApplicationMenu(null);
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
@@ -2328,6 +2330,7 @@ app.whenReady().then(async () => {
     meta = {};
   }
   if (!isDir(OUT)) {
+    oceanSplash.close();
     dialog.showErrorBox("BlupBlup", `The game files are missing:\n${OUT}`);
     app.quit();
     return;
@@ -2335,12 +2338,12 @@ app.whenReady().then(async () => {
   // game-files-v1: the setup leaves out the big files (maps, skins, native packs); fetch any that are missing.
   let gameFilesWindow = { close() {}, roots: null };
   if (app.isPackaged && process.platform !== "darwin") { // mac-setup.js did this
+    oceanSplash.setStage("Oyun dosyaları kontrol ediliyor…");
     const testServer = /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(process.env.OPENVAIM_UPDATE_TEST_SERVER || "") ? process.env.OPENVAIM_UPDATE_TEST_SERVER : null;
     gameFilesWindow = await require("./game-files").ensure({ app, BrowserWindow, ipcMain,
       fetchImpl: testServer ? (url, init) => globalThis.fetch(String(url).replace("https://github.com", testServer), init) : globalThis.fetch });
     contentRootOverrides = gameFilesWindow?.roots || null;
   }
-  const oceanSplash = require("./ocean-splash").showOceanSplash(BrowserWindow);
   const skinProgress = require("./skin-progress.js").create(BrowserWindow);
   try {
     oceanSplash.setStage("Kaplamalar ve dosyalar hazırlanıyor…");

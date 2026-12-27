@@ -140,10 +140,19 @@ namespace BlupBlupSetup
 
         readonly WebView2 _wv;
         readonly JavaScriptSerializer _json = new JavaScriptSerializer() { MaxJsonLength = 64 * 1024 * 1024 };
+        readonly Panel _nativePanel;
+        readonly Label _nativeTitle;
+        readonly Label _nativeStatus;
+        readonly Label _nativeDirLbl;
+        readonly ProgressBar _nativeBar;
+        readonly Button _nativeInstallBtn;
+        readonly Button _nativeBrowseBtn;
+        readonly Button _nativeCloseBtn;
         string _installDir;
         CancellationTokenSource _cts;
         bool _installing;
         volatile bool _wvReady;
+        bool _usingFallback;
 
         public SetupForm(string initialDir)
         {
@@ -151,18 +160,73 @@ namespace BlupBlupSetup
             Text = "BlupBlup Setup";
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
+            ShowInTaskbar = true;
             BackColor = Color.FromArgb(3, 16, 29);
             ClientSize = new Size(520, 520);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
+            _nativePanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(3, 16, 29) };
+            _nativePanel.MouseDown += delegate { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HTCAPTION, 0); };
+
+            var closeX = new Button { Text = "X", Bounds = new Rectangle(474, 14, 32, 28), FlatStyle = FlatStyle.Flat, ForeColor = Color.FromArgb(148, 163, 184), BackColor = Color.FromArgb(12, 25, 42), Font = new Font("Segoe UI", 9f, FontStyle.Bold), Cursor = Cursors.Hand };
+            closeX.FlatAppearance.BorderSize = 0;
+            closeX.Click += delegate { if (_cts != null) _cts.Cancel(); Close(); };
+
+            _nativeTitle = new Label { Text = "BLUPBLUP", Bounds = new Rectangle(40, 128, 440, 44), ForeColor = Color.White, Font = new Font("Segoe UI", 24f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
+            _nativeStatus = new Label { Text = "Kurulum hazırlanıyor...", Bounds = new Rectangle(40, 182, 440, 44), ForeColor = Color.FromArgb(125, 211, 252), Font = new Font("Segoe UI", 10.5f, FontStyle.Regular), TextAlign = ContentAlignment.MiddleCenter };
+            _nativeDirLbl = new Label { Text = initialDir, Bounds = new Rectangle(46, 240, 428, 28), ForeColor = Color.FromArgb(148, 163, 184), Font = new Font("Segoe UI", 8.5f), TextAlign = ContentAlignment.MiddleCenter };
+            _nativeBar = new ProgressBar { Bounds = new Rectangle(60, 286, 400, 14), Maximum = 1000, Value = 0, Visible = false };
+            _nativeInstallBtn = new Button { Text = "KUR / INSTALL", Bounds = new Rectangle(110, 328, 300, 46), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(2, 132, 199), ForeColor = Color.White, Font = new Font("Segoe UI", 11f, FontStyle.Bold), Visible = false, Cursor = Cursors.Hand };
+            _nativeInstallBtn.FlatAppearance.BorderSize = 0;
+            _nativeInstallBtn.Click += delegate { if (!_installing) BeginInstall(_installDir, true, true); };
+            _nativeBrowseBtn = new Button { Text = "Klasör Değiştir", Bounds = new Rectangle(110, 386, 144, 34), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(15, 28, 46), ForeColor = Color.FromArgb(203, 213, 225), Font = new Font("Segoe UI", 9f, FontStyle.Bold), Visible = false, Cursor = Cursors.Hand };
+            _nativeBrowseBtn.FlatAppearance.BorderColor = Color.FromArgb(51, 65, 85);
+            _nativeBrowseBtn.Click += delegate
+            {
+                using (var fbd = new FolderBrowserDialog())
+                {
+                    fbd.SelectedPath = Directory.Exists(_installDir) ? _installDir : Program.DefaultInstallDir();
+                    if (fbd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(fbd.SelectedPath))
+                    {
+                        string picked = fbd.SelectedPath;
+                        if (!string.Equals(Path.GetFileName(picked.TrimEnd('\\')), "BlupBlup", StringComparison.OrdinalIgnoreCase))
+                            picked = Path.Combine(picked, "BlupBlup");
+                        _installDir = picked;
+                        _nativeDirLbl.Text = _installDir;
+                    }
+                }
+            };
+            _nativeCloseBtn = new Button { Text = "Kapat", Bounds = new Rectangle(266, 386, 144, 34), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(15, 28, 46), ForeColor = Color.FromArgb(203, 213, 225), Font = new Font("Segoe UI", 9f, FontStyle.Bold), Visible = false, Cursor = Cursors.Hand };
+            _nativeCloseBtn.FlatAppearance.BorderColor = Color.FromArgb(51, 65, 85);
+            _nativeCloseBtn.Click += delegate { if (_cts != null) _cts.Cancel(); Close(); };
+
+            _nativePanel.Controls.AddRange(new Control[] { closeX, _nativeTitle, _nativeStatus, _nativeDirLbl, _nativeBar, _nativeInstallBtn, _nativeBrowseBtn, _nativeCloseBtn });
+            Controls.Add(_nativePanel);
+
             _wv = new WebView2();
             _wv.Dock = DockStyle.Fill;
+            _wv.Visible = false;
             _wv.DefaultBackgroundColor = Color.FromArgb(3, 16, 29);
             Controls.Add(_wv);
 
+            Shown += delegate { WindowState = FormWindowState.Normal; BringToFront(); Activate(); };
             Load += delegate { ApplyRoundRegion(); InitWebView(); };
             SizeChanged += delegate { ApplyRoundRegion(); };
             FormClosing += delegate { if (_cts != null) _cts.Cancel(); };
+        }
+
+        void ActivateFallbackUi(string reason = null)
+        {
+            if (IsDisposed || _wvReady && _wv.Visible) return;
+            _usingFallback = true;
+            _wv.Visible = false;
+            _nativePanel.Visible = true;
+            _nativePanel.BringToFront();
+            _nativeBar.Visible = true;
+            _nativeInstallBtn.Visible = true;
+            _nativeBrowseBtn.Visible = true;
+            _nativeCloseBtn.Visible = true;
+            _nativeStatus.Text = string.IsNullOrEmpty(reason) ? "Kuruluma hazır. Başlatmak için KUR butonuna basın." : reason;
         }
 
         void ApplyRoundRegion()
@@ -178,8 +242,21 @@ namespace BlupBlupSetup
                 string userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BlupBlupSetup", "wv2");
                 Directory.CreateDirectory(userData);
                 var opts = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
-                var env = await CoreWebView2Environment.CreateAsync(null, userData, opts);
-                await _wv.EnsureCoreWebView2Async(env);
+                var envTask = CoreWebView2Environment.CreateAsync(null, userData, opts);
+                if (await Task.WhenAny(envTask, Task.Delay(4500)) != envTask)
+                {
+                    ActivateFallbackUi();
+                    return;
+                }
+                var env = await envTask;
+                var initTask = _wv.EnsureCoreWebView2Async(env);
+                if (await Task.WhenAny(initTask, Task.Delay(4500)) != initTask)
+                {
+                    ActivateFallbackUi();
+                    return;
+                }
+                await initTask;
+                if (_usingFallback || IsDisposed) return;
                 _wv.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 _wv.CoreWebView2.Settings.AreDevToolsEnabled = false;
                 _wv.CoreWebView2.Settings.IsStatusBarEnabled = false;
@@ -188,29 +265,69 @@ namespace BlupBlupSetup
                 _wvReady = true;
 
                 string html = Program.ReadEmbeddedText("setup.html");
-                _wv.NavigateToString(html);
                 _wv.CoreWebView2.NavigationCompleted += delegate
                 {
+                    if (_usingFallback || IsDisposed) return;
+                    _wv.Visible = true;
+                    _wv.BringToFront();
                     PostState(new Dictionary<string, object> { { "status", "idle" }, { "dir", _installDir } });
                 };
+                _wv.NavigateToString(html);
+                await Task.Delay(3500);
+                if (!IsDisposed && !_wv.Visible && !_usingFallback) ActivateFallbackUi();
             }
-            catch (Exception ex)
+            catch
             {
-                MessageBox.Show("WebView2 başlatılamadı: " + ex.Message, "BlupBlup Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                Close();
+                if (!IsDisposed) ActivateFallbackUi();
+            }
+        }
+
+        void UpdateFallbackState(Dictionary<string, object> payload)
+        {
+            if (!_usingFallback || IsDisposed) return;
+            string st = payload.ContainsKey("status") ? Convert.ToString(payload["status"]) : "";
+            if (st == "connecting") _nativeStatus.Text = "GitHub sunucusuna bağlanılıyor...";
+            else if (st == "checking") _nativeStatus.Text = "Oyun dosyaları kontrol ediliyor...";
+            else if (st == "extracting")
+            {
+                long d = payload.ContainsKey("done") ? Convert.ToInt64(payload["done"]) : 0;
+                long t = payload.ContainsKey("total") ? Convert.ToInt64(payload["total"]) : 0;
+                _nativeBar.Value = t > 0 ? (int)Math.Max(0, Math.Min(1000, d * 1000 / t)) : 100;
+                _nativeStatus.Text = "Dosyalar çıkarılıyor...";
+            }
+            else if (st == "downloading")
+            {
+                long d = payload.ContainsKey("done") ? Convert.ToInt64(payload["done"]) : 0;
+                long t = payload.ContainsKey("total") ? Convert.ToInt64(payload["total"]) : 0;
+                _nativeBar.Value = t > 0 ? (int)Math.Max(0, Math.Min(1000, d * 1000 / t)) : 0;
+                double mbD = d / 1048576.0, mbT = t / 1048576.0;
+                _nativeStatus.Text = t > 0 ? string.Format("İndiriliyor... {0:0.0} / {1:0.0} MB", mbD, mbT) : "İndiriliyor...";
+            }
+            else if (st == "done")
+            {
+                _nativeBar.Value = 1000;
+                _nativeStatus.Text = "Kurulum tamamlandı!";
+            }
+            else if (st == "error")
+            {
+                _nativeInstallBtn.Enabled = true;
+                _nativeInstallBtn.Text = "TEKRAR DENE";
+                _nativeBrowseBtn.Enabled = true;
+                string det = payload.ContainsKey("detail") ? Convert.ToString(payload["detail"]) : "Bağlantı veya izin hatası.";
+                _nativeStatus.Text = "Hata: " + det;
             }
         }
 
         void PostState(Dictionary<string, object> payload)
         {
-            if (!_wvReady || IsDisposed) return;
-            string json = _json.Serialize(payload);
-            Action send = delegate
+            if (IsDisposed) return;
+            Action apply = delegate
             {
                 try
                 {
-                    if (!IsDisposed && _wv != null && !_wv.IsDisposed && _wv.CoreWebView2 != null)
-                        _wv.CoreWebView2.PostWebMessageAsJson(json);
+                    UpdateFallbackState(payload);
+                    if (_wvReady && !IsDisposed && _wv != null && !_wv.IsDisposed && _wv.CoreWebView2 != null)
+                        _wv.CoreWebView2.PostWebMessageAsJson(_json.Serialize(payload));
                 }
                 catch { }
             };
@@ -218,13 +335,13 @@ namespace BlupBlupSetup
             {
                 try
                 {
-                    if (!IsDisposed && IsHandleCreated) BeginInvoke(send);
+                    if (!IsDisposed && IsHandleCreated) BeginInvoke(apply);
                 }
                 catch { }
             }
             else
             {
-                send();
+                apply();
             }
         }
 
@@ -280,6 +397,11 @@ namespace BlupBlupSetup
         async void BeginInstall(string targetDir, bool desktopShortcut, bool launchAfter)
         {
             _installing = true;
+            if (_usingFallback)
+            {
+                _nativeInstallBtn.Enabled = false;
+                _nativeBrowseBtn.Enabled = false;
+            }
             _cts = new CancellationTokenSource();
             try
             {

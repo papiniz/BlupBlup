@@ -4819,6 +4819,7 @@ struct DrillRound::State {
 
     void pvp_respawn_at(Vec3 pos, double yawRad)
     {
+        pos = safe_spawn_spot(pos);
         pvpDead = false;
         pvpRespawnSeconds = 0.0;
         pvpSpawnProtectRemaining = pvpSpawnProtectDuration;
@@ -4872,18 +4873,67 @@ struct DrillRound::State {
         if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z)) {
             return {0.0, 0.0, 0.0};
         }
-        const Vec3 probe{pos.x, pos.y + upProbe, pos.z};
-        if (const auto hit = collision.ray_hit(probe, {0.0, -1.0, 0.0}, upProbe + 14.0, 0.55)) {
-            pos.y = probe.y - *hit;
-            return pos;
+        const auto probe_down = [&](double up, double reach, Vec3& out) -> bool {
+            const Vec3 probe{pos.x, pos.y + up, pos.z};
+            if (const auto hit = collision.ray_hit(probe, {0.0, -1.0, 0.0}, reach, 0.55)) {
+                out = {pos.x, probe.y - *hit, pos.z};
+                return true;
+            }
+            for (const auto& c : botGround.crossings(probe, {0.0, -1.0, 0.0}, reach)) {
+                if (c.entering) {
+                    out = {pos.x, probe.y - c.distance, pos.z};
+                    return true;
+                }
+            }
+            return false;
+        };
+        Vec3 best{};
+        if (probe_down(upProbe, upProbe + 10.0, best)) {
+            if (!collision.overlaps_capsule(best + Vec3{0.0, 0.92, 0.0}, 0.36, 0.42)) {
+                return best;
+            }
+            Vec3 higher{};
+            if (probe_down(upProbe + 3.6, upProbe + 13.6, higher) &&
+                !collision.overlaps_capsule(higher + Vec3{0.0, 0.92, 0.0}, 0.36, 0.42)) {
+                return higher;
+            }
+            return best;
         }
-        for (const auto& c : botGround.crossings(probe, {0.0, -1.0, 0.0}, upProbe + 14.0)) {
-            if (c.entering) {
-                pos.y = probe.y - c.distance;
-                return pos;
+        Vec3 fallback{};
+        if (probe_down(upProbe + 4.5, upProbe + 16.0, fallback)) {
+            return fallback;
+        }
+        return pos;
+    }
+
+    Vec3 snap_plant_ground(Vec3 pos) const
+    {
+        if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z)) {
+            return {0.0, 0.0, 0.0};
+        }
+        const Vec3 probe{pos.x, pos.y + 0.90, pos.z};
+        if (const auto hit = collision.ray_hit(probe, {0.0, -1.0, 0.0}, 1.65, 0.55)) {
+            const double y = probe.y - *hit;
+            if (y >= pos.y - 0.65 && y <= pos.y + 0.55) {
+                return {pos.x, y, pos.z};
             }
         }
         return pos;
+    }
+
+    Vec3 safe_spawn_spot(Vec3 pos) const
+    {
+        Vec3 p = snap_cs_ground(pos, 2.8);
+        if (!collision.overlaps_capsule(p + Vec3{0.0, 0.94, 0.0}, 0.36, 0.44)) {
+            return p;
+        }
+        for (int step = 1; step <= 20; ++step) {
+            const Vec3 lifted{p.x, p.y + static_cast<double>(step) * 0.25, p.z};
+            if (!collision.overlaps_capsule(lifted + Vec3{0.0, 0.94, 0.0}, 0.36, 0.44)) {
+                return snap_cs_ground(lifted, 1.2);
+            }
+        }
+        return find_clear_bot_spot(pos, 0);
     }
 
     Vec3 find_clear_bot_spot(Vec3 anchor, int slot) const
@@ -5885,7 +5935,7 @@ struct DrillRound::State {
                         botMatchStatus.spikeTimerRemaining = botMatchCfg.spikeFuseSeconds;
                         botMatchStatus.carrierBotId = 0;
                         botMatchStatus.planterBotId = 0;
-                        botMatchStatus.spikePos = snap_cs_ground(bot.view.position, 1.5);
+                        botMatchStatus.spikePos = snap_plant_ground(bot.view.position);
                         bot.view.crouch = 0.0;
                     }
                 }
@@ -6020,7 +6070,7 @@ struct DrillRound::State {
             plantingThisTick = true;
             botMatchStatus.planting = true;
             botMatchStatus.planterBotId = 1u;
-            botMatchStatus.spikePos = snap_cs_ground(player.position, 1.5);
+            botMatchStatus.spikePos = snap_plant_ground(player.position);
             botMatchStatus.plantProgress += tick_seconds / std::max(0.5, botMatchCfg.plantDuration);
             if (botMatchStatus.plantProgress >= 1.0) {
                 botMatchStatus.plantProgress = 0.0;
@@ -6030,7 +6080,7 @@ struct DrillRound::State {
                 botMatchStatus.spikeTimerRemaining = botMatchCfg.spikeFuseSeconds;
                 botMatchStatus.carrierBotId = 0;
                 botMatchStatus.planterBotId = 0;
-                botMatchStatus.spikePos = snap_cs_ground(player.position, 1.5);
+                botMatchStatus.spikePos = snap_plant_ground(player.position);
             }
         }
         if (!plantingThisTick && botMatchStatus.planting) {
