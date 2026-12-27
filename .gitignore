@@ -53,3 +53,5 @@ Desktop.ini
 /test-data/
 /cloudflare/node_modules/
 /cloudflare/.wrangler/
+/setup-native/sdk/
+/setup-native/out/

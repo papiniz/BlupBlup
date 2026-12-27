@@ -830,6 +830,7 @@ app.commandLine.appendSwitch("gpu-program-cache-size-kb", String(128 * 1024));
 // Keep the UI animations even when Windows "Animation effects" is off: the game hides
 // its end-of-round verdict splash with an animation, and the theme's motion needs it.
 app.commandLine.appendSwitch("force-prefers-no-reduced-motion");
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
 let meta = {};
 let mainWindow = null;
@@ -1327,6 +1328,15 @@ async function handle(req, res) {
     res.writeHead(200, { "Content-Type": "text/javascript", "Content-Length": body.length, "Cache-Control": "no-cache" });
     res.end(req.method === "HEAD" ? undefined : body);
     return;
+  }
+  if (requested === "/__blup/valorant.ttf" || requested === "/__blup/sitelogo.png") {
+    const asset = path.join(__dirname, "build", path.basename(requested));
+    if (isFile(asset)) {
+      const body = fs.readFileSync(asset);
+      res.writeHead(200, { "Content-Type": MIME[path.extname(asset)] || "application/octet-stream", "Content-Length": body.length, "Cache-Control": "public, max-age=3600" });
+      res.end(req.method === "HEAD" ? undefined : body);
+      return;
+    }
   }
   const mod = resolveModPath(requested); // path-guard-v1
   if (mod && isFile(mod)) {
@@ -2298,15 +2308,19 @@ app.whenReady().then(async () => {
       fetchImpl: testServer ? (url, init) => globalThis.fetch(String(url).replace("https://github.com", testServer), init) : globalThis.fetch });
     contentRootOverrides = gameFilesWindow?.roots || null;
   }
+  const oceanSplash = require("./ocean-splash").showOceanSplash(BrowserWindow);
   const skinProgress = require("./skin-progress.js").create(BrowserWindow);
   try {
+    oceanSplash.setStage("Kaplamalar ve dosyalar hazırlanıyor…");
     prepareLobbyScripts(await require("./custom-skins.js").prepare(app, skinProgress.update, skinProgress.signal));
   } finally {
     skinProgress.finish();
   }
   try {
+    oceanSplash.setStage("Oyun sunucusu başlatılıyor…");
     await startServer();
   } catch (err) {
+    oceanSplash.close();
     const msg = err && err.code === "EADDRINUSE"
       ? `Port ${PORT} is already in use by another program.\n\nClose it (for example a running aim_offline.py) and start AimTrainer again, or start it on another port with --port=<number> (for example --port=8001). Settings and training history are saved per port, and Discord sign-in for the Community Workshop only works on the usual port.`
       : err && err.code === "EACCES"
@@ -2318,7 +2332,10 @@ app.whenReady().then(async () => {
     return;
   }
   registerSkinLibrary();
+  oceanSplash.setStage("Arayüz açılıyor…");
   mainWindow = createWindow(ORIGIN + START_PATH);
+  mainWindow.once("show", () => oceanSplash.close());
+  setTimeout(() => oceanSplash.close(), 6000);
   skinProgress.close();
   gameFilesWindow.close();
   // In-app updater (from 1.3.0): checks GitHub releases in the installed app only.

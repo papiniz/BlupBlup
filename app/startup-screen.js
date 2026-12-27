@@ -25,9 +25,18 @@
 
   const style = document.createElement("style");
   style.textContent = `
-.es-startup{position:fixed;inset:0;z-index:2147483000;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#072844 0%,#051b2f 48%,#03101d 100%);color:var(--es-text,#f0f9ff);font-family:var(--es-head,"Segoe UI Variable Display","Segoe UI",sans-serif);transition:opacity .45s ease,clip-path .48s cubic-bezier(.4,0,.2,1);clip-path:circle(140% at 50% 50%);cursor:progress}
+@font-face{font-family:"Valorant";src:url("/__blup/valorant.ttf") format("truetype");font-display:block}
+.es-startup{position:fixed;inset:0;z-index:2147483000;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 28%,#0b3b62 0%,#051b30 52%,#020c18 100%);color:var(--es-text,#f0f9ff);font-family:var(--es-head,"Segoe UI Variable Display","Segoe UI",sans-serif);transition:opacity .48s ease,clip-path .54s cubic-bezier(.4,0,.2,1);clip-path:circle(145% at 50% 50%);cursor:progress}
 .es-startup *{box-sizing:border-box}
 .es-startup.is-done{opacity:0;clip-path:circle(0% at 50% 50%);pointer-events:none}
+.su-orb-wrap{position:relative;width:132px;height:132px;display:flex;align-items:center;justify-content:center;margin-bottom:4px;animation:su-bob 5s ease-in-out infinite}
+.su-orb-glow{position:absolute;inset:12px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,0.45) 0%,transparent 72%);filter:blur(10px)}
+.su-orb{position:relative;width:124px;height:124px;border-radius:50%;overflow:hidden;-webkit-mask-image:radial-gradient(circle,#000 47%,transparent 71%);mask-image:radial-gradient(circle,#000 47%,transparent 71%)}
+.su-orb img{width:100%;height:100%;object-fit:cover;transform:scale(1.42)}
+@keyframes su-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.su-brand{font-family:"Valorant","Segoe UI",sans-serif;font-size:48px;letter-spacing:.09em;color:#f8fcff;text-shadow:0 8px 32px rgba(56,189,248,0.42)}
+.su-track{width:240px;height:4px;border-radius:999px;background:rgba(125,211,252,0.16);overflow:hidden;position:relative;margin-top:4px}
+.su-track i{position:absolute;top:0;bottom:0;left:0;width:25%;border-radius:999px;background:linear-gradient(90deg,#0284c7,#38bdf8,#7dd3fc);transition:width .25s ease}
 /* drill-launch-screen-v1: hand over to the drill's loading screen in the very frame it first draws */
 body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
 .es-startup .su-corner{position:absolute;left:56px;top:40px;z-index:6;display:flex;align-items:center;gap:10px;font-size:12px;font-weight:700;letter-spacing:.15em}
@@ -171,24 +180,34 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
   } else {
     root.innerHTML =
       '<canvas id="su-ocean" style="position:absolute;inset:0;width:100%;height:100%;z-index:0"></canvas>' +
-      '<div style="position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center">' +
-      '<svg width="64" height="64" viewBox="0 0 36 36"><circle cx="14" cy="22" r="9.5" fill="#38bdf8"/><circle cx="25" cy="11.5" r="6" fill="#7dd3fc"/></svg>' +
-      '<div style="font-size:38px;font-weight:900;letter-spacing:.12em;color:#fff;text-shadow:0 8px 30px rgba(14,165,233,0.45)">BLUPBLUP</div>' +
-      '<div class="su-lock-step" style="color:#a5cbe2;font-size:13px;letter-spacing:.08em;text-transform:uppercase"></div>' +
+      '<div style="position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center">' +
+      '<div class="su-orb-wrap"><div class="su-orb-glow"></div><div class="su-orb"><img src="/__blup/sitelogo.png" alt="BlupBlup"></div></div>' +
+      '<div class="su-brand">BLUPBLUP</div>' +
+      '<div class="su-lock-step" style="color:#9cc7e2;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase"></div>' +
+      '<div class="su-track"><i id="su-bar"></i></div>' +
       '</div>';
     const cv = root.querySelector("#su-ocean");
     const cx = cv.getContext("2d");
+    const bs = Array.from({ length: 34 }, (_, i) => ({ x: Math.random(), y: Math.random(), r: 1.2 + (i % 5) * 0.9, s: 0.00018 + (i % 6) * 0.00006, p: Math.random() * 6.28, a: 0.14 + (i % 4) * 0.07 }));
     const d = Math.min(devicePixelRatio || 1, 2);
     const W = innerWidth, H = innerHeight;
     cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0);
     let ang = 0;
     every(20, () => {
-      ang += 0.03;
+      ang += 0.028;
       cx.clearRect(0, 0, W, H);
-      for (const [yb, amp, fr, sp, col] of [[H*0.76, 18, 0.006, 1, "rgba(14,116,180,0.22)"], [H*0.84, 22, 0.008, -1.2, "rgba(56,189,248,0.16)"]]) {
+      for (const [yb, amp, fr, sp, col] of [[H*0.76, 16, 0.0055, 0.85, "rgba(14,116,180,0.22)"], [H*0.84, 20, 0.0075, -1.05, "rgba(56,189,248,0.16)"]]) {
         cx.beginPath(); cx.moveTo(0, H);
         for (let x = 0; x <= W + 24; x += 24) cx.lineTo(x, yb + Math.sin(x * fr + ang * sp) * amp);
         cx.lineTo(W, H); cx.closePath(); cx.fillStyle = col; cx.fill();
+      }
+      for (const b of bs) {
+        b.y -= b.s * 16;
+        if (b.y < -0.05) { b.y = 1.05; b.x = Math.random(); }
+        cx.beginPath();
+        cx.arc(b.x * W + Math.sin(ang * 0.7 + b.p) * 9, b.y * H, b.r, 0, 6.28);
+        cx.fillStyle = "rgba(186,230,253," + b.a + ")";
+        cx.fill();
       }
     });
   }
@@ -204,6 +223,9 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
   function show(n) {
     if (n <= step) return;
     step = n;
+    const pct = [25, 55, 82, 100][Math.min(n, 3)];
+    const bar = root.querySelector("#su-bar");
+    if (bar) bar.style.width = pct + "%";
     root.querySelector(".su-lock-step").textContent = `${TITLES[Math.min(n, 3)]} · ${Math.min(n + 1, 4)}/4`;
   }
   show(0);

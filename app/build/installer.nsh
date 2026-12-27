@@ -8,7 +8,7 @@
   !macro customInit
     ${If} ${Silent}
     ${AndIf} ${isUpdated}
-      Banner::show /set 76 "Updating openVaim to ${VERSION}..." "openVaim reopens by itself in about a minute. Please wait."
+      Banner::show /set 76 "Updating BlupBlup to ${VERSION}..." "BlupBlup reopens by itself in about a minute. Please wait."
     ${EndIf}
     ; update-locked-files-v1 (18 Dec 2026): electron-builder only closes openVaim.exe; a game engine left running
     ; keeps resources\native locked and the old uninstaller fails ("Failed to uninstall old application files: 2").
@@ -94,17 +94,17 @@
     ${If} ${Silent}
       Abort
     ${EndIf}
-    !insertmacro MUI_HEADER_TEXT "Uninstall openVaim" "Choose what to do with your saved settings."
+    !insertmacro MUI_HEADER_TEXT "Uninstall BlupBlup" "Choose what to do with your saved settings."
     nsDialogs::Create 1018
     Pop $0
     ${If} $0 == error
       Abort
     ${EndIf}
-    ${NSD_CreateLabel} 0 0 100% 35u "openVaim will be removed from this computer. You can keep your settings for the next time you install it, or remove your local data too."
+    ${NSD_CreateLabel} 0 0 100% 35u "BlupBlup will be removed from this computer. You can keep your settings for the next time you install it, or remove your local data too."
     Pop $0
     ${NSD_CreateRadioButton} 0 48u 100% 18u "Keep my settings and training data (recommended)"
     Pop $aimKeepRadio
-    ${NSD_CreateRadioButton} 0 75u 100% 18u "Delete my settings and all local openVaim data"
+    ${NSD_CreateRadioButton} 0 75u 100% 18u "Delete my settings and all local BlupBlup data"
     Pop $aimDeleteRadio
     ${If} $aimRemoveData == ${BST_CHECKED}
       ${NSD_Check} $aimDeleteRadio
