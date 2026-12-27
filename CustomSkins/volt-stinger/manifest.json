@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "volt-stinger",
+  "name": "Volt Stinger",
+  "weapon": "stinger",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#06b6d4",
+  "files": {
+    "viewmodel/volt-stinger.pack": {
+      "bytes": 2452754,
+      "sha256": "c6c757dcc2790db4abde2402d77d2956936edc1b6b3a163a26102741e1c136b3"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 18245,
+      "sha256": "387a129489582d678353ce52c45d1f606207c65e67edc7142fc441b72777484f"
+    }
+  }
+}

@@ -6,6 +6,8 @@
 
 #include "av/core/path_text.hpp"
 #include "av/core/json.hpp"
+#include "av/assets/pack.hpp"
+#include "av/assets/image.hpp"
 #include "av/core/custom_skins.hpp"
 #include "av/core/log.hpp"
 #include "player_data.hpp"
@@ -507,6 +509,35 @@ int studio_import(const std::filesystem::path& in, const std::filesystem::path& 
     return file && result.contains("drill") ? 0 : 1;
 }
 
+int pack_skin_dir(const std::filesystem::path& dir, const std::filesystem::path& out)
+{
+    try {
+        av::assets::Pack pack;
+        std::vector<std::filesystem::path> files;
+        for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+            if (entry.is_regular_file()) files.push_back(entry.path());
+        }
+        std::ranges::sort(files);
+        for (const auto& f : files) {
+            const auto name = "aim-viewmodel/" + f.filename().string();
+            auto bytes = av::assets::read_asset_bytes(f);
+            const auto ext = f.extension().string();
+            if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".webp") {
+                pack.images.push_back({name, av::assets::decode_image(
+                    bytes, name, av::assets::ImageUsage::color)});
+            } else {
+                pack.blobs.push_back({name, std::move(bytes)});
+            }
+        }
+        std::filesystem::create_directories(out.parent_path());
+        av::assets::write_pack(out, pack);
+        return 0;
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "pack_skin_dir failed: %s\n", error.what());
+        return 1;
+    }
+}
+
 std::filesystem::path g_crash_log_dir;
 
 LONG WINAPI blup_crash_filter(EXCEPTION_POINTERS* ep)
@@ -556,6 +587,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
             args(CommandLineToArgvW(GetCommandLineW(), &count), &LocalFree);
         if (args && count == 4 && std::wstring_view(args.get()[1]) == L"--studio-import") {
             return studio_import(args.get()[2], args.get()[3]);
+        }
+        if (args && count == 4 && std::wstring_view(args.get()[1]) == L"--pack-skin-dir") {
+            return pack_skin_dir(args.get()[2], args.get()[3]);
         }
     }
     std::filesystem::path root;

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "titan-ares",
+  "name": "Titan Ares",
+  "weapon": "ares",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#8b5cf6",
+  "files": {
+    "viewmodel/titan-ares.pack": {
+      "bytes": 2484338,
+      "sha256": "8fa6f0b10f8b124abf673b4b458f2f94b7da80f2be1c5b09eef654450cac248a"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 17242,
+      "sha256": "2a8e722c077039db6a4455d7497f1c38411a683c92ed54741f5d7f8569bdcaa6"
+    }
+  }
+}

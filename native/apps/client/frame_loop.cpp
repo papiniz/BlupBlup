@@ -509,21 +509,48 @@ nlohmann::json run(const Options& options, const Settings& settings,
         default: return {1.0f, 0.0f, q, 1.0f};
         }
     };
+    struct SubclassCtx {
+        Overlay* overlay = nullptr;
+        std::mutex chat_mutex;
+        std::vector<wchar_t> chat_chars;
+    };
+    auto subclass_ctx = std::make_unique<SubclassCtx>();
+    subclass_ctx->overlay = &overlay;
     struct OverlaySubclass {
-        HWND hwnd{};
+        HWND hwnd = nullptr;
         static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
-            if (auto* ov = reinterpret_cast<Overlay*>(data)) {
-                ov->enqueue_window_message(m, static_cast<std::uintptr_t>(wp), static_cast<std::intptr_t>(lp));
+            if (auto* ctx = reinterpret_cast<SubclassCtx*>(data)) {
+                if (ctx->overlay) {
+                    ctx->overlay->enqueue_window_message(m, static_cast<std::uintptr_t>(wp), static_cast<std::intptr_t>(lp));
+                }
+                if (m == WM_CHAR) {
+                    std::scoped_lock lk(ctx->chat_mutex);
+                    ctx->chat_chars.push_back(static_cast<wchar_t>(wp));
+                    if (ctx->chat_chars.size() > 256) ctx->chat_chars.erase(ctx->chat_chars.begin());
+                }
             }
             return DefSubclassProc(w, m, wp, lp);
         }
-        OverlaySubclass(HWND w, Overlay* ov) : hwnd(w) {
-            if (hwnd) SetWindowSubclass(hwnd, proc, 1, reinterpret_cast<DWORD_PTR>(ov));
+        OverlaySubclass(HWND w, SubclassCtx* ctx) : hwnd(w) {
+            if (hwnd) SetWindowSubclass(hwnd, proc, 1, reinterpret_cast<DWORD_PTR>(ctx));
         }
         ~OverlaySubclass() {
             if (hwnd) RemoveWindowSubclass(hwnd, proc, 1);
         }
-    } overlay_subclass(window.handle(), &overlay);
+    } overlay_subclass(window.handle(), subclass_ctx.get());
+    struct LocalChatMsg {
+        std::string sender;
+        std::string text;
+        bool is_self = false;
+        bool is_system = false;
+        double created_s = 0.0;
+    };
+    bool chat_open = false;
+    std::string chat_draft;
+    std::deque<LocalChatMsg> chat_messages;
+    std::deque<double> chat_send_timestamps;
+    double chat_muted_until_s = 0.0;
+    double chat_server_mute_until_s = 0.0;
     bool sandbox_modded_round = false;
     KeybindRuntime cheat_kb_runtime;
     CheatSettings::ResolvedBinds resolved_binds{};
@@ -754,7 +781,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
     std::optional<IsoArenaVfx> iso_arena; // iso-arena-native-v1
     std::optional<AgentSmoke> agent_smoke; // agent-smoke-v1
     wall_spray::Renderer wall_spray_renderer(av::executable_folder()); // wall-spray-v1
-    std::unordered_map<std::string, int> storage_weapon_finishes;
     double hurt_prev_health = -1.0;
     double hurt_prev_armor = -1.0;
     std::uint64_t hurt_prev_hits = 0;
@@ -762,128 +788,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
     int spectator_index = 0;
     bool spectator_cycle_was_down = false;
     bool spray_key_was_down = false;
-
-    const auto resolve_weapon_tint = [&](std::string_view weapon_id,
-                                         const CheatSettings& cfg) -> std::array<float, 4> {
-        if (cfg.weapon_skin_custom) {
-            return {cfg.weapon_skin_color[0], cfg.weapon_skin_color[1], cfg.weapon_skin_color[2],
-                    std::max(0.75f, cfg.weapon_skin_color[3])};
-        }
-        int finish = cfg.weapon_skin_finish;
-        if (finish <= 0 && !weapon_id.empty()) {
-            if (const auto it = storage_weapon_finishes.find(std::string(weapon_id));
-                it != storage_weapon_finishes.end()) {
-                finish = it->second;
-            }
-        }
-        switch (finish) {
-        case 1: return {0.12f, 0.84f, 1.00f, 0.90f}; // BlupBlup Cyan
-        case 2: return {1.00f, 0.78f, 0.20f, 0.92f}; // Royal Gold
-        case 3: return {0.96f, 0.16f, 0.28f, 0.92f}; // Crimson Ruby
-        case 4: return {0.66f, 0.30f, 0.98f, 0.92f}; // Plasma Violet
-        case 5: return {0.14f, 0.90f, 0.50f, 0.90f}; // Emerald Jade
-        case 6: return {1.00f, 0.50f, 0.74f, 0.88f}; // Rose Quartz
-        case 7: {
-            const auto c = sample_rainbow(cfg.rainbow_speed, 0.1f);
-            return {c[0], c[1], c[2], 0.90f};
-        }
-        default: return {0.f, 0.f, 0.f, 0.f};
-        }
-    };
-
-    const auto append_custom_agent_shapes = [&](int model_id, const glm::vec3& feet_f,
-                                                float body_yaw, float scale, float crouch,
-                                                bool is_ally, bool hide_head,
-                                                std::vector<av::sim::HitShape>& shapes,
-                                                std::vector<std::optional<av::sim::Vec3>>& colors) {
-        if (model_id <= 0) return;
-        const double cy = std::cos(double(body_yaw));
-        const double sy = std::sin(double(body_yaw));
-        const glm::dmat3 orient(glm::dvec3{cy, 0.0, -sy},
-                                glm::dvec3{0.0, 1.0, 0.0},
-                                glm::dvec3{sy, 0.0, cy});
-        const double s = double(scale);
-        const double hscale = s * (1.0 - 0.34 * double(std::clamp(crouch, 0.f, 1.f)));
-        const av::sim::Vec3 base{feet_f.x, feet_f.y, feet_f.z};
-        const auto add_box = [&](double lx, double ly, double lz,
-                                 double hx, double hy, double hz,
-                                 av::sim::Vec3 col) {
-            av::sim::HitShape sh{};
-            sh.kind = av::sim::HitShapeKind::box;
-            sh.zone = av::sim::HitZone::body;
-            sh.center = base + orient * av::sim::Vec3{lx * s, ly * hscale, lz * s};
-            sh.halfExtents = {hx * s, hy * hscale, hz * s};
-            sh.orientation = orient;
-            shapes.push_back(sh);
-            colors.push_back(col);
-        };
-        const auto add_ball = [&](double lx, double ly, double lz, double rad, av::sim::Vec3 col) {
-            av::sim::HitShape sh{};
-            sh.kind = av::sim::HitShapeKind::sphere;
-            sh.zone = av::sim::HitZone::body;
-            sh.center = base + orient * av::sim::Vec3{lx * s, ly * hscale, lz * s};
-            sh.radius = rad * s;
-            sh.orientation = orient;
-            shapes.push_back(sh);
-            colors.push_back(col);
-        };
-
-        if (model_id == 1) {
-            // Recep Ivedik: iconic orange tee + open black vest + hairy forearms + thick unibrow + beard
-            const av::sim::Vec3 orange{0.96, 0.44, 0.05};
-            const av::sim::Vec3 vest{0.08, 0.08, 0.09};
-            const av::sim::Vec3 skin{0.78, 0.56, 0.42};
-            const av::sim::Vec3 hair{0.07, 0.05, 0.04};
-            add_box(0.0, 1.12, 0.01, 0.21, 0.26, 0.145, orange);       // Orange tee chest/belly
-            add_box(-0.15, 1.13, 0.02, 0.075, 0.255, 0.155, vest);     // Left vest panel
-            add_box(0.15, 1.13, 0.02, 0.075, 0.255, 0.155, vest);      // Right vest panel
-            add_box(0.0, 1.14, -0.04, 0.20, 0.245, 0.11, vest);        // Vest back
-            add_box(0.0, 1.24, 0.152, 0.07, 0.08, 0.015, hair);        // Chest hair
-            add_box(-0.27, 1.18, 0.0, 0.06, 0.16, 0.065, skin);        // Left arm
-            add_box(0.27, 1.18, 0.0, 0.06, 0.16, 0.065, skin);         // Right arm
-            if (!hide_head) {
-                add_ball(0.0, 1.56, 0.01, 0.135, skin);                // Head
-                add_box(0.0, 1.66, 0.0, 0.125, 0.05, 0.12, hair);      // Hair cap
-                add_box(0.0, 1.60, 0.132, 0.11, 0.022, 0.022, hair);   // Famous thick unibrow!
-                add_box(0.0, 1.48, 0.105, 0.115, 0.065, 0.055, hair);  // Bushy beard
-                add_box(-0.045, 1.565, 0.132, 0.022, 0.016, 0.01, {0.98, 0.98, 0.98});
-                add_box(0.045, 1.565, 0.132, 0.022, 0.016, 0.01, {0.98, 0.98, 0.98});
-            }
-        } else if (model_id == 2) {
-            // Iron Man (Mark 85): Metallic crimson armor + gold trim + glowing cyan Arc Reactor & optics
-            const av::sim::Vec3 crimson{0.78, 0.07, 0.08};
-            const av::sim::Vec3 gold{0.96, 0.74, 0.14};
-            const av::sim::Vec3 reactor{0.25, 0.94, 1.00};
-            add_box(0.0, 1.14, 0.01, 0.215, 0.25, 0.15, crimson);      // Chestplate
-            add_box(0.0, 0.94, 0.01, 0.18, 0.10, 0.135, gold);         // Waist armor
-            add_box(-0.265, 1.29, 0.0, 0.085, 0.075, 0.085, crimson);  // Left pauldron
-            add_box(0.265, 1.29, 0.0, 0.085, 0.075, 0.085, crimson);   // Right pauldron
-            add_box(-0.27, 1.10, 0.01, 0.055, 0.12, 0.06, gold);       // Left bicep/gauntlet
-            add_box(0.27, 1.10, 0.01, 0.055, 0.12, 0.06, gold);        // Right bicep/gauntlet
-            add_ball(0.0, 1.22, 0.155, 0.056, reactor);                // Arc Reactor!
-            if (!hide_head) {
-                add_box(0.0, 1.56, 0.0, 0.118, 0.13, 0.125, crimson);  // Helmet
-                add_box(0.0, 1.56, 0.115, 0.092, 0.105, 0.025, gold);  // Gold faceplate
-                add_box(-0.042, 1.58, 0.138, 0.026, 0.011, 0.012, reactor);
-                add_box(0.042, 1.58, 0.138, 0.026, 0.011, 0.012, reactor);
-            }
-        } else if (model_id == 3) {
-            // Cyber Knight: Obsidian tactical plates + neon cyan / crimson visor & spine core
-            const av::sim::Vec3 dark{0.10, 0.12, 0.16};
-            const av::sim::Vec3 neon = is_ally ? av::sim::Vec3{0.14, 0.88, 1.00}
-                                               : av::sim::Vec3{0.98, 0.20, 0.34};
-            add_box(0.0, 1.13, 0.01, 0.21, 0.25, 0.148, dark);
-            add_box(0.0, 1.18, 0.152, 0.035, 0.14, 0.015, neon);
-            add_box(-0.255, 1.28, 0.0, 0.075, 0.065, 0.085, dark);
-            add_box(0.255, 1.28, 0.0, 0.075, 0.065, 0.085, dark);
-            add_box(-0.26, 1.32, 0.0, 0.06, 0.018, 0.065, neon);
-            add_box(0.26, 1.32, 0.0, 0.06, 0.018, 0.065, neon);
-            if (!hide_head) {
-                add_box(0.0, 1.56, 0.0, 0.12, 0.13, 0.125, dark);
-                add_box(0.0, 1.58, 0.125, 0.102, 0.026, 0.022, neon);  // Glowing tactical visor
-            }
-        }
-    };
     std::optional<KillBanner> kill_banner;
     const CollectionCatalog catalog = CollectionCatalog::load(av::executable_folder() / "data");
     std::optional<IngameHud> ingame_hud;
@@ -2450,17 +2354,10 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     host_minimap.centered = d["minimapCentered"].get<bool>();
             }
         }
-        storage_weapon_finishes.clear();
-        if (storage.is_object()) {
-            for (const auto& [k, v] : storage.items()) {
-                if (!k.starts_with("es-") || !k.ends_with("-finish") || k.size() <= 10) continue;
-                const auto wid = k.substr(3, k.size() - 10);
-                int val = 0;
-                if (v.is_number_integer()) val = v.get<int>();
-                else if (v.is_string()) {
-                    try { val = std::stoi(v.get<std::string>()); } catch (...) { val = 0; }
-                }
-                if (val > 0) storage_weapon_finishes[wid] = val;
+        if (storage.is_object() && storage.contains("es-wall-spray") && storage["es-wall-spray"].is_string()) {
+            const auto sid = storage["es-wall-spray"].get<std::string>();
+            if (!sid.empty()) {
+                cheat_store.mutate([&](CheatSettings& s) { s.wall_spray_id = sid; });
             }
         }
     };
@@ -3081,6 +2978,24 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 }
                 idm_peers = std::move(next_peers);
             }
+            return MenuAction::none;
+        }
+        if (type == "chat-msg") {
+            const std::string sender = message->value("sender", std::string("Player"));
+            const std::string text = message->value("text", std::string{});
+            const bool is_self = message->value("self", false);
+            if (!text.empty() && !is_self) {
+                const double now_s = static_cast<double>(av::monotonic_ns()) / 1e9;
+                chat_messages.push_back({sender, text, false, false, now_s});
+                while (chat_messages.size() > 24) chat_messages.pop_front();
+            }
+            return MenuAction::none;
+        }
+        if (type == "chat-muted") {
+            const double rem_s = std::max(1.0, message->value("muteRemainingMs", 30000.0) / 1000.0);
+            const double now_s = static_cast<double>(av::monotonic_ns()) / 1e9;
+            chat_server_mute_until_s = std::max(chat_server_mute_until_s, now_s + rem_s);
+            chat_muted_until_s = std::max(chat_muted_until_s, chat_server_mute_until_s);
             return MenuAction::none;
         }
         if (type == "quit-round") {
@@ -3723,7 +3638,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 previous_frame_time = av::monotonic_ns();
             }
 
-            const bool bind_input = allow_hotkeys && !cheat_cfg.menu_open && !buy_open;
+            const bool bind_input = allow_hotkeys && !cheat_cfg.menu_open && !buy_open && !chat_open;
             CheatSettings updated_cfg = cheat_cfg;
             resolved_binds.aim = cheat_kb_runtime.process_feature(cheat_cfg.kb_aim, updated_cfg.aim_enabled, bind_input);
             resolved_binds.trigger = cheat_kb_runtime.process_feature(cheat_cfg.kb_trigger, updated_cfg.trigger_enabled, bind_input);
@@ -3733,7 +3648,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
             resolved_binds.third_person = cheat_kb_runtime.process_feature(cheat_cfg.kb_third_person, updated_cfg.third_person, bind_input);
             bool speed_on = cheat_cfg.speed_multiplier > 1.01f;
             resolved_binds.speed = cheat_kb_runtime.process_feature(cheat_cfg.kb_speed, speed_on, bind_input);
-            resolved_binds.fly = cheat_kb_runtime.process_feature(cheat_cfg.kb_fly, updated_cfg.fly_enabled, bind_input);
             resolved_binds.fake_duck = cheat_kb_runtime.process_feature(cheat_cfg.kb_fake_duck, updated_cfg.fake_duck, bind_input);
             resolved_binds.slow_walk = cheat_kb_runtime.process_feature(cheat_cfg.kb_slow_walk, updated_cfg.slow_walk, bind_input);
             resolved_binds.defuse = cheat_kb_runtime.held(cheat_cfg.kb_defuse.vk, bind_input);
@@ -3744,7 +3658,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 updated_cfg.esp_enabled != cheat_cfg.esp_enabled ||
                 updated_cfg.chams_enabled != cheat_cfg.chams_enabled ||
                 updated_cfg.third_person != cheat_cfg.third_person ||
-                updated_cfg.fly_enabled != cheat_cfg.fly_enabled ||
                 updated_cfg.fake_duck != cheat_cfg.fake_duck ||
                 updated_cfg.slow_walk != cheat_cfg.slow_walk) {
                 cheat_store.mutate([&](CheatSettings& s) {
@@ -3754,7 +3667,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     s.esp_enabled = updated_cfg.esp_enabled;
                     s.chams_enabled = updated_cfg.chams_enabled;
                     s.third_person = updated_cfg.third_person;
-                    s.fly_enabled = updated_cfg.fly_enabled;
                     s.fake_duck = updated_cfg.fake_duck;
                     s.slow_walk = updated_cfg.slow_walk;
                 });
@@ -4205,20 +4117,106 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 });
             const bool custom_spray_down = (menus && !options.play_test &&
                 menus->screen() == Screen::playing && window.focused()) &&
-                !cheat_cfg.menu_open && !buy_open &&
+                !cheat_cfg.menu_open && !buy_open && !chat_open &&
                 cheat_cfg.kb_spray.vk > 0 && av::physical_key_down(cheat_cfg.kb_spray.vk);
             const bool custom_spray_edge = custom_spray_down && !spray_key_was_down;
             spray_key_was_down = custom_spray_down;
             if (drill && !shop_had_input && !buy_open && !options.play_test && !drill->playback() &&
                 !drill->result().complete && (host_spray || custom_spray_edge)) {
                 wall_spray_renderer.press(drill->collision(), drill->camera(settings.fov_16_9, drill->alpha()),
-                                          0, audio ? &audio->mixer : nullptr, cheat_cfg.wall_spray_style);
+                                          0, audio ? &audio->mixer : nullptr, cheat_cfg.wall_spray_id);
+            }
+        }
+        // In-game chat toggle, UTF-8 capture, rate limit (3 msg / 5s -> 30s mute) & auto-clear TTL (35s)
+        {
+            const double now_s = static_cast<double>(av::monotonic_ns()) / 1e9;
+            std::vector<wchar_t> typed;
+            {
+                std::scoped_lock lk(subclass_ctx->chat_mutex);
+                typed.swap(subclass_ctx->chat_chars);
+            }
+            const int chat_vk = (cheat_cfg.kb_chat.vk > 0 && cheat_cfg.kb_chat.vk < 255)
+                ? cheat_cfg.kb_chat.vk : VK_RETURN;
+            const bool chat_allowed = window.focused() && !options.script && !options.play_test &&
+                !options.switch_test && !(drill && drill->playback()) && !cheat_cfg.menu_open && !buy_open;
+            if (!chat_open && chat_allowed && cheat_kb_runtime.pressed_edge(chat_vk, true)) {
+                chat_open = true;
+                chat_draft.clear();
+            } else if (chat_open) {
+                if (!chat_allowed) {
+                    chat_open = false;
+                    chat_draft.clear();
+                } else {
+                    for (wchar_t ch : typed) {
+                        if (ch == L'\r' || ch == L'\n') {
+                            while (!chat_draft.empty() && chat_draft.back() == ' ') chat_draft.pop_back();
+                            if (!chat_draft.empty()) {
+                                while (!chat_send_timestamps.empty() && now_s - chat_send_timestamps.front() > 5.0) {
+                                    chat_send_timestamps.pop_front();
+                                }
+                                const double active_mute = std::max(chat_muted_until_s, chat_server_mute_until_s);
+                                if (now_s < active_mute) {
+                                    chat_messages.push_back({"SYSTEM",
+                                        std::format("Muted for {:.0f}s (spam protection)", std::ceil(active_mute - now_s)),
+                                        false, true, now_s});
+                                } else if (chat_send_timestamps.size() >= 3) {
+                                    chat_muted_until_s = now_s + 30.0;
+                                    chat_send_timestamps.clear();
+                                    chat_messages.push_back({"SYSTEM", "Spam detected: muted for 30s.", false, true, now_s});
+                                } else {
+                                    chat_send_timestamps.push_back(now_s);
+                                    const std::string sender = !mp_bridge.config_snapshot().player_name.empty()
+                                        ? mp_bridge.config_snapshot().player_name : std::string("YOU");
+                                    chat_messages.push_back({sender, chat_draft, true, false, now_s});
+                                    if (mp_session.connected()) {
+                                        mp_session.send_chat(chat_draft);
+                                    }
+                                    if (blup_active_mode == "infinite_dm" && host) {
+                                        host->send("idm-chat", {{"text", chat_draft}});
+                                    }
+                                }
+                                while (chat_messages.size() > 24) chat_messages.pop_front();
+                            }
+                            chat_draft.clear();
+                            chat_open = false;
+                            break;
+                        } else if (ch == 0x1B) {
+                            chat_draft.clear();
+                            chat_open = false;
+                            break;
+                        } else if (ch == 0x08) {
+                            while (!chat_draft.empty() && (static_cast<unsigned char>(chat_draft.back()) & 0xC0) == 0x80) {
+                                chat_draft.pop_back();
+                            }
+                            if (!chat_draft.empty()) chat_draft.pop_back();
+                        } else if (ch >= 0x20 && chat_draft.size() < 140) {
+                            char u8[8]{};
+                            const int n = WideCharToMultiByte(CP_UTF8, 0, &ch, 1, u8, sizeof(u8), nullptr, nullptr);
+                            if (n > 0 && chat_draft.size() + static_cast<std::size_t>(n) <= 140) {
+                                chat_draft.append(u8, static_cast<std::size_t>(n));
+                            }
+                        }
+                    }
+                    if (escape.count) {
+                        (void)escape.take();
+                        chat_draft.clear();
+                        chat_open = false;
+                    }
+                }
+            }
+            for (const auto& rm : mp_session.drain_remote_chat()) {
+                chat_messages.push_back({rm.sender, rm.text, false, false, now_s});
+                while (chat_messages.size() > 24) chat_messages.pop_front();
+            }
+            // Auto-clear messages older than 35 seconds so cache stays bounded
+            while (!chat_messages.empty() && now_s - chat_messages.front().created_s > 35.0) {
+                chat_messages.pop_front();
             }
         }
         frame.trace.record(FrameStep::apply_look);
         const av::InputSample empty;
         const bool first_game_input = std::exchange(first_game_frame, false);
-        const bool suppress_game_input = buy_open || cheat_cfg.menu_open || host_ready_shot ||
+        const bool suppress_game_input = buy_open || cheat_cfg.menu_open || chat_open || host_ready_shot ||
             (first_game_input && !options.play_test);
         // buy-release-v1: key releases still reach the round while the buy menu (or an overlay)
         // holds input, or a movement key let go there stays held and the player keeps walking.
@@ -4348,8 +4346,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
             }
             const double aa_sim_yaw = drill->round().player().view.yaw + static_cast<double>(aa_frame_rel_yaw_rad);
             std::optional<av::sim::Vec3> tp_aim_point_pre;
+            std::optional<av::sim::Vec3> tp_eye_pre;
             if (!drill->playback() && cheat_cfg.third_person && resolved_binds.third_person &&
-                cheat_cfg.tp_crosshair_fix && drill->camera_world()) {
+                drill->camera_world()) {
                 const double wfov = cheat_cfg.fov_override_enabled
                     ? static_cast<double>(cheat_cfg.fov_override) : settings.fov_16_9;
                 const auto cam_pre = drill->camera(wfov, drill->alpha());
@@ -4370,22 +4369,25 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 }
                 if (boom_len > .72) {
                     const av::sim::Vec3 tp_eye = eye_v + (boom / std::max(1e-4, glm::length(boom))) * boom_len;
-                    double best_t = 200.0;
-                    if (const auto wh = drill->camera_world()->first_sight_hit(tp_eye, fwd_v, 200.0)) {
-                        best_t = std::max(boom_len + 0.35, wh->distance);
-                    }
-                    av::sim::DrillBodies::Shapes tbuf{};
-                    for (const auto& bot : drill->bots()) {
-                        if (!bot.alive || !bot.visible || !bot.body) continue;
-                        const auto sp = drill->bodies().place(*bot.body, av::sim::bot_pose(bot), tbuf);
-                        for (const auto& sh : sp) {
-                            if (const auto bh = av::sim::ray_hit_shape(tp_eye, fwd_v, sh);
-                                bh && *bh > boom_len + 0.25 && *bh < best_t) {
-                                best_t = *bh;
+                    tp_eye_pre = tp_eye;
+                    if (cheat_cfg.tp_crosshair_fix) {
+                        double best_t = 200.0;
+                        if (const auto wh = drill->camera_world()->first_sight_hit(tp_eye, fwd_v, 200.0)) {
+                            best_t = std::max(boom_len + 0.35, wh->distance);
+                        }
+                        av::sim::DrillBodies::Shapes tbuf{};
+                        for (const auto& bot : drill->bots()) {
+                            if (!bot.alive || !bot.visible || !bot.body) continue;
+                            const auto sp = drill->bodies().place(*bot.body, av::sim::bot_pose(bot), tbuf);
+                            for (const auto& sh : sp) {
+                                if (const auto bh = av::sim::ray_hit_shape(tp_eye, fwd_v, sh);
+                                    bh && *bh > boom_len + 0.25 && *bh < best_t) {
+                                    best_t = *bh;
+                                }
                             }
                         }
+                        tp_aim_point_pre = tp_eye + fwd_v * best_t;
                     }
-                    tp_aim_point_pre = tp_eye + fwd_v * best_t;
                 }
             }
             const auto assist = (!drill->playback() && !suppress_game_input)
@@ -4394,14 +4396,17 @@ nlohmann::json run(const Options& options, const Settings& settings,
             drill->set_assist_input(assist);
             frame.esp.tp_aim_point = tp_aim_point_pre;
             if (!drill->playback()) {
+                const bool bm_dead_local = cheat_cfg.bm_enabled && (cheat_cfg.bm_mode == 0 || cheat_cfg.bm_mode == 3) &&
+                    drill->round().health() <= 0.0;
+                const bool local_dead_now = drill->round().pvp_dead() || bm_dead_local;
                 const av::sim::AimTargetQuery q{
                     assist.targetMode, assist.hitboxMode, assist.fovDegrees,
                     assist.visCheck, assist.autoWall, assist.minDamage,
                     assist.multipointHead, assist.baimLowHp, assist.baimHpThreshold,
-                    assist.pierceAllWalls};
-                if (assist.aimLock && !suppress_game_input) {
+                    assist.pierceAllWalls, tp_eye_pre};
+                if (!local_dead_now && assist.aimLock && !suppress_game_input) {
                     locked_target = drill->apply_aim_lock(q, cheat_cfg.aim_smooth, frame_dt);
-                } else if (assist.silentAim || assist.autoFire) {
+                } else if (!local_dead_now && (assist.silentAim || assist.autoFire)) {
                     locked_target = drill->query_best_target(q);
                 }
                 if (cheat_cfg.any_gameplay_mod() || mp_session.mode() != MpMode::offline) {
@@ -4986,12 +4991,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
                             agent.chams_occ_rgba = {occ_col[0], occ_col[1], occ_col[2], cheat_cfg.chams_occ_color[3]};
                         }
                         place_agent_head(agent, shapes, drill->bodies());
-                        if (cheat_cfg.custom_agent_model > 0 && cheat_cfg.custom_agent_on_bots && !agent.dead) {
-                            const bool ally = bot.id >= av::sim::kCsAllyIdBase && bot.id < av::sim::kCsAllyIdBase + 16;
-                            append_custom_agent_shapes(cheat_cfg.custom_agent_model, agent.position,
-                                                       agent.yaw, agent.scale, agent.crouch, ally, false,
-                                                       frame.shapes, frame.shape_colors);
-                        }
                         frame.agents.push_back(agent);
                         bot_ragdolls.shown(agent, ragdoll_frame);
                         continue;
@@ -5079,7 +5078,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
             add_bind("Triggerbot", cheat_cfg.trigger_enabled && resolved_binds.trigger, cheat_cfg.kb_trigger);
             add_bind("Spinbot / AA", cheat_cfg.aa_enabled && resolved_binds.aa, cheat_cfg.kb_aa);
             add_bind("Third Person", cheat_cfg.third_person && resolved_binds.third_person, cheat_cfg.kb_third_person);
-            add_bind("Fly / Noclip", cheat_cfg.fly_enabled && resolved_binds.fly, cheat_cfg.kb_fly);
             add_bind("Fake Duck", cheat_cfg.fake_duck && resolved_binds.fake_duck, cheat_cfg.kb_fake_duck);
             add_bind("Slow Walk", cheat_cfg.slow_walk && resolved_binds.slow_walk, cheat_cfg.kb_slow_walk);
             add_bind("Defuse Spike", frame.esp.bot_match.defusing, cheat_cfg.kb_defuse);
@@ -5121,7 +5119,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 }
                 // bot-tracking-nogun-v1 (DXHU7cEs.js __aimNoGun): no-gun tracking drills draw no gun.
                 if (drill->track_no_fire()) { frame.viewmodel.reset(); streaming_body = false; }
-                frame.weapon.weapon_tint = resolve_weapon_tint(drill->active_weapon(), cheat_cfg);
             }
             if (av::asset_trace::enabled() && drill) {
                 const auto agent = drill->round().ability_state().agent;
@@ -5487,6 +5484,11 @@ nlohmann::json run(const Options& options, const Settings& settings,
                         mh.site_a = bm.siteAPos;
                         mh.site_b = bm.siteBPos;
                         mh.site_c = bm.siteCPos;
+                        mh.roster = bm.roster;
+                        mh.round_history = bm.roundHistory;
+                        mh.kill_feed = bm.killFeed;
+                        mh.show_scoreboard = window.focused() && !cheat_cfg.menu_open && !buy_open &&
+                            av::physical_key_down(VK_TAB);
                         mh.buy_key = hud_keybind_label(menus->settings().binds, "buyMenu", "B");
                         if (const int dvk = cheat_store.snapshot().kb_defuse.vk; dvk > 0) {
                             char kbuf[32]{};
@@ -5506,6 +5508,24 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 }
             }
             frame.ingame_hud.web_minimap = host_minimap;
+        }
+        {
+            const double now_s = static_cast<double>(av::monotonic_ns()) / 1e9;
+            frame.ingame_hud.chat.open = chat_open;
+            frame.ingame_hud.chat.input = chat_draft;
+            const double active_mute = std::max(chat_muted_until_s, chat_server_mute_until_s);
+            if (now_s < active_mute) {
+                frame.ingame_hud.chat.mute_remaining = active_mute - now_s;
+                frame.ingame_hud.chat.mute_notice = std::format("CHAT MUTED ({:.0f}s SPAM COOLDOWN)",
+                                                                std::ceil(frame.ingame_hud.chat.mute_remaining));
+            }
+            for (const auto& cm : chat_messages) {
+                const double age = std::max(0.0, now_s - cm.created_s);
+                const float alpha = age <= 9.0 ? 1.f
+                    : static_cast<float>(std::clamp(1.0 - (age - 9.0) / 3.0, 0.0, 1.0));
+                if (!chat_open && alpha <= 0.01f) continue;
+                frame.ingame_hud.chat.messages.push_back({cm.sender, cm.text, cm.is_self, cm.is_system, alpha});
+            }
         }
         if (presentation && presentation->death_age) {
             const auto age = *presentation->death_age;
@@ -5862,11 +5882,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 }
             }
             if (!body.first_person || player_settings().first_person_legs) {
-                if (cheat_cfg.custom_agent_model > 0) {
-                    append_custom_agent_shapes(cheat_cfg.custom_agent_model, body.position, body.yaw,
-                                               body.scale, body.crouch, true, body.first_person,
-                                               frame.shapes, frame.shape_colors);
-                }
                 frame.agents.push_back(std::move(body));
             }
         }

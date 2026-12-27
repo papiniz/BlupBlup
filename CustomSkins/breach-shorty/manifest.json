@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "breach-shorty",
+  "name": "Breach Shorty",
+  "weapon": "shorty",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#f97316",
+  "files": {
+    "viewmodel/breach-shorty.pack": {
+      "bytes": 2135886,
+      "sha256": "e883397c8bbd75550e31295109fdc8431346eee2327c786f73e90aff9ee55804"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 14438,
+      "sha256": "4bd3263ac9ca8cf739ae2774b9122fc9da92510c1027ff2e8b95b91e6f9c9db9"
+    }
+  }
+}

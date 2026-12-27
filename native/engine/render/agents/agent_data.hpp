@@ -88,6 +88,7 @@ public:
                                                     bool crouched) const;
     [[nodiscard]] bool upper_joint(unsigned i) const { return i < equipment_start_ && accepts(Layer::upper, i); }
     [[nodiscard]] Mesh mesh(const std::filesystem::path& file) const;
+    [[nodiscard]] Mesh mesh_glb(const std::filesystem::path& file) const;
     [[nodiscard]] std::vector<std::uint16_t> self_body_indices(const Mesh&, bool waist_profile = false) const;
     [[nodiscard]] std::vector<Mesh> weapon(const std::filesystem::path& file) const;
     [[nodiscard]] std::vector<Mesh> weapon(const assets::Pack& pack, const std::string& stem) const;

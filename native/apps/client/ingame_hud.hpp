@@ -57,7 +57,10 @@ struct AbilitySlotHud {
     bool locked{}; // iso-duel-no-abilities-v1: cannot be cast now; drawn dimmed, no lit pips
 };
 
-enum class HudPortraitKind : std::uint8_t { none, jett, neon, chamber, kayo, bot, reyna, iso, raze, cypher, smonk };
+enum class HudPortraitKind : std::uint8_t {
+    none, jett, neon, chamber, kayo, bot, reyna, iso, raze, cypher, smonk,
+    soldier, michelle, xbot, robomech
+};
 
 struct HudPortrait {
     HudPortraitKind kind{HudPortraitKind::none};
@@ -75,6 +78,10 @@ struct HudPortrait {
     case av::sim::AgentId::raze: return HudPortraitKind::raze;
     case av::sim::AgentId::cypher: return HudPortraitKind::cypher;
     case av::sim::AgentId::smonk: return HudPortraitKind::smonk;
+    case av::sim::AgentId::soldier: return HudPortraitKind::soldier;
+    case av::sim::AgentId::michelle: return HudPortraitKind::michelle;
+    case av::sim::AgentId::xbot: return HudPortraitKind::xbot;
+    case av::sim::AgentId::robomech: return HudPortraitKind::robomech;
     case av::sim::AgentId::none: return HudPortraitKind::none;
     }
     return HudPortraitKind::none;
@@ -314,7 +321,27 @@ struct IngameHudData {
         int my_rank_tier{4};
         int peer_rank_tier{4};
         float rtt_ms{};
+        bool show_scoreboard{};
+        std::vector<av::sim::BotMatchParticipant> roster;
+        std::vector<av::sim::BotMatchRoundEntry> round_history;
+        std::vector<av::sim::BotMatchKillFeedEntry> kill_feed;
     };
+    struct ChatEntry {
+        std::string sender;
+        std::string text;
+        bool is_self{};
+        bool is_system{};
+        float alpha{1.f};
+    };
+    struct ChatState {
+        bool open{};
+        std::string input;
+        std::string mute_notice;
+        double mute_remaining{};
+        std::vector<ChatEntry> messages;
+    };
+    ChatState chat;
+
     WebMinimap web_minimap;
     std::optional<WebChips> web_chips; // Drills only.
     MatchHud match;                  // Bot Match / 5v5 / FFA / Multiplayer HUD.
@@ -478,6 +505,8 @@ private:
     std::array<Sprite, 8> minimap_faces_;
     Sprite weapon_ornament_;
     std::unordered_map<std::string, Sprite> weapon_icons_;
+    std::unordered_map<std::string, Sprite> agent_faces_;
+    [[nodiscard]] const Sprite* face_for_look(std::string_view look) const;
     // charge_segs_[count - 1][idx] for count in 1..4.
     std::array<std::array<Sprite, 4>, 4> charge_segs_;
     // Indexed by [agent: 0=jett, 1=neon, 2=chamber, 3=reyna, 4=iso, 5=raze, 6=cypher][slot: 0=C, 1=Q, 2=E, 3=X].

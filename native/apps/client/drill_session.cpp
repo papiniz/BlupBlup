@@ -1968,6 +1968,10 @@ std::optional<av::sim::AimTargetResult> DrillSession::apply_aim_lock(
     const av::sim::AimTargetQuery& query, float smooth, double dt_seconds)
 {
     if (playback_ || result().complete || result().playerDied) return std::nullopt;
+    const auto bm = round_.bot_match_status();
+    if (round_.pvp_dead() || (bm.active && (bm.mode == 0 || bm.mode == 3) && round_.health() <= 0.0)) {
+        return std::nullopt;
+    }
     const auto target = round_.best_aim_target(query, {view_.yaw * radians, view_.pitch * radians});
     if (!target) return std::nullopt;
     const double target_yaw = target->yawRad / radians;

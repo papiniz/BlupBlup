@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "striker-bulldog",
+  "name": "Striker Bulldog",
+  "weapon": "bulldog",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#3b82f6",
+  "files": {
+    "viewmodel/striker-bulldog.pack": {
+      "bytes": 2477458,
+      "sha256": "d8c6577e72e2c24fbb900415888cd0dcdbb322b471327dc6308c84110809d6dc"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 15773,
+      "sha256": "7cd14426b8cbb69f1278bcae99ac36505a6eeb896d9519af16df36bee7d15313"
+    }
+  }
+}

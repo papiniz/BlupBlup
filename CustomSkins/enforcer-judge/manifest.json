@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "enforcer-judge",
+  "name": "Enforcer Judge",
+  "weapon": "judge",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#ef4444",
+  "files": {
+    "viewmodel/enforcer-judge.pack": {
+      "bytes": 2484698,
+      "sha256": "3572066a5dcc5c3f04da16d1247941d1e285cabc40de5d13c716cc0ef8bfbe7e"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 14134,
+      "sha256": "df27691a2d4412538ba5fe13c56fafda3ab29c0c2d898195419f659c857984a1"
+    }
+  }
+}

@@ -145,6 +145,7 @@ if(NOT AIMVAL_HEADLESS)
         engine/assets/src/image.cpp
         engine/assets/src/pack.cpp
         engine/assets/src/scene.cpp
+        engine/assets/src/skinned_gltf.cpp
     )
     target_include_directories(av_assets PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/rust/av_pack/include")
     target_include_directories(av_assets SYSTEM PRIVATE ${Stb_INCLUDE_DIR})

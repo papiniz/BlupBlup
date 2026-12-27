@@ -35,6 +35,7 @@ enum class PktType : std::uint8_t {
     pong = 6,
     kill_notify = 7,
     bye = 8,
+    chat = 9,
 };
 
 #pragma pack(push, 1)
@@ -113,6 +114,13 @@ struct PktKillNotify {
 struct PktBye {
     PktHeader hdr{kMagic, kProtoVersion, PktType::bye, 0};
 };
+
+struct PktChat {
+    PktHeader hdr{kMagic, kProtoVersion, PktType::chat, 0};
+    std::uint32_t msg_id = 0;
+    char sender[24]{};
+    char text[160]{};
+};
 #pragma pack(pop)
 
 std::uint64_t now_us() noexcept
@@ -176,6 +184,7 @@ struct MpSession::Impl {
     std::uint32_t send_seq = 0;
     std::uint32_t shot_id_gen = 0;
     std::uint32_t kill_event_gen = 0;
+    std::uint32_t chat_msg_gen = 0;
     std::uint64_t remote_shot_serial = 0;
 
     std::uint64_t last_recv_us = 0;
@@ -202,12 +211,16 @@ struct MpSession::Impl {
     // Retransmit queues (redundancy against UDP packet drops)
     struct ReliableShot { PktShot pkt; int remaining_sends = 3; };
     struct ReliableKill { PktKillNotify pkt; int remaining_sends = 4; };
+    struct ReliableChat { PktChat pkt; int remaining_sends = 3; };
     std::vector<ReliableShot> out_shots;
     std::vector<ReliableKill> out_kills;
+    std::vector<ReliableChat> out_chats;
 
     std::deque<std::uint32_t> seen_shot_ids;
     std::deque<std::uint32_t> seen_kill_ids;
+    std::deque<std::uint32_t> seen_chat_ids;
     std::vector<MpRemoteShotEvent> incoming_shots;
+    std::vector<MpChatMessage> incoming_chats;
 
     bool dedup(std::deque<std::uint32_t>& ring, std::uint32_t id)
     {
@@ -234,9 +247,12 @@ struct MpSession::Impl {
         prev_remote.reset();
         out_shots.clear();
         out_kills.clear();
+        out_chats.clear();
         seen_shot_ids.clear();
         seen_kill_ids.clear();
+        seen_chat_ids.clear();
         incoming_shots.clear();
+        incoming_chats.clear();
         send_seq = 0;
         last_remote_seq = 0;
         recv_packets_win = 0;
@@ -571,6 +587,18 @@ void MpSession::step(double dt_seconds, const MpLocalState& local,
                 const float sample_ms = static_cast<float>(t_us - p.send_us) / 1000.0f;
                 rtt_ms_ = (rtt_ms_ <= 0.01f) ? sample_ms : (rtt_ms_ * 0.7f + sample_ms * 0.3f);
             }
+        } else if (hdr.type == PktType::chat && n >= static_cast<int>(sizeof(PktChat))) {
+            PktChat p{};
+            std::memcpy(&p, rx.data(), sizeof(p));
+            if (impl_->dedup(impl_->seen_chat_ids, p.msg_id)) {
+                MpChatMessage msg;
+                msg.sender = read_str(p.sender, sizeof(p.sender));
+                if (msg.sender.empty()) msg.sender = peer_name_.empty() ? "Peer" : peer_name_;
+                msg.text = read_str(p.text, sizeof(p.text));
+                if (!msg.text.empty()) {
+                    impl_->incoming_chats.push_back(std::move(msg));
+                }
+            }
         } else if (hdr.type == PktType::bye) {
             impl_->curr_remote.reset();
             impl_->prev_remote.reset();
@@ -710,6 +738,14 @@ void MpSession::step(double dt_seconds, const MpLocalState& local,
     }
     std::erase_if(impl_->out_kills, [](const Impl::ReliableKill& r) { return r.remaining_sends <= 0; });
 
+    for (auto& rc : impl_->out_chats) {
+        if (rc.remaining_sends > 0) {
+            impl_->send_pkt(rc.pkt);
+            --rc.remaining_sends;
+        }
+    }
+    std::erase_if(impl_->out_chats, [](const Impl::ReliableChat& r) { return r.remaining_sends <= 0; });
+
     // 5. Periodic RTT ping (4 Hz)
     if (t_us - impl_->last_ping_us >= 250'000ULL) {
         impl_->last_ping_us = t_us;
@@ -764,6 +800,24 @@ std::vector<MpRemoteShotEvent> MpSession::drain_remote_shots()
     if (!impl_) return {};
     auto out = std::move(impl_->incoming_shots);
     impl_->incoming_shots.clear();
+    return out;
+}
+
+void MpSession::send_chat(const std::string& text)
+{
+    if (!impl_ || mode_ != MpMode::connected || text.empty()) return;
+    PktChat pkt{};
+    pkt.msg_id = ++impl_->chat_msg_gen;
+    copy_str(pkt.sender, sizeof(pkt.sender), impl_->local_name);
+    copy_str(pkt.text, sizeof(pkt.text), text);
+    impl_->out_chats.push_back({pkt, 3});
+}
+
+std::vector<MpChatMessage> MpSession::drain_remote_chat()
+{
+    if (!impl_) return {};
+    auto out = std::move(impl_->incoming_chats);
+    impl_->incoming_chats.clear();
     return out;
 }
 

@@ -372,18 +372,15 @@ struct DrillAssistInput {
     bool noRecoil = false;
     bool noSpread = false;
     bool infiniteAmmo = false;
+    bool forceLimitedAmmo = false;
     bool instantEquip = false;
     bool triggerbot = false;
     bool triggerHeadOnly = false;
     bool bhop = false;
     int autoStrafe = 0; // 0 = off, 1 = directional, 2 = rage
     double speedMultiplier = 1.0;
-    double gravityMultiplier = 1.0;
     bool noHitSlow = false;
     bool noLandSlow = false;
-    bool airJump = false;
-    bool fly = false;
-    bool noclip = false;
     bool fakeDuck = false;
     bool slowWalk = false;
     double slowWalkSpeed = 0.45;
@@ -404,10 +401,8 @@ struct DrillAssistInput {
     bool unlimitedAbilities = false;
     bool freezeBots = false;
     bool noEnemyFire = false;
-    double jumpBoost = 1.0;
     bool fastStop = false;
     bool omniSprint = false;
-    bool wallClimb = false;
     bool pauseTimer = false;
     bool defuseHeld = false;
 };
@@ -445,6 +440,43 @@ struct BotMatchConfig {
     int roundsToWin = 5;       // 5v5 / Spike match win target
 };
 
+struct BotMatchParticipant {
+    std::uint32_t id = 0;      // 0 = local player
+    std::string name;
+    std::string look{"jett"};
+    std::string weapon{"vandal"};
+    int team = 0;              // 0 = Defenders/Allies, 1 = Attackers/Enemies
+    bool alive = true;
+    bool isLocal = false;
+    int kills = 0;
+    int deaths = 0;
+    int assists = 0;
+    int health = 100;
+    int armor = 50;
+    int ultPoints = 3;
+    int ultMax = 7;
+    int credits = 3900;
+    int pingMs = 18;
+};
+
+struct BotMatchRoundEntry {
+    int roundNumber = 1;
+    int winner = 0; // 1 = Ally win, 2 = Enemy win
+    int reason = 0; // 0 = Elimination, 1 = Spike Detonated, 2 = Spike Defused
+};
+
+struct BotMatchKillFeedEntry {
+    std::string killerName;
+    std::string killerLook{"jett"};
+    int killerTeam = 0;
+    std::string victimName;
+    std::string victimLook{"reyna"};
+    int victimTeam = 1;
+    std::string weaponId{"vandal"};
+    bool headshot = false;
+    double seconds = 0.0;
+};
+
 struct BotMatchStatus {
     bool active = false;
     int mode = 0;
@@ -466,6 +498,8 @@ struct BotMatchStatus {
     bool matchOver = false;
     int matchWinner = 0; // 0 = ongoing, 1 = Player/CT, 2 = Bots/T
     int playerDeaths = 0;
+    int playerKills = 0;
+    int playerAssists = 0;
     Vec3 spikePos{};
     double carrierYaw = 0.0;
     double spikeTimerRemaining = 0.0;
@@ -479,6 +513,9 @@ struct BotMatchStatus {
     Vec3 siteBPos{};
     Vec3 siteCPos{};
     bool hasSiteC = false;
+    std::vector<BotMatchParticipant> roster;
+    std::vector<BotMatchRoundEntry> roundHistory;
+    std::vector<BotMatchKillFeedEntry> killFeed;
 };
 
 struct NetworkPeerSnapshot {
@@ -530,6 +567,7 @@ struct AimTargetQuery {
     bool baimLowHp = false;
     double baimHpThreshold = 50.0;
     bool pierceAllWalls = false;
+    std::optional<Vec3> cameraOrigin;
 };
 
 struct AimTargetResult {

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "arc-bandit",
+  "name": "Arc Bandit",
+  "weapon": "bandit",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#eab308",
+  "files": {
+    "viewmodel/arc-bandit.pack": {
+      "bytes": 2344665,
+      "sha256": "2885888c6a6811e501504399ec322562e10664373406ad92175e5e923abdb00c"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 21675,
+      "sha256": "8d85ead85715193fdd2603e248a5e96b984b663c506106ffe9d7f72a5f078437"
+    }
+  }
+}

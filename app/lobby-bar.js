@@ -357,6 +357,7 @@
       mpBtn.addEventListener("click", () => window.dispatchEvent(new CustomEvent("blup-open-mp")));
       bar.prepend(mpBtn);
     }
+    try { window.__blupMountClientPill?.(); } catch {}
 
     // quick-start-removed-v1 (user, 14 Nov 2026): no Quick start button in the top bar.
     if (false && quickStart) {

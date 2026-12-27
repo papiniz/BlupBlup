@@ -1,4 +1,5 @@
 #include "agent_data.hpp"
+#include "av/assets/scene.hpp"
 #include "av/core/file_layers.hpp"
 #include "av/core/stock_guns.hpp"
 
@@ -6,6 +7,7 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -1776,6 +1778,424 @@ std::string_view resolve_skin_pack(const std::set<std::string, std::less<>>& ava
         }
     }
     return resolve_weapon_pack(available, weapon, stock_weapon);
+}
+
+namespace {
+
+std::string normalize_joint_key(std::string_view raw)
+{
+    std::string s;
+    s.reserve(raw.size());
+    for (unsigned char c : raw) s.push_back(static_cast<char>(std::tolower(c)));
+    if (s.starts_with("mixamorig:")) s.erase(0, 10);
+    return s;
+}
+
+std::array<std::uint8_t, 4> sample_texture_bilinear(const assets::Texture& tex, float u, float v)
+{
+    if (tex.mips.empty() || tex.format != assets::TextureFormat::rgba8) {
+        return {255, 255, 255, 255};
+    }
+    const auto& mip = tex.mips.front();
+    if (!mip.width || !mip.height || mip.bytes.size() < std::size_t(mip.width) * mip.height * 4) {
+        return {255, 255, 255, 255};
+    }
+    const float fx = std::clamp(u, 0.f, 1.f) * static_cast<float>(mip.width - 1);
+    const float fy = std::clamp(v, 0.f, 1.f) * static_cast<float>(mip.height - 1);
+    const unsigned x0 = static_cast<unsigned>(fx);
+    const unsigned y0 = static_cast<unsigned>(fy);
+    const unsigned x1 = std::min(x0 + 1, mip.width - 1);
+    const unsigned y1 = std::min(y0 + 1, mip.height - 1);
+    const float tx = fx - static_cast<float>(x0);
+    const float ty = fy - static_cast<float>(y0);
+    const auto at = [&](unsigned x, unsigned y, int c) -> float {
+        return static_cast<float>(mip.bytes[(std::size_t(y) * mip.width + x) * 4 + c]);
+    };
+    std::array<std::uint8_t, 4> out{};
+    for (int c = 0; c < 4; ++c) {
+        const float top = std::lerp(at(x0, y0, c), at(x1, y0, c), tx);
+        const float bot = std::lerp(at(x0, y1, c), at(x1, y1, c), tx);
+        out[c] = static_cast<std::uint8_t>(std::clamp(std::lround(std::lerp(top, bot, ty)), 0L, 255L));
+    }
+    return out;
+}
+
+std::uint8_t linear_to_srgb_byte(float c)
+{
+    c = std::clamp(c, 0.f, 1.f);
+    const float s = c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.f / 2.4f) - 0.055f;
+    return static_cast<std::uint8_t>(std::clamp(std::lround(s * 255.f), 0L, 255L));
+}
+
+glm::quat rotation_between(glm::vec3 from, glm::vec3 to)
+{
+    const float lf = glm::length(from), lt = glm::length(to);
+    if (lf < 1e-5f || lt < 1e-5f) return glm::quat(1.f, 0.f, 0.f, 0.f);
+    from /= lf;
+    to /= lt;
+    const float d = glm::clamp(glm::dot(from, to), -1.f, 1.f);
+    if (d > 0.9999f) return glm::quat(1.f, 0.f, 0.f, 0.f);
+    if (d < -0.9999f) {
+        glm::vec3 ortho = glm::cross(glm::vec3(1, 0, 0), from);
+        if (glm::length(ortho) < 1e-3f) ortho = glm::cross(glm::vec3(0, 1, 0), from);
+        return glm::angleAxis(std::numbers::pi_v<float>, glm::normalize(ortho));
+    }
+    const glm::vec3 c = glm::cross(from, to);
+    return glm::normalize(glm::quat(1.f + d, c.x, c.y, c.z));
+}
+
+} // namespace
+
+Mesh Rig::mesh_glb(const std::filesystem::path& file) const
+{
+    const auto src = assets::load_skinned_glb(file);
+    require(!src.vertices.empty() && !src.indices.empty(), "Custom GLB agent has no triangles");
+    require(src.vertices.size() <= 65535, "Custom GLB agent exceeds 16-bit vertex limit");
+    require(!inverse_bind_.empty(), "Agent base rig has no inverse bind pose");
+
+    const auto ue_find = [&](std::string_view target) -> int {
+        const auto it = std::ranges::find(names_, target);
+        return it == names_.end() ? -1 : static_cast<int>(it - names_.begin());
+    };
+    const auto find_knee = [&](int hip, int foot) -> int {
+        if (hip < 0 || foot < 0) return -1;
+        for (int cur = parents_[foot]; cur >= 0; cur = parents_[cur]) {
+            if (parents_[cur] == hip) return cur;
+        }
+        return -1;
+    };
+    const auto find_child = [&](int parent_bone) -> int {
+        if (parent_bone < 0) return -1;
+        for (int i = 0; i < static_cast<int>(parents_.size()); ++i) {
+            if (parents_[i] == parent_bone) return i;
+        }
+        return -1;
+    };
+
+    const int ue_pelvis = ue_find("Pelvis");
+    const int ue_spine1 = ue_find("Spine1");
+    const int ue_spine2 = ue_find("Spine2");
+    const int ue_spine3 = ue_find("Spine3");
+    const int ue_spine4 = ue_find("Spine4");
+    const int ue_neck = ue_find("Neck");
+    const int ue_head = ue_find("Head");
+    const int ue_l_clav = ue_find("L_Clavicle");
+    const int ue_l_sh = ue_find("L_Shoulder");
+    const int ue_l_elb = ue_find("L_Elbow");
+    const int ue_l_hand = ue_find("L_Hand");
+    const int ue_r_clav = ue_find("R_Clavicle");
+    const int ue_r_sh = ue_find("R_Shoulder");
+    const int ue_r_elb = ue_find("R_Elbow");
+    const int ue_r_hand = ue_find("R_Hand");
+    const int ue_l_hip = ue_find("L_Hip");
+    const int ue_l_foot = ue_find("L_Foot");
+    const int ue_l_knee = find_knee(ue_l_hip, ue_l_foot);
+    const int ue_l_toe = find_child(ue_l_foot);
+    const int ue_r_hip = ue_find("R_Hip");
+    const int ue_r_foot = ue_find("R_Foot");
+    const int ue_r_knee = find_knee(ue_r_hip, ue_r_foot);
+    const int ue_r_toe = find_child(ue_r_foot);
+
+    std::vector<glm::vec3> ue_pos(inverse_bind_.size());
+    for (std::size_t i = 0; i < inverse_bind_.size(); ++i) {
+        ue_pos[i] = glm::vec3(glm::inverse(inverse_bind_[i])[3]);
+    }
+
+    const int njoints = static_cast<int>(src.joints.size());
+    std::vector<int> glb_to_ue(njoints, -1);
+    std::vector<glm::vec3> glb_raw_pos(njoints);
+    for (int j = 0; j < njoints; ++j) {
+        const auto& w = src.joints[j].world;
+        glb_raw_pos[j] = glm::vec3(w[12], w[13], w[14]);
+        const auto key = normalize_joint_key(src.joints[j].name);
+        int mapped = -1;
+        if (key == "hips" || key == "pelvis" || key == "body") mapped = ue_pelvis;
+        else if (key == "spine" || key == "abdomen") mapped = ue_spine1;
+        else if (key == "spine1") mapped = ue_spine2;
+        else if (key == "spine2" || key == "torso" || key == "chest" || key == "upperchest")
+            mapped = ue_spine3 >= 0 ? ue_spine3 : (ue_spine4 >= 0 ? ue_spine4 : ue_spine2);
+        else if (key == "neck") mapped = ue_neck;
+        else if (key == "head" || key == "lefteye" || key == "righteye" || key == "headtop_end" || key == "head_end")
+            mapped = ue_head;
+        else if (key == "leftshoulder" || key == "shoulder.l") mapped = ue_l_clav >= 0 ? ue_l_clav : ue_l_sh;
+        else if (key == "rightshoulder" || key == "shoulder.r") mapped = ue_r_clav >= 0 ? ue_r_clav : ue_r_sh;
+        else if (key == "leftarm" || key == "upperarm.l" || key == "arm.l") mapped = ue_l_sh;
+        else if (key == "rightarm" || key == "upperarm.r" || key == "arm.r") mapped = ue_r_sh;
+        else if (key == "leftforearm" || key == "lowerarm.l") mapped = ue_l_elb;
+        else if (key == "rightforearm" || key == "lowerarm.r") mapped = ue_r_elb;
+        else if (key.starts_with("lefthand") || key.ends_with(".l") &&
+                 (key.starts_with("hand") || key.starts_with("palm") || key.starts_with("thumb") ||
+                  key.starts_with("index") || key.starts_with("middle") || key.starts_with("ring") ||
+                  key.starts_with("pinky")))
+            mapped = ue_l_hand;
+        else if (key.starts_with("righthand") || key.ends_with(".r") &&
+                 (key.starts_with("hand") || key.starts_with("palm") || key.starts_with("thumb") ||
+                  key.starts_with("index") || key.starts_with("middle") || key.starts_with("ring") ||
+                  key.starts_with("pinky")))
+            mapped = ue_r_hand;
+        else if (key == "leftupleg" || key == "upperleg.l" || key == "leg.l") mapped = ue_l_hip;
+        else if (key == "rightupleg" || key == "upperleg.r" || key == "leg.r") mapped = ue_r_hip;
+        else if (key == "leftleg" || key == "lowerleg.l" || key == "lowerleg.l_end")
+            mapped = ue_l_knee >= 0 ? ue_l_knee : ue_l_hip;
+        else if (key == "rightleg" || key == "lowerleg.r" || key == "lowerleg.r_end")
+            mapped = ue_r_knee >= 0 ? ue_r_knee : ue_r_hip;
+        else if (key == "leftfoot" || key == "foot.l" || key == "foot.l_end") mapped = ue_l_foot;
+        else if (key == "rightfoot" || key == "foot.r" || key == "foot.r_end") mapped = ue_r_foot;
+        else if (key.starts_with("lefttoe")) mapped = ue_l_toe >= 0 ? ue_l_toe : ue_l_foot;
+        else if (key.starts_with("righttoe")) mapped = ue_r_toe >= 0 ? ue_r_toe : ue_r_foot;
+        glb_to_ue[j] = mapped;
+    }
+    for (int j = 0; j < njoints; ++j) {
+        int cur = j;
+        while (cur >= 0 && glb_to_ue[cur] < 0) cur = src.joints[cur].parent;
+        glb_to_ue[j] = cur >= 0 ? glb_to_ue[cur] : std::max(0, ue_pelvis);
+    }
+
+    const auto find_glb_for_ue = [&](int target_ue) -> int {
+        if (target_ue < 0) return -1;
+        for (int j = 0; j < njoints; ++j) {
+            if (glb_to_ue[j] == target_ue) return j;
+        }
+        return -1;
+    };
+
+    float min_y = std::numeric_limits<float>::max();
+    float max_y = std::numeric_limits<float>::lowest();
+    for (const auto& v : src.vertices) {
+        min_y = std::min(min_y, v.position[1]);
+        max_y = std::max(max_y, v.position[1]);
+    }
+    const float height_g = std::max(0.01f, max_y - min_y);
+    const float target_h = ue_head >= 0 ? std::clamp(ue_pos[ue_head].z + 17.5f, 168.f, 182.f) : 176.f;
+    const float scale = target_h / height_g;
+
+    const int gl_l_sh = find_glb_for_ue(ue_l_sh);
+    const int gl_r_sh = find_glb_for_ue(ue_r_sh);
+    glm::vec3 lr_glb(1.f, 0.f, 0.f);
+    if (gl_l_sh >= 0 && gl_r_sh >= 0) {
+        glm::vec3 d = glb_raw_pos[gl_r_sh] - glb_raw_pos[gl_l_sh];
+        d.y = 0.f;
+        if (glm::length(d) > 1e-4f) lr_glb = glm::normalize(d);
+    }
+    const glm::vec3 up_glb(0.f, 1.f, 0.f);
+    const glm::vec3 fwd_glb = glm::normalize(glm::cross(up_glb, lr_glb));
+    const bool ue_left_is_pos_y = (ue_l_sh >= 0 && ue_r_sh >= 0)
+        ? (ue_pos[ue_l_sh].y >= ue_pos[ue_r_sh].y) : true;
+    const glm::vec3 y_axis_glb = ue_left_is_pos_y ? -lr_glb : lr_glb;
+    const bool flip_winding = !ue_left_is_pos_y;
+
+    const auto to_ue_vec = [&](const std::array<float, 3>& p) -> glm::vec3 {
+        const glm::vec3 v(p[0], p[1], p[2]);
+        return glm::vec3(glm::dot(v, fwd_glb), glm::dot(v, y_axis_glb), glm::dot(v, up_glb));
+    };
+    const auto to_ue_pos = [&](glm::vec3 p) -> glm::vec3 {
+        const glm::vec3 v = to_ue_vec({p.x, p.y, p.z}) * scale;
+        return glm::vec3(v.x, v.y, v.z - min_y * scale);
+    };
+
+    std::vector<glm::vec3> gp(njoints);
+    for (int j = 0; j < njoints; ++j) gp[j] = to_ue_pos(glb_raw_pos[j]);
+
+    // Center X/Y on UE Pelvis while keeping feet grounded at Z = 0.
+    const int gl_pelvis = find_glb_for_ue(ue_pelvis);
+    glm::vec2 xy_shift(0.f);
+    if (gl_pelvis >= 0 && ue_pelvis >= 0) {
+        xy_shift = glm::vec2(ue_pos[ue_pelvis].x - gp[gl_pelvis].x,
+                             ue_pos[ue_pelvis].y - gp[gl_pelvis].y);
+    }
+    for (int j = 0; j < njoints; ++j) {
+        gp[j].x += xy_shift.x;
+        gp[j].y += xy_shift.y;
+    }
+
+    // Align limb rest poses (T-pose -> UE Rig rest) hierarchically from shoulders & hips outward.
+    std::vector<std::vector<int>> children(njoints);
+    for (int j = 0; j < njoints; ++j) {
+        if (src.joints[j].parent >= 0 && src.joints[j].parent < njoints) {
+            children[src.joints[j].parent].push_back(j);
+        }
+    }
+    std::vector<glm::vec3> gp_aligned = gp;
+    std::vector<glm::quat> joint_rot(njoints, glm::quat(1.f, 0.f, 0.f, 0.f));
+
+    auto apply_subtree_rot = [&](auto& self, int node, glm::vec3 pivot, const glm::quat& dq) -> void {
+        gp_aligned[node] = pivot + dq * (gp_aligned[node] - pivot);
+        joint_rot[node] = glm::normalize(dq * joint_rot[node]);
+        for (int ch : children[node]) self(self, ch, pivot, dq);
+    };
+    const auto align_segment = [&](int ue_a, int ue_b) {
+        if (ue_a < 0 || ue_b < 0) return;
+        const int ja = find_glb_for_ue(ue_a);
+        const int jb = find_glb_for_ue(ue_b);
+        if (ja < 0 || jb < 0 || ja == jb) return;
+        const glm::vec3 cur_dir = gp_aligned[jb] - gp_aligned[ja];
+        const glm::vec3 dst_dir = ue_pos[ue_b] - ue_pos[ue_a];
+        const glm::quat dq = rotation_between(cur_dir, dst_dir);
+        apply_subtree_rot(apply_subtree_rot, ja, gp_aligned[ja], dq);
+    };
+    align_segment(ue_l_sh, ue_l_elb);
+    align_segment(ue_l_elb, ue_l_hand);
+    align_segment(ue_r_sh, ue_r_elb);
+    align_segment(ue_r_elb, ue_r_hand);
+    align_segment(ue_l_hip, ue_l_knee);
+    align_segment(ue_l_knee, ue_l_foot);
+    align_segment(ue_r_hip, ue_r_knee);
+    align_segment(ue_r_knee, ue_r_foot);
+
+    // Re-ground Z >= 0 cleanly after leg alignment.
+    float aligned_min_z = std::numeric_limits<float>::max();
+    std::vector<glm::vec3> out_pos(src.vertices.size());
+    std::vector<glm::vec3> out_nrm(src.vertices.size());
+    for (std::size_t vi = 0; vi < src.vertices.size(); ++vi) {
+        const auto& v = src.vertices[vi];
+        glm::vec3 p = to_ue_pos(glm::vec3(v.position[0], v.position[1], v.position[2]));
+        p.x += xy_shift.x;
+        p.y += xy_shift.y;
+        const glm::vec3 n = glm::normalize(to_ue_vec(v.normal));
+        glm::vec3 blended_p(0.f), blended_n(0.f);
+        float wsum = 0.f;
+        for (int k = 0; k < 4; ++k) {
+            const float wk = v.weights[k];
+            if (wk <= 0.f) continue;
+            const int j = std::clamp<int>(v.joints[k], 0, njoints - 1);
+            blended_p += wk * (gp_aligned[j] + joint_rot[j] * (p - gp[j]));
+            blended_n += wk * (joint_rot[j] * n);
+            wsum += wk;
+        }
+        if (wsum > 1e-6f) {
+            blended_p /= wsum;
+            const float nl = glm::length(blended_n);
+            blended_n = nl > 1e-6f ? blended_n / nl : n;
+        } else {
+            blended_p = p;
+            blended_n = n;
+        }
+        out_pos[vi] = blended_p;
+        out_nrm[vi] = blended_n;
+        aligned_min_z = std::min(aligned_min_z, blended_p.z);
+    }
+    const float z_ground = std::isfinite(aligned_min_z) ? -aligned_min_z : 0.f;
+
+    // Pack multi-material PBR textures into a clean clamped-UV horizontal atlas.
+    const std::size_t mat_count = std::max<std::size_t>(1, src.materials.size());
+    const unsigned tile = mat_count == 1 ? 1024u : 512u;
+    const unsigned atlas_w = static_cast<unsigned>(mat_count) * tile;
+    const unsigned atlas_h = tile;
+
+    auto make_tex = [&](bool srgb) {
+        assets::Texture t;
+        t.srgb = srgb;
+        t.format = assets::TextureFormat::rgba8;
+        t.mips.push_back({atlas_w, atlas_h, std::vector<std::uint8_t>(std::size_t(atlas_w) * atlas_h * 4, 255)});
+        return t;
+    };
+    Mesh result;
+    result.inverse_bind = inverse_bind_;
+    result.albedo = make_tex(true);
+    result.orm = make_tex(false);
+    result.normal = make_tex(false);
+
+    auto& alb_bytes = result.albedo.mips[0].bytes;
+    auto& orm_bytes = result.orm.mips[0].bytes;
+    auto& nrm_bytes = result.normal.mips[0].bytes;
+
+    for (std::size_t m = 0; m < mat_count; ++m) {
+        const assets::Material mat = m < src.materials.size() ? src.materials[m] : assets::Material{};
+        result.double_sided = result.double_sided || mat.double_sided;
+        const bool has_alb = mat.base_color_texture.texture < src.textures.size();
+        const bool has_mr = mat.metallic_roughness_texture.texture < src.textures.size();
+        const bool has_nrm = mat.normal_texture.texture < src.textures.size();
+        const std::array<std::uint8_t, 4> solid_alb{
+            linear_to_srgb_byte(mat.base_color[0]),
+            linear_to_srgb_byte(mat.base_color[1]),
+            linear_to_srgb_byte(mat.base_color[2]),
+            static_cast<std::uint8_t>(std::clamp(std::lround(mat.base_color[3] * 255.f), 0L, 255L)),
+        };
+        const std::uint8_t solid_rough = static_cast<std::uint8_t>(std::clamp(std::lround(mat.roughness * 255.f), 0L, 255L));
+        const std::uint8_t solid_metal = static_cast<std::uint8_t>(std::clamp(std::lround(mat.metallic * 255.f), 0L, 255L));
+
+        for (unsigned y = 0; y < atlas_h; ++y) {
+            const float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(atlas_h);
+            for (unsigned tx = 0; tx < tile; ++tx) {
+                const float u = (static_cast<float>(tx) + 0.5f) / static_cast<float>(tile);
+                const std::size_t dst_off = (std::size_t(y) * atlas_w + m * tile + tx) * 4;
+
+                if (has_alb) {
+                    const auto px = sample_texture_bilinear(src.textures[mat.base_color_texture.texture], u, v);
+                    alb_bytes[dst_off + 0] = static_cast<std::uint8_t>(std::clamp<int>(int(std::lround(px[0] * mat.base_color[0])), 0, 255));
+                    alb_bytes[dst_off + 1] = static_cast<std::uint8_t>(std::clamp<int>(int(std::lround(px[1] * mat.base_color[1])), 0, 255));
+                    alb_bytes[dst_off + 2] = static_cast<std::uint8_t>(std::clamp<int>(int(std::lround(px[2] * mat.base_color[2])), 0, 255));
+                    alb_bytes[dst_off + 3] = px[3];
+                } else {
+                    std::copy_n(solid_alb.data(), 4, &alb_bytes[dst_off]);
+                }
+
+                if (has_mr) {
+                    const auto px = sample_texture_bilinear(src.textures[mat.metallic_roughness_texture.texture], u, v);
+                    orm_bytes[dst_off + 0] = 255;
+                    orm_bytes[dst_off + 1] = static_cast<std::uint8_t>(std::clamp<int>(int(std::lround(px[1] * mat.roughness)), 0, 255));
+                    orm_bytes[dst_off + 2] = static_cast<std::uint8_t>(std::clamp<int>(int(std::lround(px[2] * mat.metallic)), 0, 255));
+                    orm_bytes[dst_off + 3] = 0;
+                } else {
+                    orm_bytes[dst_off + 0] = 255;
+                    orm_bytes[dst_off + 1] = solid_rough;
+                    orm_bytes[dst_off + 2] = solid_metal;
+                    orm_bytes[dst_off + 3] = 0;
+                }
+
+                if (has_nrm) {
+                    const auto px = sample_texture_bilinear(src.textures[mat.normal_texture.texture], u, v);
+                    std::copy_n(px.data(), 4, &nrm_bytes[dst_off]);
+                } else {
+                    nrm_bytes[dst_off + 0] = 128;
+                    nrm_bytes[dst_off + 1] = 128;
+                    nrm_bytes[dst_off + 2] = 255;
+                    nrm_bytes[dst_off + 3] = 255;
+                }
+            }
+        }
+    }
+
+    result.vertices.reserve(src.vertices.size());
+    for (std::size_t vi = 0; vi < src.vertices.size(); ++vi) {
+        const auto& sv = src.vertices[vi];
+        Vertex out;
+        out.position = out_pos[vi] + glm::vec3(0.f, 0.f, z_ground);
+        out.normal = out_nrm[vi];
+        const std::size_t m = sv.material < mat_count ? sv.material : 0;
+        const float u = std::clamp(sv.uv[0] - std::floor(sv.uv[0]), 0.002f, 0.998f);
+        const float v = std::clamp(sv.uv[1] - std::floor(sv.uv[1]), 0.002f, 0.998f);
+        out.uv = {(static_cast<float>(m) + u) / static_cast<float>(mat_count), v};
+        std::array<std::pair<int, float>, 4> merged{};
+        float sum = 0.f;
+        for (int k = 0; k < 4; ++k) {
+            const int ue_b = glb_to_ue[std::clamp<int>(sv.joints[k], 0, njoints - 1)];
+            merged[k] = {std::clamp(ue_b, 0, static_cast<int>(inverse_bind_.size() - 1)), sv.weights[k]};
+            sum += sv.weights[k];
+        }
+        if (sum <= 1e-6f) merged[0].second = sum = 1.f;
+        for (int k = 0; k < 4; ++k) {
+            out.joints[k] = static_cast<std::uint8_t>(merged[k].first);
+            out.weights[k] = merged[k].second / sum;
+        }
+        result.vertices.push_back(out);
+    }
+
+    result.indices.reserve(src.indices.size());
+    for (std::size_t t = 0; t + 2 < src.indices.size(); t += 3) {
+        const auto i0 = static_cast<std::uint16_t>(src.indices[t + 0]);
+        const auto i1 = static_cast<std::uint16_t>(src.indices[t + 1]);
+        const auto i2 = static_cast<std::uint16_t>(src.indices[t + 2]);
+        result.indices.push_back(i0);
+        if (flip_winding) {
+            result.indices.push_back(i2);
+            result.indices.push_back(i1);
+        } else {
+            result.indices.push_back(i1);
+            result.indices.push_back(i2);
+        }
+    }
+    return result;
 }
 
 }

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "horizon-marshal",
+  "name": "Horizon Marshal",
+  "weapon": "marshal",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#14b8a6",
+  "files": {
+    "viewmodel/horizon-marshal.pack": {
+      "bytes": 2502097,
+      "sha256": "5dcbfe5b8f7c22e46a077a8d4c38246c4b067e4224dcf418b72c2e75199e86db"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 11600,
+      "sha256": "6cd974a134108af4c8d377ce682bad5158ae441e36ee48dcc1466bd21660949f"
+    }
+  }
+}

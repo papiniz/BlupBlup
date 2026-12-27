@@ -230,6 +230,27 @@ struct DrillRound::State {
     std::array<int, 16> csPatrolTarget{};
     std::array<double, 16> csPatrolTimer{};
     std::array<bool, 16> csMidReached{};
+    std::array<int, 16> csBotStuckTicks{};
+    std::array<int, 16> csBotSteerSide{};
+    std::array<int, 16> csBotDetourTicks{};
+    std::array<int, 4> csAllyStuckTicks{};
+    std::array<int, 4> csAllySteerSide{};
+    std::array<int, 4> csAllyDetourTicks{};
+    int csPlayerKills = 0;
+    int csPlayerAssists = 0;
+    int csLastDamagerIdx = -1;
+    std::array<int, 16> csBotKills{};
+    std::array<int, 16> csBotDeaths{};
+    std::array<int, 16> csBotAssists{};
+    std::array<bool, 16> csBotCountedDead{};
+    std::array<bool, 16> csBotHitByPlayer{};
+    std::array<bool, 16> csBotLastHeadshot{};
+    std::array<int, 4> csAllyKills{};
+    std::array<int, 4> csAllyDeaths{};
+    std::array<int, 4> csAllyAssists{};
+    std::vector<BotMatchRoundEntry> csRoundHistory;
+    std::vector<BotMatchKillFeedEntry> csKillFeed;
+    double csKillFeedClock = 0.0;
     BotMapSites csSites{};
     bool csNavBuilt = false;
     std::optional<RouteGrid> csGrid{};
@@ -804,7 +825,7 @@ struct DrillRound::State {
         const bool kitEnabled = (ability.agent == AgentId::chamber
             || ability.agent == AgentId::reyna || ability.agent == AgentId::iso
             || ability.agent == AgentId::raze || ability.agent == AgentId::cypher) ? !melee : sceneOptIn;
-        ability.enabled = !noAgent && ability.agent != AgentId::smonk && abilityRules.enabled &&
+        ability.enabled = !noAgent && !is_no_kit_agent(ability.agent) && abilityRules.enabled &&
                           scene.abilities.value_or(true) && kitEnabled;
         ability.tailwindCharges = abilityRules.jett.tailwind.maxCharges;
         ability.updraftCharges = abilityRules.jett.updraft.maxCharges;
@@ -2020,6 +2041,9 @@ struct DrillRound::State {
         if (shot.hit) {
             ++result.enemyShotsHit;
             result.damageTaken += shot.damage;
+            if (is_cs_bot(shot.id)) {
+                csLastDamagerIdx = static_cast<int>(shot.id - kCsBotIdBase);
+            }
         }
         enemyShots.push_back(std::move(shot));
         if (health <= 0 && drill.doc.rules.playerDeath == "endRound") {
@@ -3655,13 +3679,18 @@ struct DrillRound::State {
                     push_body();
                 }
             }
+            const Vec3 camEye = query.cameraOrigin.value_or(eye);
             for (std::size_t ci = 0; ci < candCount; ++ci) {
                 const Vec3 pt = candidates[ci];
                 const Vec3 delta = pt - eye;
                 const double dist = glm::length(delta);
                 if (dist < 1e-5) continue;
                 const Vec3 dir = delta / dist;
-                const double cosAng = std::clamp(glm::dot(refDir, dir), -1.0, 1.0);
+                const Vec3 camDelta = pt - camEye;
+                const double camDist = glm::length(camDelta);
+                if (camDist < 1e-5) continue;
+                const Vec3 camDir = camDelta / camDist;
+                const double cosAng = std::clamp(glm::dot(refDir, camDir), -1.0, 1.0);
                 const double angDeg = std::acos(cosAng) * (180.0 / std::numbers::pi);
                 if (query.fovDegrees < 359.5 && angDeg > query.fovDegrees * 0.5) continue;
                 const bool vis = query.pierceAllWalls || projectiles.sight_clear(eye, pt);
@@ -3687,8 +3716,8 @@ struct DrillRound::State {
                     : query.targetMode == 2 ? totalHp : angDeg;
                 if (score < bestScore) {
                     bestScore = score;
-                    const double pitchRad = std::asin(std::clamp(dir.y, -1.0, 1.0));
-                    const double yawRad = std::atan2(-dir.x, -dir.z);
+                    const double pitchRad = std::asin(std::clamp(camDir.y, -1.0, 1.0));
+                    const double yawRad = std::atan2(-camDir.x, -camDir.z);
                     best = AimTargetResult{bot.view.id, pt, yawRad, pitchRad, angDeg, dist, vis};
                 }
                 break;
@@ -3742,16 +3771,20 @@ struct DrillRound::State {
         if (input.weaponSelect) {
             end_ability_weapon();
         }
+        const bool bmEliminated = botMatchCfg.enabled
+            && (botMatchCfg.mode == 0 || botMatchCfg.mode == 3) && health <= 0.0;
+        const bool localDead = (networkMode && pvpDead) || bmEliminated;
+
         AbilityInput actions;
-        actions.cPressed = input.ability1;
-        actions.qPressed = input.ability2;
-        actions.ePressed = input.ability3;
-        actions.xPressed = input.ultimate;
-        actions.alternatePressed = input.alternate;
-        actions.alternateHeld = input.alternate;
-        actions.glideHeld = input.glide;
-        actions.weaponKeyPressed = input.weaponSelect;
-        actions.fireHeld = input.fire;
+        actions.cPressed = !localDead && input.ability1;
+        actions.qPressed = !localDead && input.ability2;
+        actions.ePressed = !localDead && input.ability3;
+        actions.xPressed = !localDead && input.ultimate;
+        actions.alternatePressed = !localDead && input.alternate;
+        actions.alternateHeld = !localDead && input.alternate;
+        actions.glideHeld = !localDead && input.glide;
+        actions.weaponKeyPressed = !localDead && input.weaponSelect;
+        actions.fireHeld = !localDead && input.fire;
         const bool previousGrounded = player.grounded;
         // port: app/site/next/js/CnrSARj_.js (air-tracking-v2 jump pads) @91eb5be
         if (movable && player.grounded) {
@@ -3948,10 +3981,17 @@ struct DrillRound::State {
         if (abilityStep.blockJump) {
             move.jump = false;
         }
-        if (input.assist.bhop && input.jumpHeld && player.grounded && !abilityStep.blockJump) {
+        if (localDead) {
+            move.forward = 0.0;
+            move.strafe = 0.0;
+            move.jump = false;
+            move.crouch = false;
+            move.walk = false;
+        }
+        if (!localDead && input.assist.bhop && input.jumpHeld && player.grounded && !abilityStep.blockJump) {
             move.jump = true;
         }
-        if (input.assist.autoStrafe > 0 && !player.grounded && movable && !abilityStep.forceSlide) {
+        if (!localDead && input.assist.autoStrafe > 0 && !player.grounded && movable && !abilityStep.forceSlide) {
             const double vx = player.velocity.x;
             const double vz = player.velocity.z;
             const double hspeed = std::hypot(vx, vz);
@@ -3986,7 +4026,7 @@ struct DrillRound::State {
                 move.forward = -sn * wx - cs * wz;
             }
         }
-        if (input.assist.autoStop && input.assist.autoFire && weapon->canFire &&
+        if (!localDead && input.assist.autoStop && input.assist.autoFire && weapon->canFire &&
             gun.reloadEndTick == 0 && tick >= gun.equipReadyTick && !abilityStep.blockFire && !noGun()) {
             const AimTargetQuery q{input.assist.targetMode, input.assist.hitboxMode,
                                    input.assist.fovDegrees, input.assist.visCheck,
@@ -4017,14 +4057,9 @@ struct DrillRound::State {
         modifiers.speedMultiplier = std::max(1.0, input.assist.speedMultiplier);
         modifiers.noHitSlow = input.assist.noHitSlow;
         modifiers.noLandSlow = input.assist.noLandSlow;
-        modifiers.airJump = input.assist.airJump;
-        modifiers.fly = input.assist.fly;
-        modifiers.noclip = input.assist.noclip;
-        modifiers.jumpBoost = input.assist.jumpBoost;
         modifiers.fastStop = input.assist.fastStop;
         modifiers.omniSprint = input.assist.omniSprint;
-        modifiers.wallClimb = input.assist.wallClimb;
-        modifiers.gravityScale = abilityStep.gravityScale * std::clamp(input.assist.gravityMultiplier, 0.05, 3.0);
+        modifiers.gravityScale = abilityStep.gravityScale;
         if (abilityStep.runSpeedOverride > 0) {
             modifiers.weaponRunSpeed = abilityStep.runSpeedOverride;
         }
@@ -4038,9 +4073,6 @@ struct DrillRound::State {
         }
         modifiers.forceVelocity = abilityStep.forceSlide;
         modifiers.glide = abilityStep.glide;
-        if (input.assist.fly && input.jumpHeld) {
-            move.jump = true;
-        }
         // port: CnrSARj_.js:47 (bot-collision-v1) @91eb5be.
         blockers.clear();
         for (const auto& actor : actors) {
@@ -4323,17 +4355,20 @@ struct DrillRound::State {
 
         WeaponInput fire;
         fire.meleeSwingCount = input.meleeSwingCount;
-        fire.fire = input.fire && !abilityStep.blockFire && !(networkMode && pvpDead);
-        fire.reload = input.reload && !(networkMode && pvpDead);
-        fire.alternate = input.alternate && !abilityStep.blockFire && !abilityStep.blockAlternate
-            && !(networkMode && pvpDead);
-        fire.inspect = input.inspect && !abilityStep.blockFire;
-        fire.inspectHeld = input.inspectHeld;
-        fire.naruKami = input.naruKami;
-        fire.kuronamiMelee = input.kuronamiMelee;
+        fire.fire = !localDead && input.fire && !abilityStep.blockFire;
+        fire.reload = !localDead && input.reload;
+        fire.alternate = !localDead && input.alternate && !abilityStep.blockFire && !abilityStep.blockAlternate;
+        fire.inspect = !localDead && input.inspect && !abilityStep.blockFire;
+        fire.inspectHeld = !localDead && input.inspectHeld;
+        fire.naruKami = !localDead && input.naruKami;
+        fire.kuronamiMelee = !localDead && input.kuronamiMelee;
         fire.holdFire = scene.fireMode == "hold";
-        fire.limitedAmmo = scene.limitedAmmo.value_or(false)
-            || (abilityWeaponActive && abilityWeaponId == abilityRules.jett.bladestormWeapon);
+        fire.limitedAmmo = !input.assist.infiniteAmmo &&
+            (scene.limitedAmmo.value_or(false)
+             || input.assist.forceLimitedAmmo
+             || botMatchCfg.enabled
+             || networkMode
+             || (abilityWeaponActive && abilityWeaponId == abilityRules.jett.bladestormWeapon));
         fire.movable = movable;
         fire.blocked = abilityStep.blockFire;
         fire.crouchHeld = move.crouch;
@@ -4357,7 +4392,7 @@ struct DrillRound::State {
             fire.alternate = false;
         }
         std::optional<AimTargetResult> assistTarget;
-        if (input.assist.silentAim || input.assist.autoFire || input.assist.autoScope) {
+        if (!localDead && (input.assist.silentAim || input.assist.autoFire || input.assist.autoScope)) {
             const AimTargetQuery q{input.assist.targetMode, input.assist.hitboxMode,
                                    input.assist.fovDegrees, input.assist.visCheck,
                                    input.assist.autoWall, input.assist.minDamage,
@@ -4374,17 +4409,17 @@ struct DrillRound::State {
             gun.reloadEndTick = 0;
             gun.reloadRoundEndTick = 0;
         }
-        if (input.assist.autoScope && assistTarget && !weapon->levels.empty() && gun.zoomLevel == 0 &&
+        if (!localDead && input.assist.autoScope && assistTarget && !weapon->levels.empty() && gun.zoomLevel == 0 &&
             (weapon->id == "marshal" || weapon->id == "outlaw" ||
              weapon->id == "operator" || weapon->id == "tourdeforce")) {
             update_weapon_zoom(gun, *weapon, 1);
         }
-        if (input.assist.autoFire && assistTarget && weapon->canFire && gun.reloadEndTick == 0 &&
+        if (!localDead && input.assist.autoFire && assistTarget && weapon->canFire && gun.reloadEndTick == 0 &&
             tick >= gun.equipReadyTick && !abilityStep.blockFire && !noGun()) {
             fire.fire = true;
             fire.ignoreSemiAutoDelay = true;
             gun.firedThisPress = false;
-        } else if (input.assist.triggerbot && !fire.fire && weapon->canFire &&
+        } else if (!localDead && input.assist.triggerbot && !fire.fire && weapon->canFire &&
                    gun.reloadEndTick == 0 && tick >= gun.equipReadyTick &&
                    !abilityStep.blockFire && !noGun()) {
             make_targets();
@@ -4556,7 +4591,7 @@ struct DrillRound::State {
                 player.view = dtSaved;
             }
         }
-        if (input.assist.knifeAura && tick - lastKnifeAuraTick >= 30) {
+        if (!localDead && input.assist.knifeAura && tick - lastKnifeAuraTick >= 30) {
             Bot* auraTarget = nullptr;
             double bestD = 2.45;
             for (auto& bot : actors) {
@@ -5138,12 +5173,124 @@ struct DrillRound::State {
         bot.walkBorn = 0;
         bot.snap = true;
         csAllyFireCd[idx] = 0.2;
+        csAllyStuckTicks[idx] = 0;
+        csAllySteerSide[idx] = (idx % 2 == 0) ? 1 : -1;
+        csAllyDetourTicks[idx] = 0;
         const Vec3 lookAt = csSites.tSpawn;
         bot.view.yaw = std::atan2(lookAt.x - spot.x, lookAt.z - spot.z);
         bot.view.pitch = 0.0;
     }
 
-    bool step_ai_vs_ai_fire(Bot& shooter, Bot& victim, double& cd)
+    std::string local_agent_look_id() const
+    {
+        switch (ability.agent) {
+        case AgentId::jett: return "jett";
+        case AgentId::neon: return "neon";
+        case AgentId::chamber: return "chamber";
+        case AgentId::reyna: return "reyna";
+        case AgentId::iso: return "iso";
+        case AgentId::raze: return "raze";
+        case AgentId::cypher: return "cypher";
+        case AgentId::smonk: return "omen";
+        case AgentId::soldier: return "soldier";
+        case AgentId::michelle: return "michelle";
+        case AgentId::xbot: return "xbot";
+        case AgentId::robomech: return "robomech";
+        case AgentId::none: return "jett";
+        }
+        return "jett";
+    }
+
+    void push_cs_killfeed(std::string killerName, std::string killerLook, int killerTeam,
+                          std::string victimName, std::string victimLook, int victimTeam,
+                          std::string weaponId, bool headshot)
+    {
+        csKillFeed.push_back(BotMatchKillFeedEntry{
+            std::move(killerName), std::move(killerLook), killerTeam,
+            std::move(victimName), std::move(victimLook), victimTeam,
+            std::move(weaponId), headshot, csKillFeedClock});
+        if (csKillFeed.size() > 8) {
+            csKillFeed.erase(csKillFeed.begin());
+        }
+    }
+
+    void refresh_cs_roster()
+    {
+        botMatchStatus.playerKills = csPlayerKills;
+        botMatchStatus.playerAssists = csPlayerAssists;
+        botMatchStatus.roundHistory = csRoundHistory;
+        botMatchStatus.killFeed.clear();
+        for (const auto& kf : csKillFeed) {
+            if (csKillFeedClock - kf.seconds <= 6.0) {
+                botMatchStatus.killFeed.push_back(kf);
+            }
+        }
+        botMatchStatus.roster.clear();
+        BotMatchParticipant me{};
+        me.id = 0;
+        me.name = "YOU";
+        me.look = local_agent_look_id();
+        me.weapon = weapon ? weapon->id : std::string("vandal");
+        me.team = 0;
+        me.alive = health > 0.0;
+        me.isLocal = true;
+        me.kills = csPlayerKills;
+        me.deaths = botMatchStatus.playerDeaths;
+        me.assists = csPlayerAssists;
+        me.health = static_cast<int>(std::max(0.0, std::round(health)));
+        me.armor = static_cast<int>(std::max(0.0, std::round(armor)));
+        me.ultPoints = ability.enabled ? std::min(7, 2 + csPlayerKills) : 0;
+        me.ultMax = 7;
+        me.credits = 3900 + botMatchStatus.playerScore * 600 + csPlayerKills * 200;
+        me.pingMs = 12;
+        botMatchStatus.roster.push_back(std::move(me));
+
+        if (botMatchCfg.mode == 3) {
+            for (int a = 0; a < 4; ++a) {
+                BotMatchParticipant al{};
+                al.id = kCsAllyIdBase + static_cast<std::uint32_t>(a);
+                al.name = csAllyActors[a].name.empty() ? ("ALLY " + std::to_string(a + 1)) : csAllyActors[a].name;
+                al.look = csAllyActors[a].body.look.value_or("sage");
+                al.weapon = csAllyActors[a].body.weapon.value_or("vandal");
+                al.team = 0;
+                const Bot* b = find_cs_ally(a);
+                al.alive = b ? b->view.alive : false;
+                al.health = b ? static_cast<int>(std::max(0.0, std::round(b->view.health))) : 0;
+                al.armor = b ? static_cast<int>(std::max(0.0, std::round(b->view.armor))) : 0;
+                al.kills = csAllyKills[a];
+                al.deaths = csAllyDeaths[a];
+                al.assists = csAllyAssists[a];
+                al.ultPoints = std::min(7, 3 + csAllyKills[a]);
+                al.ultMax = 7;
+                al.credits = 3600 + botMatchStatus.playerScore * 550 + csAllyKills[a] * 200;
+                al.pingMs = 16 + a * 5;
+                botMatchStatus.roster.push_back(std::move(al));
+            }
+        }
+        const int n = (botMatchCfg.mode == 3) ? 5 : std::clamp(botMatchCfg.botCount, 1, 10);
+        for (int i = 0; i < n; ++i) {
+            BotMatchParticipant eb{};
+            eb.id = kCsBotIdBase + static_cast<std::uint32_t>(i);
+            eb.name = csActors[i].name.empty() ? ("BOT " + std::to_string(i + 1)) : csActors[i].name;
+            eb.look = csActors[i].body.look.value_or("reyna");
+            eb.weapon = csActors[i].body.weapon.value_or("vandal");
+            eb.team = 1;
+            const Bot* b = find_cs_bot(i);
+            eb.alive = b ? b->view.alive : false;
+            eb.health = b ? static_cast<int>(std::max(0.0, std::round(b->view.health))) : 0;
+            eb.armor = b ? static_cast<int>(std::max(0.0, std::round(b->view.armor))) : 0;
+            eb.kills = csBotKills[i];
+            eb.deaths = csBotDeaths[i];
+            eb.assists = csBotAssists[i];
+            eb.ultPoints = std::min(7, 2 + csBotKills[i]);
+            eb.ultMax = 7;
+            eb.credits = 3800 + botMatchStatus.botScore * 550 + csBotKills[i] * 200;
+            eb.pingMs = 19 + (i * 7) % 34;
+            botMatchStatus.roster.push_back(std::move(eb));
+        }
+    }
+
+    bool step_ai_vs_ai_fire(Bot& shooter, Bot& victim, double& cd, bool allowHeadshot = true)
     {
         cd = std::max(0.0, cd - tick_seconds);
         if (cd > 0.0 || botMatchCfg.rankIndex <= 0) return false;
@@ -5152,7 +5299,8 @@ struct DrillRound::State {
         ++shooter.view.shotSerial;
         const double hitChance = 0.16 + std::clamp(botMatchCfg.rankIndex, 1, 9) * 0.065;
         if (shooter.rng.next() < hitChance) {
-            const double dmg = (shooter.rng.next() < 0.22) ? 140.0 : 40.0;
+            const bool isHs = allowHeadshot && (shooter.rng.next() < 0.24);
+            const double dmg = isHs ? 140.0 : 40.0;
             if (victim.view.armor > 0.0) {
                 const double absorb = std::min(victim.view.armor, dmg * 0.45);
                 victim.view.armor -= absorb;
@@ -5164,6 +5312,28 @@ struct DrillRound::State {
                 victim.view.health = 0.0;
                 victim.view.alive = false;
                 victim.view.visible = false;
+                const int sBot = is_cs_bot(shooter.view.id) ? static_cast<int>(shooter.view.id - kCsBotIdBase) : -1;
+                const int sAlly = (shooter.view.id >= kCsAllyIdBase && shooter.view.id < kCsAllyIdBase + 4)
+                    ? static_cast<int>(shooter.view.id - kCsAllyIdBase) : -1;
+                const int vBot = is_cs_bot(victim.view.id) ? static_cast<int>(victim.view.id - kCsBotIdBase) : -1;
+                const int vAlly = (victim.view.id >= kCsAllyIdBase && victim.view.id < kCsAllyIdBase + 4)
+                    ? static_cast<int>(victim.view.id - kCsAllyIdBase) : -1;
+                if (sBot >= 0 && sBot < 16) ++csBotKills[sBot];
+                if (sAlly >= 0 && sAlly < 4) ++csAllyKills[sAlly];
+                if (vBot >= 0 && vBot < 16) {
+                    ++csBotDeaths[vBot];
+                    csBotCountedDead[vBot] = true;
+                    if (csBotHitByPlayer[vBot]) ++csPlayerAssists;
+                }
+                if (vAlly >= 0 && vAlly < 4) ++csAllyDeaths[vAlly];
+                const std::string kName = shooter.actor ? shooter.actor->name : std::string("BOT");
+                const std::string kLook = shooter.actor ? shooter.actor->body.look.value_or("jett") : std::string("jett");
+                const int kTeam = (sAlly >= 0) ? 0 : 1;
+                const std::string vName = victim.actor ? victim.actor->name : std::string("BOT");
+                const std::string vLook = victim.actor ? victim.actor->body.look.value_or("reyna") : std::string("reyna");
+                const int vTeam = (vAlly >= 0) ? 0 : 1;
+                const std::string wId = shooter.actor ? shooter.actor->body.weapon.value_or("vandal") : std::string("vandal");
+                push_cs_killfeed(kName, kLook, kTeam, vName, vLook, vTeam, wId, isHs);
             }
         }
         return true;
@@ -5222,6 +5392,9 @@ struct DrillRound::State {
         csPatrolTarget[idx] = (idx % 2);
         csPatrolTimer[idx] = 0.0;
         csMidReached[idx] = false;
+        csBotStuckTicks[idx] = 0;
+        csBotSteerSide[idx] = (idx % 2 == 0) ? 1 : -1;
+        csBotDetourTicks[idx] = 0;
         const Vec3 lookAt = botMatchStatus.activeSite == 'A' ? csSites.siteA : csSites.siteB;
         // Bot model forward axis in agent_renderer is {+sin(yaw), +cos(yaw)}.
         bot.view.yaw = std::atan2(lookAt.x - spot.x, lookAt.z - spot.z);
@@ -5252,6 +5425,10 @@ struct DrillRound::State {
         csHasPendingPlayerSpawn = false;
         csLastBotDamageTick = -1000;
         std::erase_if(actors, [](const Bot& b) { return is_cs_bot(b.view.id); });
+        csBotCountedDead.fill(false);
+        csBotHitByPlayer.fill(false);
+        csBotLastHeadshot.fill(false);
+        csLastDamagerIdx = -1;
         if (resetScores) {
             botMatchStatus.playerScore = 0;
             botMatchStatus.botScore = 0;
@@ -5259,6 +5436,17 @@ struct DrillRound::State {
             botMatchStatus.roundNumber = 1;
             botMatchStatus.matchOver = false;
             botMatchStatus.matchWinner = 0;
+            csPlayerKills = 0;
+            csPlayerAssists = 0;
+            csBotKills.fill(0);
+            csBotDeaths.fill(0);
+            csBotAssists.fill(0);
+            csAllyKills.fill(0);
+            csAllyDeaths.fill(0);
+            csAllyAssists.fill(0);
+            csRoundHistory.clear();
+            csKillFeed.clear();
+            csKillFeedClock = 0.0;
         }
         const bool isSpike = (botMatchCfg.mode == 0 || botMatchCfg.mode == 3);
         const bool is5v5 = (botMatchCfg.mode == 3);
@@ -5333,6 +5521,7 @@ struct DrillRound::State {
         armorMax = std::max(armorMax, 50.0);
         armor = armorMax;
         armorAbsorb = 0.66;
+        refresh_cs_roster();
     }
 
     void set_bot_match(const BotMatchConfig& cfg)
@@ -5369,49 +5558,77 @@ struct DrillRound::State {
         }
     }
 
-    Vec3 steer_cs_waypoint(Vec3 pos, Vec3 goal, const ReverseField* field, int slot) const
+    bool bot_dir_clear(Vec3 pos, Vec3 dirXZ, double dist) const
+    {
+        const Vec3 side{-dirXZ.z, 0.0, dirXZ.x};
+        for (double h : {0.58, 1.24}) {
+            for (double lat : {-0.30, 0.0, 0.30}) {
+                const Vec3 o{pos.x + side.x * lat, pos.y + h, pos.z + side.z * lat};
+                if (collision.ray_blocked(o, dirXZ, dist)) return false;
+            }
+        }
+        return true;
+    }
+
+    Vec3 steer_cs_waypoint(Vec3 pos, Vec3 goal, const ReverseField* field, int slot,
+                           int& steerSide, int detourTicks) const
     {
         Vec3 target = goal;
-        if (csGrid && field && field->next.size() == static_cast<std::size_t>(csGrid->count())) {
-            int node = csGrid->nearest(pos, 2.8, 2.0, 3.0);
+        if (steerSide == 0) steerSide = (slot % 2 == 0) ? 1 : -1;
+        if (detourTicks <= 0 && csGrid && field && field->next.size() == static_cast<std::size_t>(csGrid->count())) {
+            int node = csGrid->nearest(pos, 3.2, 2.0, 3.2);
             if (node >= 0 && field->next[node] >= 0) {
                 int nextNode = field->next[node];
                 if (nextNode >= 0 && field->next[nextNode] >= 0) {
-                    nextNode = field->next[nextNode];
+                    const int hop2 = field->next[nextNode];
+                    const Vec3 p2{csGrid->x[hop2], csGrid->y[hop2], csGrid->z[hop2]};
+                    const Vec3 d2{p2.x - pos.x, 0.0, p2.z - pos.z};
+                    const double l2 = std::hypot(d2.x, d2.z);
+                    if (l2 > 0.4 && bot_dir_clear(pos, {d2.x / l2, 0.0, d2.z / l2}, std::min(3.5, l2))) {
+                        nextNode = hop2;
+                    }
                 }
                 if (nextNode >= 0 && nextNode < csGrid->count()) {
                     target = {csGrid->x[nextNode], csGrid->y[nextNode], csGrid->z[nextNode]};
-                    const double lateral = static_cast<double>((slot % 3) - 1) * 0.42;
+                    const double lateral = static_cast<double>((slot % 3) - 1) * 0.36;
                     const Vec3 diff = target - pos;
                     const double hl = std::hypot(diff.x, diff.z);
-                    if (hl > 1.2) {
-                        target.x += (-diff.z / hl) * lateral;
-                        target.z += (diff.x / hl) * lateral;
+                    if (hl > 1.0) {
+                        const Vec3 dir{diff.x / hl, 0.0, diff.z / hl};
+                        if (bot_dir_clear(pos, dir, std::min(2.8, hl))) {
+                            target.x += (-diff.z / hl) * lateral;
+                            target.z += (diff.x / hl) * lateral;
+                            return target;
+                        }
                     }
-                    return target;
                 }
             }
         }
-        // Whisker wall-avoidance fallback for corridors/blocks without cached field coverage.
+        // Persistent multi-height shoulder-width whisker steering around pillars & corners.
         Vec3 diff = target - pos;
         diff.y = 0.0;
         const double len = std::hypot(diff.x, diff.z);
         if (len < 0.25) return target;
         const Vec3 baseDir{diff.x / len, 0.0, diff.z / len};
-        const Vec3 eyeProbe{pos.x, pos.y + 1.05, pos.z};
-        const double probeDist = std::min(2.6, len);
-        if (!collision.ray_blocked(eyeProbe, baseDir, probeDist)) {
+        const double probeDist = std::min(2.4, std::max(1.1, len));
+        if (detourTicks <= 0 && bot_dir_clear(pos, baseDir, probeDist)) {
             return target;
         }
-        static constexpr std::array<double, 4> kAngles{0.65, -0.65, 1.22, -1.22};
-        for (double a : kAngles) {
-            const double c = std::cos(a), s = std::sin(a);
-            const Vec3 alt{baseDir.x * c - baseDir.z * s, 0.0, baseDir.x * s + baseDir.z * c};
-            if (!collision.ray_blocked(eyeProbe, alt, probeDist)) {
-                return pos + alt * 3.0;
+        const double sgn = steerSide >= 0 ? 1.0 : -1.0;
+        static constexpr std::array<double, 5> kAbsAngles{0.55, 0.95, 1.38, 1.80, 2.35};
+        for (double mag : kAbsAngles) {
+            for (double mult : {sgn, -sgn}) {
+                const double a = mag * mult;
+                const double c = std::cos(a), sn = std::sin(a);
+                const Vec3 alt{baseDir.x * c - baseDir.z * sn, 0.0, baseDir.x * sn + baseDir.z * c};
+                if (bot_dir_clear(pos, alt, 1.85)) {
+                    steerSide = (mult > 0.0) ? 1 : -1;
+                    return pos + alt * 3.2;
+                }
             }
         }
-        return target;
+        // Backstep out of deep corners
+        return pos - baseDir * 2.5 + Vec3{-baseDir.z * sgn * 1.4, 0.0, baseDir.x * sgn * 1.4};
     }
 
     void step_bot_match_pre(const Frame& frame, const DrillInput& input, Vec3 eye)
@@ -5629,31 +5846,67 @@ struct DrillRound::State {
                 bot.view.crouch = std::max(0.0, bot.view.crouch - tick_seconds * 6.0);
             }
 
+            if (csBotDetourTicks[i] > 0) --csBotDetourTicks[i];
             Vec3 moveVel{};
             const double goalDist = std::hypot(goal.x - bot.view.position.x, goal.z - bot.view.position.z);
             const bool seesRecently = activeCombat && (seesPlayerNow || fightRival || (bot.seenTick >= 0 && frame.tick - bot.seenTick <= 14));
-            const bool combatPause = seesRecently && (distPlayer < 16.0 || fightRival || ((frame.tick + i * 19) % 100) < 62);
+            // Rhythmic counter-strafe duel peeking instead of standing frozen like turrets
+            const int duelPhase = (static_cast<int>(frame.tick) + i * 23) % 120;
+            const bool combatPause = seesRecently && !thisPlanting && (duelPhase < 74);
             const bool holdToShoot = thisPlanting || combatPause;
 
-            if (!holdToShoot && goalDist > 0.75) {
-                const Vec3 wp = steer_cs_waypoint(bot.view.position, goal, activeField, i);
+            if (seesRecently && !thisPlanting && duelPhase >= 74) {
+                // Micro-strafe laterally across sightline to evade & re-peek cleanly
+                const Vec3 ref = fightRival && rivalBot ? rivalBot->view.position : eye;
+                Vec3 toT{ref.x - bot.view.position.x, 0.0, ref.z - bot.view.position.z};
+                const double tl = std::hypot(toT.x, toT.z);
+                if (tl > 0.3) {
+                    const double strafeDir = ((frame.tick / 23 + i) % 2 == 0) ? 1.0 : -1.0;
+                    const Vec3 lat{(-toT.z / tl) * strafeDir, 0.0, (toT.x / tl) * strafeDir};
+                    if (bot_dir_clear(bot.view.position, lat, 1.15)) {
+                        const double spd = 3.2 * std::clamp(botMatchCfg.moveSpeedScale, 0.5, 1.6);
+                        const Vec3 disp = lat * (spd * tick_seconds);
+                        const Vec3 oldPos = bot.view.position;
+                        if (collision.triangle_count() > 0) {
+                            const auto cr = collision.move(oldPos + Vec3{0.0, botCapsule.halfHeight, 0.0}, disp, botCapsule, true);
+                            bot.view.position = cr.center - Vec3{0.0, botCapsule.halfHeight, 0.0};
+                            if (!cr.grounded) bot.view.position = snap_cs_ground(bot.view.position);
+                        } else {
+                            bot.view.position = snap_cs_ground(oldPos + disp);
+                        }
+                        moveVel = (bot.view.position - oldPos) / tick_seconds;
+                        moveVel.y = 0.0;
+                    }
+                }
+            } else if (!holdToShoot && goalDist > 0.75) {
+                const Vec3 wp = steer_cs_waypoint(bot.view.position, goal, activeField, i,
+                                                  csBotSteerSide[i], csBotDetourTicks[i]);
                 Vec3 dir{wp.x - bot.view.position.x, 0.0, wp.z - bot.view.position.z};
-                // Keep 1.9m separation so bots advance in multi-angle spread instead of clumping.
+                const double dirLenPre = std::hypot(dir.x, dir.z);
+                if (dirLenPre > 1e-4) dir = {dir.x / dirLenPre, 0.0, dir.z / dirLenPre};
+                // Wall-safe pairwise separation so bots never jam one another into walls or pillars
+                Vec3 sepForce{};
                 for (int j = 0; j < n; ++j) {
                     if (j == i) continue;
                     if (const Bot* other = find_cs_bot(j); other && other->view.alive) {
                         const Vec3 sep = bot.view.position - other->view.position;
                         const double d = std::hypot(sep.x, sep.z);
-                        if (d > 1e-4 && d < 1.9) {
-                            dir.x += (sep.x / d) * (1.9 - d) * 2.1;
-                            dir.z += (sep.z / d) * (1.9 - d) * 2.1;
+                        if (d > 1e-4 && d < 2.2) {
+                            const Vec3 push{sep.x / d, 0.0, sep.z / d};
+                            if (!collision.ray_blocked(bot.view.position + Vec3{0.0, 1.0, 0.0}, push, 0.9)) {
+                                const double w = (2.2 - d) * 0.75;
+                                sepForce.x += push.x * w;
+                                sepForce.z += push.z * w;
+                            }
                         }
                     }
                 }
+                dir.x += sepForce.x;
+                dir.z += sepForce.z;
                 const double dLen = std::hypot(dir.x, dir.z);
                 if (dLen > 1e-4) {
                     const auto& wDef = weapons.weapon(bot.actor->body.weapon.value_or("vandal"));
-                    const double spd = wDef.runSpeed * 0.90 * std::clamp(botMatchCfg.moveSpeedScale, 0.35, 2.0);
+                    const double spd = wDef.runSpeed * 0.92 * std::clamp(botMatchCfg.moveSpeedScale, 0.35, 2.0);
                     const Vec3 disp{(dir.x / dLen) * spd * tick_seconds, 0.0,
                                     (dir.z / dLen) * spd * tick_seconds};
                     const Vec3 oldPos = bot.view.position;
@@ -5669,7 +5922,24 @@ struct DrillRound::State {
                     }
                     moveVel = (bot.view.position - oldPos) / tick_seconds;
                     moveVel.y = 0.0;
+                    const double movedSpd = std::hypot(moveVel.x, moveVel.z);
+                    if (movedSpd < 1.15) {
+                        ++csBotStuckTicks[i];
+                        if (csBotStuckTicks[i] >= 16) {
+                            csBotSteerSide[i] = (csBotSteerSide[i] >= 0) ? -1 : 1;
+                            csBotDetourTicks[i] = 55;
+                            csBotStuckTicks[i] = 0;
+                            if (isDM) {
+                                csPatrolTarget[i] = (csPatrolTarget[i] + 1) % 3;
+                                csPatrolTimer[i] = 0.0;
+                            }
+                        }
+                    } else {
+                        csBotStuckTicks[i] = 0;
+                    }
                 }
+            } else {
+                csBotStuckTicks[i] = 0;
             }
 
             const double actualSpd = std::hypot(moveVel.x, moveVel.z);
@@ -5731,6 +6001,7 @@ struct DrillRound::State {
                 const ReverseField* aField = botMatchStatus.spikePlanted ? siteField
                     : (a == 0 ? &csFieldA : a == 1 ? &csFieldMid : a == 3 ? &csFieldB : nullptr);
                 Vec3 moveVel{};
+                if (csAllyDetourTicks[a] > 0) --csAllyDetourTicks[a];
                 if (tgt) {
                     step_ai_vs_ai_fire(al, *tgt, csAllyFireCd[a]);
                     const Vec3 toE = (tgt->view.position + Vec3{0.0, 1.52, 0.0}) - alEye;
@@ -5739,8 +6010,22 @@ struct DrillRound::State {
                 } else {
                     const double gd = std::hypot(agoal.x - al.view.position.x, agoal.z - al.view.position.z);
                     if (gd > 1.2) {
-                        const Vec3 wp = steer_cs_waypoint(al.view.position, agoal, aField, a);
+                        const Vec3 wp = steer_cs_waypoint(al.view.position, agoal, aField, a + 5,
+                                                          csAllySteerSide[a], csAllyDetourTicks[a]);
                         Vec3 dir{wp.x - al.view.position.x, 0.0, wp.z - al.view.position.z};
+                        const double dlp = std::hypot(dir.x, dir.z);
+                        if (dlp > 1e-4) dir = {dir.x / dlp, 0.0, dir.z / dlp};
+                        for (int b = 0; b < 4; ++b) {
+                            if (b == a) continue;
+                            if (const Bot* ob = find_cs_ally(b); ob && ob->view.alive) {
+                                const Vec3 sep = al.view.position - ob->view.position;
+                                const double d = std::hypot(sep.x, sep.z);
+                                if (d > 1e-4 && d < 2.0) {
+                                    dir.x += (sep.x / d) * (2.0 - d) * 0.7;
+                                    dir.z += (sep.z / d) * (2.0 - d) * 0.7;
+                                }
+                            }
+                        }
                         const double dLen = std::hypot(dir.x, dir.z);
                         if (dLen > 1e-4) {
                             const double spd = 4.9 * std::clamp(botMatchCfg.moveSpeedScale, 0.35, 2.0);
@@ -5756,6 +6041,16 @@ struct DrillRound::State {
                             moveVel = (al.view.position - oldP) / tick_seconds;
                             moveVel.y = 0.0;
                             al.view.yaw = std::atan2(moveVel.x, moveVel.z);
+                            if (std::hypot(moveVel.x, moveVel.z) < 1.1) {
+                                ++csAllyStuckTicks[a];
+                                if (csAllyStuckTicks[a] >= 16) {
+                                    csAllySteerSide[a] = (csAllySteerSide[a] >= 0) ? -1 : 1;
+                                    csAllyDetourTicks[a] = 55;
+                                    csAllyStuckTicks[a] = 0;
+                                }
+                            } else {
+                                csAllyStuckTicks[a] = 0;
+                            }
                         }
                     }
                     al.view.pitch = 0.0;
@@ -5791,6 +6086,26 @@ struct DrillRound::State {
         const bool is5v5 = (botMatchCfg.mode == 3);
         const bool isDM = (botMatchCfg.mode == 1 || botMatchCfg.mode == 2);
         const int n = is5v5 ? 5 : std::clamp(botMatchCfg.botCount, 1, 10);
+        csKillFeedClock += tick_seconds;
+        for (const auto& h : hits) {
+            if (is_cs_bot(h.id)) {
+                const int idx = static_cast<int>(h.id - kCsBotIdBase);
+                if (idx >= 0 && idx < 16) {
+                    csBotHitByPlayer[idx] = true;
+                    csBotLastHeadshot[idx] = (h.zone == HitZone::head);
+                }
+            }
+        }
+        for (const auto& mh : meleeHits) {
+            if (mh.actor && is_cs_bot(*mh.actor)) {
+                const int idx = static_cast<int>(*mh.actor - kCsBotIdBase);
+                if (idx >= 0 && idx < 16) {
+                    csBotHitByPlayer[idx] = true;
+                    csBotLastHeadshot[idx] = false;
+                }
+            }
+        }
+
         int aliveCount = 0;
         bool carrierAlive = false;
         Bot* nearestAlive = nullptr;
@@ -5798,7 +6113,20 @@ struct DrillRound::State {
 
         for (int i = 0; i < n; ++i) {
             Bot* b = find_cs_bot(i);
-            if (!b || !b->view.alive) continue;
+            if (!b) continue;
+            if (!b->view.alive) {
+                if (!csBotCountedDead[i]) {
+                    csBotCountedDead[i] = true;
+                    ++csPlayerKills;
+                    ++csBotDeaths[i];
+                    const std::string vName = b->actor ? b->actor->name : ("BOT " + std::to_string(i + 1));
+                    const std::string vLook = b->actor ? b->actor->body.look.value_or("reyna") : std::string("reyna");
+                    const std::string pw = weapon ? weapon->id : std::string("vandal");
+                    push_cs_killfeed("YOU", local_agent_look_id(), 0,
+                                     vName, vLook, 1, pw, csBotLastHeadshot[i]);
+                }
+                continue;
+            }
             ++aliveCount;
             if (b->view.id == botMatchStatus.carrierBotId) {
                 carrierAlive = true;
@@ -5821,6 +6149,7 @@ struct DrillRound::State {
                 if (Bot* b = find_cs_bot(i); b && !b->view.alive && csDmRespawn[i] <= 0.0) {
                     csDmRespawn[i] = (botMatchCfg.mode == 2) ? 1.8 : 2.4;
                     ++botMatchStatus.playerScore;
+                    csBotCountedDead[i] = false;
                 }
             }
             if (!pvpDead && health <= 0.0) {
@@ -5829,21 +6158,40 @@ struct DrillRound::State {
                 health = 0.0;
                 ++botMatchStatus.botScore;
                 ++botMatchStatus.playerDeaths;
+                const int kIdx = std::clamp(csLastDamagerIdx, 0, n - 1);
+                if (kIdx >= 0 && kIdx < n) ++csBotKills[kIdx];
+                const std::string kName = (kIdx >= 0 && kIdx < n) ? csActors[kIdx].name : "BOT";
+                const std::string kLook = (kIdx >= 0 && kIdx < n) ? csActors[kIdx].body.look.value_or("reyna") : "reyna";
+                const std::string kWep = (kIdx >= 0 && kIdx < n) ? csActors[kIdx].body.weapon.value_or("vandal") : "vandal";
+                push_cs_killfeed(kName, kLook, 1, "YOU", local_agent_look_id(), 0, kWep, false);
             }
             result.complete = false;
             result.playerDied = false;
+            refresh_cs_roster();
             return;
         }
 
         if (botMatchStatus.roundPhase == 2 || botMatchStatus.roundPhase == 3) {
             result.complete = false;
             result.playerDied = false;
+            refresh_cs_roster();
             return;
         }
 
-        if (health <= 0.0) {
+        if (health <= 0.0 && !pvpDead) {
+            pvpDead = true;
             health = 0.0;
             ++botMatchStatus.playerDeaths;
+            const int kIdx = (csLastDamagerIdx >= 0 && csLastDamagerIdx < n) ? csLastDamagerIdx : 0;
+            if (kIdx < n) ++csBotKills[kIdx];
+            const std::string kName = (kIdx < n) ? csActors[kIdx].name : "BOT";
+            const std::string kLook = (kIdx < n) ? csActors[kIdx].body.look.value_or("reyna") : "reyna";
+            const std::string kWep = (kIdx < n) ? csActors[kIdx].body.weapon.value_or("vandal") : "vandal";
+            push_cs_killfeed(kName, kLook, 1, "YOU", local_agent_look_id(), 0, kWep, false);
+        }
+
+        if (health <= 0.0 && (!is5v5 || botMatchStatus.allyAlive == 0)) {
+            health = 0.0;
             result.playerDied = false;
             result.complete = false;
             botMatchStatus.roundPhase = 3;
@@ -5851,7 +6199,9 @@ struct DrillRound::State {
             botMatchStatus.roundEndRemaining = 2.6;
             botMatchStatus.defusing = false;
             botMatchStatus.defuseProgress = 0.0;
+            csRoundHistory.push_back({botMatchStatus.roundNumber, 2, 0});
             check_5v5_match_end();
+            refresh_cs_roster();
             return;
         }
 
@@ -5871,7 +6221,9 @@ struct DrillRound::State {
                 botMatchStatus.roundPhase = 2;
                 ++botMatchStatus.playerScore;
                 botMatchStatus.roundEndRemaining = 2.6;
+                csRoundHistory.push_back({botMatchStatus.roundNumber, 1, 0});
                 check_5v5_match_end();
+                refresh_cs_roster();
                 return;
             }
         } else {
@@ -5883,31 +6235,42 @@ struct DrillRound::State {
                 botMatchStatus.roundEndRemaining = 2.6;
                 botMatchStatus.defusing = false;
                 botMatchStatus.defuseProgress = 0.0;
+                csRoundHistory.push_back({botMatchStatus.roundNumber, 2, 1});
                 check_5v5_match_end();
+                refresh_cs_roster();
                 return;
             }
-            const double dDefuse = std::hypot(player.position.x - botMatchStatus.spikePos.x,
-                                              player.position.z - botMatchStatus.spikePos.z);
-            const double dyDefuse = std::abs(player.position.y - botMatchStatus.spikePos.y);
-            botMatchStatus.canDefuse = (dDefuse <= 2.8 && dyDefuse <= 2.5);
-            if (botMatchStatus.canDefuse && (input.assist.defuseHeld || input.use)) {
-                botMatchStatus.defusing = true;
-                botMatchStatus.defuseProgress += tick_seconds / std::max(0.5, botMatchCfg.defuseDuration);
-                if (botMatchStatus.defuseProgress >= 1.0) {
-                    botMatchStatus.defuseProgress = 1.0;
+            if (health > 0.0) {
+                const double dDefuse = std::hypot(player.position.x - botMatchStatus.spikePos.x,
+                                                  player.position.z - botMatchStatus.spikePos.z);
+                const double dyDefuse = std::abs(player.position.y - botMatchStatus.spikePos.y);
+                botMatchStatus.canDefuse = (dDefuse <= 2.8 && dyDefuse <= 2.5);
+                if (botMatchStatus.canDefuse && (input.assist.defuseHeld || input.use)) {
+                    botMatchStatus.defusing = true;
+                    botMatchStatus.defuseProgress += tick_seconds / std::max(0.5, botMatchCfg.defuseDuration);
+                    if (botMatchStatus.defuseProgress >= 1.0) {
+                        botMatchStatus.defuseProgress = 1.0;
+                        botMatchStatus.defusing = false;
+                        botMatchStatus.spikePlanted = false;
+                        botMatchStatus.roundPhase = 2;
+                        ++botMatchStatus.playerScore;
+                        botMatchStatus.roundEndRemaining = 2.6;
+                        csRoundHistory.push_back({botMatchStatus.roundNumber, 1, 2});
+                        check_5v5_match_end();
+                        refresh_cs_roster();
+                        return;
+                    }
+                } else {
                     botMatchStatus.defusing = false;
-                    botMatchStatus.spikePlanted = false;
-                    botMatchStatus.roundPhase = 2;
-                    ++botMatchStatus.playerScore;
-                    botMatchStatus.roundEndRemaining = 2.6;
-                    check_5v5_match_end();
-                    return;
+                    botMatchStatus.defuseProgress = 0.0;
                 }
             } else {
+                botMatchStatus.canDefuse = false;
                 botMatchStatus.defusing = false;
                 botMatchStatus.defuseProgress = 0.0;
             }
         }
+        refresh_cs_roster();
     }
 };
 

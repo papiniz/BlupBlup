@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "prism-spectre",
+  "name": "Prism Spectre",
+  "weapon": "spectre",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#ec4899",
+  "files": {
+    "viewmodel/prism-spectre.pack": {
+      "bytes": 2464162,
+      "sha256": "76dfc919c8ee066d5caee444c2e39ec641b5028b4901477c8e1d579f3bd2834e"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 17777,
+      "sha256": "b32ec37a01fe7646c8f08e994d14a388a1f366a22e54234e24e91134f322cbf6"
+    }
+  }
+}

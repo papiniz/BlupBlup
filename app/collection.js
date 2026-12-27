@@ -160,15 +160,6 @@
     ] },
   ];
 
-  // Keep the existing stock catalogs and add BlupBlup chroma finishes for every plain weapon.
-  const FINISH_PRESETS = [
-    { num: "1", name: "BlupBlup Cyan", swatch: "#1fd6ff" },
-    { num: "2", name: "Royal Gold", swatch: "#ffc733" },
-    { num: "3", name: "Crimson Ruby", swatch: "#f52947" },
-    { num: "4", name: "Plasma Violet", swatch: "#a84dfa" },
-    { num: "5", name: "Emerald Jade", swatch: "#24e680" },
-    { num: "6", name: "Rose Quartz", swatch: "#ff80bd" },
-  ];
   const weaponOrder = "classic shorty frenzy ghost bandit sheriff stinger spectre bucky judge bulldog guardian warden phantom vandal marshal outlaw operator ares odin melee".split(" ");
   const iconDefaults = new Set();
   for (const id of weaponOrder) {
@@ -181,18 +172,36 @@
       key: "es-" + id + "-skin",
       global: "__aim" + label + "Skin",
       fallback: "default",
-      skins: [
-        { id: "default", name: label },
-        ...FINISH_PRESETS.map((f) => ({
-          id: "finish-" + f.num,
-          name: "BlupBlup " + label,
-          family: "blup-finish-" + id,
-          variant: f.name,
-          swatch: f.swatch,
-        })),
-      ],
+      skins: [{ id: "default", name: label }],
     });
   }
+
+  // 16 Meme Sprays (including CheatGlobal) selectable in Collection -> Spreyler / Sprays
+  const MEME_SPRAYS = [
+    { id: "cat-stare", name: "Snow Leopard Cat" },
+    { id: "cheatglobal", name: "CheatGlobal Logo" },
+    { id: "woman-yelling-cat", name: "Woman Yelling Cat" },
+    { id: "absolute-cinema", name: "Absolute Cinema" },
+    { id: "surprised-pikachu", name: "Surprised Pikachu" },
+    { id: "buff-doge-cheems", name: "Buff Doge vs Cheems" },
+    { id: "this-is-fine", name: "This Is Fine" },
+    { id: "spiderman-pointing", name: "Spider-Man Pointing" },
+    { id: "hide-pain-harold", name: "Hide the Pain Harold" },
+    { id: "tuxedo-pooh", name: "Tuxedo Pooh" },
+    { id: "disaster-girl", name: "Disaster Girl" },
+    { id: "uno-draw-25", name: "UNO Draw 25" },
+    { id: "always-has-been", name: "Always Has Been" },
+    { id: "mocking-spongebob", name: "Mocking Spongebob" },
+    { id: "evil-kermit", name: "Evil Kermit" },
+    { id: "expanding-brain", name: "Expanding Brain" },
+  ];
+  const equippedSpray = () => {
+    try {
+      const v = localStorage.getItem("es-wall-spray");
+      if (MEME_SPRAYS.some((s) => s.id === v)) return v;
+    } catch {}
+    return "cat-stare";
+  };
   WEAPONS.sort((a, b) => weaponOrder.indexOf(a.id) - weaponOrder.indexOf(b.id));
   const stock = new Map(WEAPONS.map(w=>[w.id,w.skins.slice()]));
   const store = window.__aimDesktop?.skins;
@@ -539,7 +548,7 @@
 
   // buddies-in-collection-v1 (16 Dec 2026): "Buddies" is the last tab of the weapon row; its view is
   // drawn by buddy-collection.js (window.__aimBuddyPanel) into this same page.
-  const tabRow = (activeId) => `<div class="es-col-tabs" role="tablist">${WEAPONS.map((x) => `<button type="button" role="tab" aria-selected="${x.id === activeId}" class="${x.id === activeId ? "is-on" : ""}" data-weapon="${x.id}">${x.label}</button>`).join("")}${window.__aimBuddyPanel ? `<button type="button" role="tab" aria-selected="${activeId === "buddies"}" class="es-col-buddies-tab${activeId === "buddies" ? " is-on" : ""}" data-weapon="buddies">Buddies</button>` : ""}</div>`;
+  const tabRow = (activeId) => `<div class="es-col-tabs" role="tablist">${WEAPONS.map((x) => `<button type="button" role="tab" aria-selected="${x.id === activeId}" class="${x.id === activeId ? "is-on" : ""}" data-weapon="${x.id}">${x.label}</button>`).join("")}<button type="button" role="tab" aria-selected="${activeId === "sprays"}" class="es-col-sprays-tab${activeId === "sprays" ? " is-on" : ""}" data-weapon="sprays">Spreyler</button>${window.__aimBuddyPanel ? `<button type="button" role="tab" aria-selected="${activeId === "buddies"}" class="es-col-buddies-tab${activeId === "buddies" ? " is-on" : ""}" data-weapon="buddies">Buddies</button>` : ""}</div>`;
   const backButton = () => (pauseDialog ? '<button type="button" class="es-round-back">Back to pause <kbd>Esc</kbd></button>' : "");
 
   function render() {
@@ -548,7 +557,36 @@
       window.__aimBuddyPanel.render(page, { tabs: tabRow("buddies"), back: backButton() });
       return;
     }
+    if (state.weapon === "sprays") {
+      if (page.dataset.view === "buddies") window.__aimBuddyPanel?.dispose();
+      const eq = equippedSpray();
+      const cur = MEME_SPRAYS.find((s) => s.id === state.preview) || MEME_SPRAYS.find((s) => s.id === eq) || MEME_SPRAYS[0];
+      state.preview = cur.id;
+      const isOn = cur.id === eq;
+      page.dataset.view = "sprays";
+      page.innerHTML = `
+        ${backButton()}<div class="es-col-head"><span class="es-col-kicker">Koleksiyon</span><h1>Spreyler</h1>
+          <p>${MEME_SPRAYS.length} meme spreyi · Oyun içi sprey tuşuyla duvarlara ve köşelere bas</p></div>
+        <div class="es-col-stage"><img class="es-col-hero" style="width:52%;height:68%;object-fit:contain;border-radius:12px" alt="" src="/aim-sprays/memes/${cur.id}.png" decoding="async"></div>
+        <div class="es-col-info">
+          <b>${cur.name}</b>
+          <small>${isOn ? "Kullanımda" : "Seçili değil"}</small>
+          <button type="button" class="es-col-equip${isOn ? " is-equipped" : ""}" data-spray-equip="${cur.id}" ${isOn ? "disabled" : ""}>${isOn ? "Kullanımda" : "Spreyi Seç"}</button>
+        </div>
+        <div class="es-col-strip">
+          ${tabRow("sprays")}
+          <div class="es-col-rail"><button type="button" class="es-col-arrow is-prev" aria-label="Önceki spreyler">&#8249;</button><div class="es-col-row" data-weapon="sprays">${MEME_SPRAYS.map((s) => {
+            const sel = s.id === cur.id, onNow = s.id === eq;
+            return `<button type="button" class="es-col-tile${sel ? " is-on" : ""}${onNow ? " is-eq" : ""}" data-spray="${s.id}"><img alt="" draggable="false" loading="lazy" decoding="async" style="object-fit:contain" src="/aim-sprays/memes/${s.id}.png"><span>${s.name}</span></button>`;
+          }).join("")}</div><button type="button" class="es-col-arrow is-next" aria-label="Sonraki spreyler">&#8250;</button></div>
+        </div>`;
+      const row = page.querySelector(".es-col-row");
+      enableDragScroll(row);
+      enableRailHints(row);
+      return;
+    }
     if (page.dataset.view === "buddies") window.__aimBuddyPanel?.dispose();
+    if (page.dataset.view === "sprays") page.dataset.view = "";
     if (state.weapon === "buddies") state.weapon = "vandal";
     const w = WEAPONS.find((x) => x.id === state.weapon);
     const previousRow = page.querySelector(".es-col-row");
@@ -621,6 +659,15 @@
     if (!t || !page.contains(t) || busy) return;
     if (t.classList.contains("es-round-back")) { close(); return; }
     if (t.dataset.weapon) { state.weapon = t.dataset.weapon; state.preview = null; render(); return; }
+    if (state.weapon === "sprays") {
+      if (t.dataset.spray) { state.preview = t.dataset.spray; render(); return; }
+      if (t.dataset.sprayEquip) {
+        try { localStorage.setItem("es-wall-spray", t.dataset.sprayEquip); } catch {}
+        dispatchEvent(new CustomEvent("aim-spray-change", { detail: { id: t.dataset.sprayEquip } }));
+        render();
+      }
+      return;
+    }
     if (state.weapon === "buddies") { window.__aimBuddyPanel?.click(t, render); return; }
     const w = WEAPONS.find((x) => x.id === state.weapon);
     const action = t.dataset.library;

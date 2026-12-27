@@ -1,4 +1,5 @@
 #include "av/core/json.hpp"
+#include "av/assets/scene.hpp"
 #include "av/sim/drill_history.hpp"
 #include "av/sim/studio.hpp"
 #include "drill_runtime.hpp"
@@ -2382,7 +2383,7 @@ TEST_CASE("Sandbox assist bhop, auto-strafe, and speed hack boost movement")
     CHECK(!round.player().grounded);
 }
 
-TEST_CASE("Sandbox assist supports no-spread, infinite ammo, fly, noclip, and wallcheck")
+TEST_CASE("Sandbox assist supports no-spread, infinite ammo, speed, and wallcheck")
 {
     const test::DrillResources resources;
     auto file = base_drill(10);
@@ -2431,23 +2432,23 @@ TEST_CASE("Sandbox assist supports no-spread, infinite ammo, fly, noclip, and wa
         round.player().position + Vec3{0.0, 1.62, 0.0}, head_pt));
     CHECK(round.can_wallbang(round.bots()[0].id, head_pt, 5.0));
 
-    // Move + jump with noSpread + fly + noclip first (before killing the single bot ends the round).
+    // Move + jump with noSpread + omniSprint + speedMultiplier first (before killing the single bot ends the round).
     const int start_mag = round.weapon_state().magazine;
-    DrillInput fly_move;
-    fly_move.movement.view = {std::numbers::pi, 0.0};
-    fly_move.movement.forward = 1.0;
-    fly_move.jumpHeld = true;
-    fly_move.assist.noSpread = true;
-    fly_move.assist.fly = true;
-    fly_move.assist.noclip = true;
+    DrillInput move_in;
+    move_in.movement.view = {std::numbers::pi, 0.0};
+    move_in.movement.forward = 1.0;
+    move_in.movement.jump = true;
+    move_in.assist.noSpread = true;
+    move_in.assist.omniSprint = true;
+    move_in.assist.speedMultiplier = 1.5;
     for (int i = 0; i < 15; ++i) {
-        round.step(fly_move);
+        round.step(move_in);
     }
     CHECK(round.weapon_state().movementError == doctest::Approx(0.0));
-    CHECK(round.player().position.y > 0.45);
+    CHECK(round.player().position.y > 0.15);
 
     // Then fire with infiniteAmmo + noRecoil + godMode + antiAimSim + 360 silentAim + autoWall.
-    DrillInput fly_rage = fly_move;
+    DrillInput fly_rage = move_in;
     fly_rage.assist.noRecoil = true;
     fly_rage.assist.infiniteAmmo = true;
     fly_rage.assist.instantEquip = true;
@@ -2469,7 +2470,7 @@ TEST_CASE("Sandbox assist supports no-spread, infinite ammo, fly, noclip, and wa
     CHECK(round.result().hits >= 1);
 }
 
-TEST_CASE("Sandbox assist supports TP crosshair convergence, double tap, pierce all, fast stop, and jump boost")
+TEST_CASE("Sandbox assist supports TP crosshair convergence, double tap, pierce all, and fast stop")
 {
     const test::DrillResources resources;
     auto file = base_drill(10);
@@ -2504,17 +2505,16 @@ TEST_CASE("Sandbox assist supports TP crosshair convergence, double tap, pierce 
     round.step(init);
     REQUIRE(round.bots().size() == 1);
 
-    // 1. Test jumpBoost + fastStop + backtrack recording + freezeBots.
+    // 1. Test backtrack recording + freezeBots + standard jump.
     DrillInput move_in;
     move_in.movement.view = {0.0, 0.0};
     move_in.movement.forward = 1.0;
     move_in.movement.jump = true;
-    move_in.assist.jumpBoost = 2.0;
     move_in.assist.backtrack = true;
     move_in.assist.backtrackMs = 200.0;
     move_in.assist.freezeBots = true;
     round.step(move_in);
-    CHECK(round.player().velocity.y > 5.0);
+    CHECK(round.player().velocity.y > 3.0);
 
     // 2. Look off-angle by 20 deg in FPS, but provide Third-Person converged aim point at bot head
     //    with pierceAllWalls + doubleTap + damageMultiplier!
@@ -3221,5 +3221,82 @@ TEST_CASE("DrillRound buy_skill refills missing ability charges")
     CHECK(iso_round.ability_state().isoCharges == 2);
     CHECK_FALSE(iso_round.buy_skill("skill_e"));
 }
+
+TEST_CASE("Dead bot-match fire lock, finite magazine reload, 3P aimbot cameraOrigin and custom GLB agents")
+{
+    const test::DrillResources resources;
+    auto file = base_drill(1);
+    const auto world = test::drill_world(file.doc, resources.movement.capsule().walkableNormal);
+
+    // 1. Custom rigged GLB agents load cleanly and carry zero abilities (kit disabled).
+    for (const auto aid : {AgentId::soldier, AgentId::michelle, AgentId::xbot, AgentId::robomech}) {
+        CHECK(is_no_kit_agent(aid));
+        DrillRound r(file, test::rules, resources.bodies, resources.movement,
+                     resources.weapons, world.collision, world.projectiles,
+                     {.seed = 101, .agent = aid});
+        r.step({});
+        CHECK_FALSE(r.abilities().enabled);
+        CHECK_FALSE(r.ability_state().enabled);
+
+        const auto glb_path = std::filesystem::path(AV_TEST_SOURCE_ROOT) /
+            "data/overrides/agents/custom" / (std::string(agent_name(aid)) + ".glb");
+        const auto mesh = av::assets::load_skinned_glb(glb_path);
+        CHECK_FALSE(mesh.vertices.empty());
+        CHECK_FALSE(mesh.indices.empty());
+        CHECK_FALSE(mesh.joints.empty());
+    }
+
+    // 2. Bot Match: finite magazine decrements when firing; killing the player locks firing.
+    DrillRound bm(file, test::rules, resources.bodies, resources.movement,
+                  resources.weapons, world.collision, world.projectiles,
+                  {.seed = 202, .agent = AgentId::soldier});
+    BotMatchConfig bcfg{};
+    bcfg.enabled = true;
+    bcfg.mode = 3; // 5v5 Spike
+    bcfg.botCount = 5;
+    bm.set_bot_match(bcfg);
+
+    DrillInput init_in{};
+    init_in.assist.forceLimitedAmmo = true;
+    bm.step(init_in);
+    const int start_mag = bm.weapon_state().magazine;
+    REQUIRE(start_mag > 0);
+    // Advance past equip window then fire one shot.
+    for (int t = 0; t < 160 && bm.weapon_state().magazine == start_mag; ++t) {
+        DrillInput fire_in{};
+        fire_in.assist.forceLimitedAmmo = true;
+        fire_in.fire = true;
+        bm.step(fire_in);
+    }
+    CHECK(bm.weapon_state().magazine == start_mag - 1);
+
+    // Enable network damage hook to inflict lethal hit and verify dead fire/movement lock.
+    bm.set_network_mode(true, false);
+    REQUIRE(bm.apply_network_damage(200.0, {0.0, 1.5, -5.0}, HitZone::head, false));
+    REQUIRE(bm.pvp_dead());
+    REQUIRE(bm.bot_match_status().roster.size() >= 6);
+    const int dead_mag = bm.weapon_state().magazine;
+    for (int i = 0; i < 15; ++i) {
+        DrillInput sp{};
+        sp.assist.forceLimitedAmmo = true;
+        sp.fire = true;
+        sp.movement.forward = 1.0;
+        bm.step(sp);
+    }
+    CHECK(bm.weapon_state().magazine == dead_mag);
+
+    // 3. 3P cameraOrigin shifts aim solver angles relative to eye position.
+    AimTargetQuery q1{};
+    q1.visCheck = false;
+    q1.fovDegrees = 360.0;
+    const auto res_eye = bm.best_aim_target(q1, bm.player().view);
+    AimTargetQuery q2 = q1;
+    q2.cameraOrigin = Vec3{bm.player().position.x, bm.player().position.y + 0.8, bm.player().position.z + 2.5};
+    const auto res_cam = bm.best_aim_target(q2, bm.player().view);
+    if (res_eye && res_cam) {
+        CHECK(std::abs(res_eye->pitchRad - res_cam->pitchRad) > 1e-4);
+    }
+}
+
 
 

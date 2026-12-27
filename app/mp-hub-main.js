@@ -3,7 +3,7 @@ const dgram = require("node:dgram");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { startMasterServer, rankFromElo } = require("../server/blupblup-master.cjs");
+const { startMasterServer, rankFromElo } = require("./blupblup-master.cjs");
 
 const LAN_PORT = 27014;
 const MAPS = {

@@ -78,6 +78,26 @@
         "filter": [
           "*.dll"
         ]
+      },
+      {
+        "from": "../CustomSkins",
+        "to": "CustomSkins",
+        "filter": [
+          "vanguard-classic/**/*",
+          "breach-shorty/**/*",
+          "pulse-frenzy/**/*",
+          "arc-bandit/**/*",
+          "volt-stinger/**/*",
+          "prism-spectre/**/*",
+          "breaker-bucky/**/*",
+          "enforcer-judge/**/*",
+          "striker-bulldog/**/*",
+          "citadel-warden/**/*",
+          "horizon-marshal/**/*",
+          "apex-outlaw/**/*",
+          "titan-ares/**/*",
+          "colossus-odin/**/*"
+        ]
       }
     ],
     "win": {

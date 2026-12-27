@@ -480,14 +480,21 @@ void draw_bot_roster_hud(ImDrawList* dl, const EspFrameData& data, const CheatSe
 
 bool custom_toggle(const char* label, bool* v, std::array<float, 4>* color = nullptr)
 {
+    static std::unordered_map<const void*, float> toggle_anim;
+    const float dt = std::clamp(ImGui::GetIO().DeltaTime, 0.001f, 0.05f);
+    float& anim = toggle_anim[v];
+    const float target = *v ? 1.0f : 0.0f;
+    if (std::abs(anim - target) < 0.001f) anim = target;
+    else anim += (target - anim) * std::min(1.0f, dt * 16.0f);
+
     ImGui::PushID(label);
     const float h = 18.0f;
-    const float w = 34.0f;
+    const float w = 36.0f;
     const ImVec2 p = ImGui::GetCursorScreenPos();
     const float avail = ImGui::GetContentRegionAvail().x;
     const float right_reserve = color ? 26.0f : 0.0f;
     const float btn_w = std::max(w, avail - right_reserve);
-    ImGui::InvisibleButton("##toggle", ImVec2(btn_w, h + 4.0f));
+    ImGui::InvisibleButton("##toggle", ImVec2(btn_w, h + 6.0f));
     const bool clicked = ImGui::IsItemClicked();
     if (clicked) {
         *v = !*v;
@@ -495,20 +502,31 @@ bool custom_toggle(const char* label, bool* v, std::array<float, 4>* color = nul
     const bool hovered = ImGui::IsItemHovered();
     auto* dl = ImGui::GetWindowDrawList();
 
-    dl->AddText(ImVec2(p.x, p.y + 2.0f), *v ? IM_COL32(242, 244, 248, 255) : IM_COL32(170, 176, 190, 255), label);
+    const ImU32 text_col = hovered ? IM_COL32(255, 255, 255, 255)
+        : (*v ? IM_COL32(240, 246, 255, 255) : IM_COL32(160, 170, 188, 255));
+    dl->AddText(ImVec2(p.x, p.y + 3.0f), text_col, label);
 
     const float sx = p.x + btn_w - w;
-    const float sy = p.y + 2.0f;
-    const ImU32 track = *v
-        ? (hovered ? IM_COL32(255, 68, 98, 255) : IM_COL32(232, 42, 74, 255))
-        : (hovered ? IM_COL32(48, 54, 70, 255) : IM_COL32(36, 40, 52, 255));
+    const float sy = p.y + 3.0f;
+    const int tr = static_cast<int>(std::lerp(30.0f, hovered ? 56.0f : 42.0f, anim));
+    const int tg = static_cast<int>(std::lerp(35.0f, hovered ? 196.0f : 178.0f, anim));
+    const int tb = static_cast<int>(std::lerp(48.0f, 248.0f, anim));
+    const ImU32 track = IM_COL32(tr, tg, tb, 255);
+    const ImU32 border = IM_COL32(
+        static_cast<int>(std::lerp(58.0f, 125.0f, anim)),
+        static_cast<int>(std::lerp(68.0f, 220.0f, anim)),
+        static_cast<int>(std::lerp(88.0f, 255.0f, anim)),
+        static_cast<int>(std::lerp(140.0f, 220.0f, anim)));
     dl->AddRectFilled(ImVec2(sx, sy), ImVec2(sx + w, sy + h), track, h * 0.5f);
-    dl->AddRect(ImVec2(sx, sy), ImVec2(sx + w, sy + h),
-                *v ? IM_COL32(255, 110, 130, 140) : IM_COL32(70, 78, 98, 140), h * 0.5f);
+    dl->AddRect(ImVec2(sx, sy), ImVec2(sx + w, sy + h), border, h * 0.5f, 0, 1.1f);
 
-    const float knob_r = (h - 6.0f) * 0.5f;
-    const float kx = *v ? (sx + w - knob_r - 3.0f) : (sx + knob_r + 3.0f);
-    dl->AddCircleFilled(ImVec2(kx, sy + h * 0.5f), knob_r, IM_COL32(248, 250, 252, 255), 16);
+    const float knob_r = (h - 6.0f) * 0.5f + (hovered ? 0.6f : 0.0f);
+    const float kx = std::lerp(sx + knob_r + 3.0f, sx + w - knob_r - 3.0f, anim);
+    if (anim > 0.05f) {
+        dl->AddCircleFilled(ImVec2(kx, sy + h * 0.5f), knob_r + 3.0f,
+                            IM_COL32(56, 189, 248, static_cast<int>(anim * 58.0f)), 16);
+    }
+    dl->AddCircleFilled(ImVec2(kx, sy + h * 0.5f), knob_r, IM_COL32(248, 250, 255, 255), 16);
     if (color) {
         ImGui::SameLine(0.0f, 6.0f);
         ImGui::ColorEdit4("##col", color->data(),
@@ -601,38 +619,76 @@ void keybind_row(const char* label, Keybind& kb, bool allow_mode = true,
     ImGui::PopID();
 }
 
+void draw_slider_skin(const ImVec2& rmin, const ImVec2& rmax, float t, bool active, bool hovered)
+{
+    auto* dl = ImGui::GetWindowDrawList();
+    const float cy = 0.5f * (rmin.y + rmax.y);
+    const float track_h = 5.0f;
+    const float pad_x = 5.0f;
+    const float x0 = rmin.x + pad_x;
+    const float x1 = std::max(x0 + 8.0f, rmax.x - pad_x);
+    const float kx = std::lerp(x0, x1, std::clamp(t, 0.0f, 1.0f));
+    dl->AddRectFilled({x0, cy - track_h * 0.5f}, {x1, cy + track_h * 0.5f}, IM_COL32(24, 30, 44, 255), 3.0f);
+    dl->AddRectFilled({x0, cy - track_h * 0.5f}, {kx, cy + track_h * 0.5f},
+                      active ? IM_COL32(103, 218, 255, 255) : IM_COL32(56, 189, 248, 235), 3.0f);
+    const float r = active ? 6.5f : (hovered ? 6.0f : 5.2f);
+    if (active || hovered) {
+        dl->AddCircleFilled({kx, cy}, r + 3.5f, IM_COL32(56, 189, 248, 65), 16);
+    }
+    dl->AddCircleFilled({kx, cy}, r, IM_COL32(245, 250, 255, 255), 16);
+    dl->AddCircle({kx, cy}, r, IM_COL32(14, 116, 144, 200), 16, 1.2f);
+}
+
 void ui_slider_float(const char* label, float* v, float vmin, float vmax, const char* fmt)
 {
     ImGui::PushID(label);
-    ImGui::TextColored(ImVec4(0.84f, 0.88f, 0.95f, 1.0f), "%s", label);
+    ImGui::TextColored(ImVec4(0.86f, 0.90f, 0.96f, 1.0f), "%s", label);
     char val_buf[48]{};
     std::snprintf(val_buf, sizeof(val_buf), fmt, *v);
     const float vw = ImGui::CalcTextSize(val_buf).x;
     ImGui::SameLine(std::max(120.0f, ImGui::GetContentRegionAvail().x - vw));
-    ImGui::TextColored(ImVec4(0.35f, 0.82f, 0.99f, 1.0f), "%s", val_buf);
+    ImGui::TextColored(ImVec4(0.38f, 0.84f, 1.0f, 1.0f), "%s", val_buf);
     ImGui::SetNextItemWidth(-1.0f);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(0, 0, 0, 0));
     ImGui::SliderFloat("##sl", v, vmin, vmax, "");
+    ImGui::PopStyleColor(5);
+    const float span = std::max(1e-6f, vmax - vmin);
+    draw_slider_skin(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+                     (*v - vmin) / span, ImGui::IsItemActive(), ImGui::IsItemHovered());
     ImGui::PopID();
 }
 
 void ui_slider_int(const char* label, int* v, int vmin, int vmax, const char* fmt)
 {
     ImGui::PushID(label);
-    ImGui::TextColored(ImVec4(0.84f, 0.88f, 0.95f, 1.0f), "%s", label);
+    ImGui::TextColored(ImVec4(0.86f, 0.90f, 0.96f, 1.0f), "%s", label);
     char val_buf[48]{};
     std::snprintf(val_buf, sizeof(val_buf), fmt, *v);
     const float vw = ImGui::CalcTextSize(val_buf).x;
     ImGui::SameLine(std::max(120.0f, ImGui::GetContentRegionAvail().x - vw));
-    ImGui::TextColored(ImVec4(0.35f, 0.82f, 0.99f, 1.0f), "%s", val_buf);
+    ImGui::TextColored(ImVec4(0.38f, 0.84f, 1.0f, 1.0f), "%s", val_buf);
     ImGui::SetNextItemWidth(-1.0f);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(0, 0, 0, 0));
     ImGui::SliderInt("##sli", v, vmin, vmax, "");
+    ImGui::PopStyleColor(5);
+    const float span = std::max(1.0f, static_cast<float>(vmax - vmin));
+    draw_slider_skin(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+                     static_cast<float>(*v - vmin) / span, ImGui::IsItemActive(), ImGui::IsItemHovered());
     ImGui::PopID();
 }
 
 bool ui_combo(const char* label, int* v, const char* const items[], int count)
 {
     ImGui::PushID(label);
-    ImGui::TextColored(ImVec4(0.84f, 0.88f, 0.95f, 1.0f), "%s", label);
+    ImGui::TextColored(ImVec4(0.86f, 0.90f, 0.96f, 1.0f), "%s", label);
     ImGui::SetNextItemWidth(-1.0f);
     const bool changed = ImGui::Combo("##cmb", v, items, count);
     ImGui::PopID();
@@ -641,15 +697,21 @@ bool ui_combo(const char* label, int* v, const char* const items[], int count)
 
 void begin_card(const char* title, float height = 0.0f)
 {
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.068f, 0.084f, 0.124f, 0.98f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.20f, 0.27f, 0.38f, 0.65f));
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 9.0f);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.056f, 0.072f, 0.108f, 0.98f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.16f, 0.22f, 0.34f, 0.72f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f, 12.0f));
     ImGui::BeginChild(title, ImVec2(0.0f, height),
                       ImGuiChildFlags_Borders | (height <= 0.0f ? ImGuiChildFlags_AutoResizeY : 0));
-    ImGui::TextColored(ImVec4(0.36f, 0.82f, 1.0f, 1.0f), "%s", title);
+    auto* cdl = ImGui::GetWindowDrawList();
+    const ImVec2 cp = ImGui::GetCursorScreenPos();
+    cdl->AddCircleFilled({cp.x + 4.0f, cp.y + 7.5f}, 3.2f, IM_COL32(56, 189, 248, 240), 12);
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 14.0f);
+    ImGui::TextColored(ImVec4(0.49f, 0.86f, 1.0f, 1.0f), "%s", title);
+    ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(0.18f, 0.26f, 0.38f, 0.55f));
     ImGui::Separator();
-    ImGui::Dummy(ImVec2(0.0f, 2.0f));
+    ImGui::PopStyleColor();
+    ImGui::Dummy(ImVec2(0.0f, 3.0f));
 }
 
 void end_card()
@@ -1130,40 +1192,48 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
                      MpBridge* mp_bridge)
 {
     (void)mp_bridge;
+    static int active_tab = 0;
+    static float open_anim = 0.0f;
+    static float indicator_y = 0.0f;
     if (!cfg.menu_open) {
+        open_anim = 0.0f;
         return;
     }
-    static int active_tab = 0;
+    const float dt = std::clamp(ImGui::GetIO().DeltaTime, 0.001f, 0.05f);
+    open_anim = std::min(1.0f, open_anim + dt * 9.5f);
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 9.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, open_anim);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 5.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 6.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 6.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 7.0f));
 
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.045f, 0.056f, 0.082f, 0.96f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.22f, 0.74f, 0.97f, 0.36f));
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.095f, 0.12f, 0.17f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.13f, 0.17f, 0.24f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.036f, 0.046f, 0.072f, 0.96f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.22f, 0.74f, 0.97f, 0.34f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.088f, 0.114f, 0.168f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.125f, 0.162f, 0.235f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.16f, 0.21f, 0.30f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_SliderGrab, ImVec4(0.22f, 0.74f, 0.97f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(0.45f, 0.85f, 1.0f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.11f, 0.14f, 0.21f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.14f, 0.52f, 0.76f, 0.88f));
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.098f, 0.132f, 0.20f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.14f, 0.52f, 0.76f, 0.90f));
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.22f, 0.74f, 0.97f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.18f, 0.62f, 0.86f, 0.65f));
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.22f, 0.74f, 0.97f, 0.85f));
     ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(0.35f, 0.84f, 1.0f, 1.0f));
 
-    if (fonts.label) {
+    if (fonts.value) {
+        ImGui::PushFont(fonts.value);
+    } else if (fonts.label) {
         ImGui::PushFont(fonts.label);
     }
 
     const float win_w = std::min(1040.0f, screen_w * 0.92f);
     const float win_h = std::min(680.0f, screen_h * 0.90f);
     ImGui::SetNextWindowSize(ImVec2(win_w, win_h), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowPos(ImVec2((screen_w - win_w) * 0.5f, (screen_h - win_h) * 0.5f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(ImVec2((screen_w - win_w) * 0.5f, (screen_h - win_h) * 0.5f + (1.0f - open_anim) * 14.0f), ImGuiCond_FirstUseEver);
 
     constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar;
     if (ImGui::Begin("BlupBlup Overlay", nullptr, flags)) {
@@ -1174,9 +1244,9 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
 
         wdl->AddRectFilled(win_pos, ImVec2(win_pos.x + win_sz.x, win_pos.y + 2.5f), accent);
 
-        // Modern left sidebar with BlupBlup double-bubble vector emblem
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.032f, 0.042f, 0.064f, 1.0f));
-        ImGui::BeginChild("##sidebar", ImVec2(212.0f, 0.0f), ImGuiChildFlags_None);
+        // Modern left sidebar with BlupBlup double-bubble vector emblem and sliding tab bar
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.028f, 0.036f, 0.058f, 1.0f));
+        ImGui::BeginChild("##sidebar", ImVec2(216.0f, 0.0f), ImGuiChildFlags_None);
         const ImVec2 sb_pos = ImGui::GetWindowPos();
         const float ix = sb_pos.x + 16.0f, iy = sb_pos.y + 16.0f, isz = 32.0f;
         wdl->AddRectFilled({ix, iy}, {ix + isz, iy + isz}, IM_COL32(10, 26, 44, 255), 8.0f);
@@ -1186,7 +1256,7 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
         wdl->AddCircleFilled({ix + 22.0f, iy + 11.5f}, 4.3f, IM_COL32(125, 211, 252, 240), 20);
         wdl->AddCircleFilled({ix + 20.6f, iy + 10.1f}, 1.2f, IM_COL32(240, 252, 255, 225), 10);
 
-        ImGui::SetCursorPos(ImVec2(58.0f, 16.0f));
+        ImGui::SetCursorPos(ImVec2(58.0f, 15.0f));
         if (fonts.heading) ImGui::PushFont(fonts.heading);
         ImGui::TextColored(ImVec4(0.95f, 0.98f, 1.0f, 1.0f), "BLUPBLUP");
         if (fonts.heading) ImGui::PopFont();
@@ -1198,6 +1268,8 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             "AIMBOT & HVH", "VISUALS & ESP", "CHAMS & WORLD", "MOVEMENT", "CROSSHAIR & CFG", "BOT MATCH & MODES"
         };
         active_tab = std::clamp(active_tab, 0, static_cast<int>(kTabs.size()) - 1);
+        float first_tab_y = sb_pos.y + 68.0f;
+        float target_ind_y = first_tab_y;
         for (int i = 0; i < static_cast<int>(kTabs.size()); ++i) {
             const bool selected = active_tab == i;
             ImGui::SetCursorPosX(12.0f);
@@ -1205,19 +1277,21 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
                 ? ImVec4(0.22f, 0.74f, 0.97f, 0.16f)
                 : ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
             ImGui::PushStyleColor(ImGuiCol_Text, selected
-                ? ImVec4(0.96f, 0.99f, 1.0f, 1.0f)
-                : ImVec4(0.60f, 0.67f, 0.77f, 1.0f));
-            if (ImGui::Button(kTabs[i], ImVec2(188.0f, 36.0f))) {
+                ? ImVec4(0.98f, 0.99f, 1.0f, 1.0f)
+                : ImVec4(0.60f, 0.68f, 0.78f, 1.0f));
+            if (ImGui::Button(kTabs[i], ImVec2(192.0f, 38.0f))) {
                 active_tab = i;
             }
-            if (selected) {
-                const ImVec2 bmin = ImGui::GetItemRectMin();
-                const ImVec2 bmax = ImGui::GetItemRectMax();
-                ImGui::GetWindowDrawList()->AddRectFilled(
-                    ImVec2(bmin.x, bmin.y + 7.0f), ImVec2(bmin.x + 3.5f, bmax.y - 7.0f), accent, 2.0f);
-            }
+            const ImVec2 bmin = ImGui::GetItemRectMin();
+            if (i == 0) first_tab_y = bmin.y;
+            if (selected) target_ind_y = bmin.y;
             ImGui::PopStyleColor(2);
         }
+        if (indicator_y <= 1.0f) indicator_y = target_ind_y;
+        else indicator_y += (target_ind_y - indicator_y) * std::min(1.0f, dt * 18.0f);
+        ImGui::GetWindowDrawList()->AddRectFilled(
+            ImVec2(sb_pos.x + 12.0f, indicator_y + 7.0f),
+            ImVec2(sb_pos.x + 15.5f, indicator_y + 31.0f), accent, 2.0f);
 
         ImGui::SetCursorPos(ImVec2(14.0f, win_sz.y - 82.0f));
         ImGui::BeginGroup();
@@ -1300,6 +1374,9 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             custom_toggle("No Recoil (RCS)", &cfg.aim_no_recoil);
             custom_toggle("No Spread (0 Error)", &cfg.aim_no_spread);
             custom_toggle("Infinite Ammo", &cfg.aim_infinite_ammo);
+            if (!cfg.aim_infinite_ammo) {
+                custom_toggle("Realistic Magazine (Reload)", &cfg.limited_ammo_override);
+            }
             custom_toggle("Instant Equip / Draw", &cfg.aim_instant_equip);
             ImGui::Spacing();
             custom_toggle("Triggerbot", &cfg.trigger_enabled);
@@ -1433,29 +1510,9 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             }
             ImGui::Spacing();
             ImGui::TextWrapped("Night Mode dims static map lighting & skybox for maximum Chams and ESP clarity.");
-            end_card();
-
             ImGui::Spacing();
-            begin_card("SKINS, SPRAYS & HERO MODELS");
-            static constexpr const char* kFinishes[] = {
-                "Use Lobby Collection", "BlupBlup Cyan", "Royal Gold", "Crimson Ruby",
-                "Plasma Violet", "Emerald Jade", "Rose Quartz", "Rainbow Chroma"
-            };
-            ui_combo("Weapon Finish Override", &cfg.weapon_skin_finish, kFinishes, IM_ARRAYSIZE(kFinishes));
-            custom_toggle("Custom Weapon RGB Tint", &cfg.weapon_skin_custom, &cfg.weapon_skin_color);
-            static constexpr const char* kSprays[] = {
-                "Snow Leopard", "Trash Can", "BlupBlup Bubbles", "Radiant Crown",
-                "Iron Man Core", "Recep Ivedik"
-            };
-            ui_combo("Wall Spray Design", &cfg.wall_spray_style, kSprays, IM_ARRAYSIZE(kSprays));
+            ImGui::TextDisabled("Sprays, custom 3D skins & custom agents live in Collection and the [N] Agent Picker.");
             keybind_row("Wall Spray Key", cfg.kb_spray, false);
-            static constexpr const char* kHeroModels[] = {
-                "Valorant Default", "Recep Ivedik", "Iron Man (Mk85)", "Cyber Knight"
-            };
-            ui_combo("Custom 3D Agent Model", &cfg.custom_agent_model, kHeroModels, IM_ARRAYSIZE(kHeroModels));
-            if (cfg.custom_agent_model > 0) {
-                custom_toggle("Apply Hero Model to Bots", &cfg.custom_agent_on_bots);
-            }
             end_card();
             ImGui::Columns(1);
         } else if (active_tab == 3) {
@@ -1466,14 +1523,10 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             ui_combo("Auto Air-Strafe", &cfg.auto_strafe, kStrafe, IM_ARRAYSIZE(kStrafe));
             ui_slider_float("Speed Hack Multiplier", &cfg.speed_multiplier, 1.0f, 5.0f, "%.2fx");
             keybind_row("Speed Key", cfg.kb_speed);
-            ui_slider_float("Gravity Scale", &cfg.gravity_multiplier, 0.2f, 2.5f, "%.2fx");
-            ui_slider_float("Jump Boost", &cfg.jump_boost, 1.0f, 3.0f, "%.2fx");
             custom_toggle("Instant Fast-Stop", &cfg.fast_stop);
             custom_toggle("Omni-Sprint / Air Accel", &cfg.omni_sprint);
-            custom_toggle("Wall Climb (Spider)", &cfg.wall_climb);
             custom_toggle("No Hit-Slow (Anti-Tag)", &cfg.no_hit_slow);
             custom_toggle("No Landing Slowdown", &cfg.no_land_slow);
-            custom_toggle("Air Jump (Multi-Jump)", &cfg.air_jump);
             custom_toggle("Slow Walk (Accurate)", &cfg.slow_walk);
             keybind_row("Slow Walk Key", cfg.kb_slow_walk, true, 1, &cfg.slow_walk);
             if (cfg.slow_walk) {
@@ -1482,7 +1535,7 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             end_card();
 
             ImGui::NextColumn();
-            begin_card("THIRD PERSON & WORLD EXPLOITS");
+            begin_card("THIRD PERSON & CAMERA");
             custom_toggle("Third Person", &cfg.third_person);
             keybind_row("3rd Person Key", cfg.kb_third_person, true, 2, &cfg.third_person);
             if (cfg.third_person) {
@@ -1499,9 +1552,6 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
                 custom_toggle("Keep 3P While Scoped", &cfg.tp_allow_ads);
             }
             ImGui::Separator();
-            custom_toggle("3D Fly (Space=Up, Ctrl=Dn)", &cfg.fly_enabled);
-            custom_toggle("Noclip (Ignore Walls)", &cfg.noclip_enabled);
-            keybind_row("Fly/Noclip Key", cfg.kb_fly);
             custom_toggle("Fake Duck (Oscillate)", &cfg.fake_duck);
             keybind_row("Fake Duck Key", cfg.kb_fake_duck, true, 1, &cfg.fake_duck);
             custom_toggle("God Mode (Invincible)", &cfg.god_mode);
@@ -1542,11 +1592,11 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             keybind_row("Chams", cfg.kb_chams);
             keybind_row("Third Person", cfg.kb_third_person);
             keybind_row("Speed Hack", cfg.kb_speed);
-            keybind_row("Fly / Noclip", cfg.kb_fly);
             keybind_row("Fake Duck", cfg.kb_fake_duck, true, 1, &cfg.fake_duck);
             keybind_row("Slow Walk", cfg.kb_slow_walk, true, 1, &cfg.slow_walk);
             keybind_row("Defuse Spike", cfg.kb_defuse);
             keybind_row("Wall Spray", cfg.kb_spray, false);
+            keybind_row("Chat Key", cfg.kb_chat, false);
             end_card();
 
             ImGui::NextColumn();
@@ -1673,11 +1723,11 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
     }
     ImGui::End();
 
-    if (fonts.label) {
+    if (fonts.value || fonts.label) {
         ImGui::PopFont();
     }
     ImGui::PopStyleColor(13);
-    ImGui::PopStyleVar(6);
+    ImGui::PopStyleVar(7);
 }
 
 } // namespace aimval

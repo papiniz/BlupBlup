@@ -69,6 +69,7 @@ struct CheatSettings {
     bool aim_no_recoil = false;
     bool aim_no_spread = false;
     bool aim_infinite_ammo = false;
+    bool limited_ammo_override = false;
     bool aim_instant_equip = false;
     bool hitbox_scale_enabled = false;
     float hitbox_scale = 1.45f;
@@ -180,20 +181,14 @@ struct CheatSettings {
     bool aspect_override_enabled = false;
     float aspect_ratio = 1.333f; // e.g. 4:3 = 1.333
 
-    // 5. Movement, World & Exploits
+    // 5. Movement & Combat QoL
     bool bhop_enabled = false;
     int auto_strafe = 0; // 0 = Off, 1 = Directional, 2 = Rage
     float speed_multiplier = 1.0f;
-    float gravity_multiplier = 1.0f;
-    float jump_boost = 1.0f;
     bool no_hit_slow = false;
     bool no_land_slow = false;
-    bool air_jump = false;
     bool fast_stop = false;
     bool omni_sprint = false;
-    bool wall_climb = false;
-    bool fly_enabled = false;
-    bool noclip_enabled = false;
     bool fake_duck = false;
     bool slow_walk = false;
     float slow_walk_speed = 0.45f;
@@ -205,16 +200,12 @@ struct CheatSettings {
     float time_scale = 1.0f;
     std::array<float, 4> tracer_color{0.98f, 0.24f, 0.45f, 1.0f};
 
-    // BlupBlup Experience: Hurt Vignette, Spectator, Weapon Chroma Studio, Wall Sprays & Custom Hero Models
+    // BlupBlup Experience: Hurt Vignette, Spectator, Wall Spray Key & Active Spray Id
     bool hurt_vignette_enabled = true;
     bool bm_spectate_on_death = true;
-    int weapon_skin_finish = 0; // 0=Off, 1=BlupBlup Cyan, 2=Royal Gold, 3=Crimson Ruby, 4=Plasma Violet, 5=Emerald Jade, 6=Rose Quartz, 7=Rainbow Chroma
-    bool weapon_skin_custom = false;
-    std::array<float, 4> weapon_skin_color{0.20f, 0.85f, 1.0f, 1.0f};
-    int wall_spray_style = 2; // 0=Snow Leopard, 1=Trash Can, 2=BlupBlup, 3=Radiant Crown, 4=Iron Man Core, 5=Recep Ivedik
+    std::string wall_spray_id = "cat-stare";
     Keybind kb_spray{'Y', 1};
-    int custom_agent_model = 0; // 0=Valorant Default, 1=Recep Ivedik, 2=Iron Man (Mk85), 3=Cyber Knight
-    bool custom_agent_on_bots = false;
+    Keybind kb_chat{0x0D /* VK_RETURN */, 0};
 
     // 6. Keybinds (Aimbot & Trigger default to Hold-friendly mode when bound!)
     Keybind kb_menu{0x2D /* VK_INSERT */, 2};
@@ -228,7 +219,6 @@ struct CheatSettings {
     Keybind kb_chams{0, 0};
     Keybind kb_third_person{'V', 2};
     Keybind kb_speed{0, 0};
-    Keybind kb_fly{0, 2};
     Keybind kb_fake_duck{0, 1};
     Keybind kb_slow_walk{0, 1};
 
@@ -319,12 +309,10 @@ struct CheatSettings {
                chams_enabled || third_person || fov_override_enabled ||
                vm_fov_override_enabled || aspect_override_enabled || radar_enabled ||
                bhop_enabled || auto_strafe > 0 || speed_multiplier > 1.01f ||
-               gravity_multiplier < 0.99f || gravity_multiplier > 1.01f ||
-               jump_boost > 1.01f || fast_stop || omni_sprint || wall_climb ||
-               no_hit_slow || no_land_slow || air_jump || fly_enabled || noclip_enabled ||
+               fast_stop || omni_sprint || no_hit_slow || no_land_slow ||
                fake_duck || slow_walk || god_mode || pause_timer || no_flash || no_smoke ||
                aim_no_recoil || aim_no_spread || aim_rapidfire ||
-               aim_infinite_ammo || aim_instant_equip ||
+               aim_infinite_ammo || limited_ammo_override || aim_instant_equip ||
                hitbox_scale_enabled || resolver_enabled || double_tap || backtrack_enabled ||
                knife_aura || damage_multiplier > 1.01f || pierce_all_walls ||
                unlimited_abilities || freeze_bots || no_enemy_fire ||
@@ -340,7 +328,6 @@ struct CheatSettings {
         bool chams = false;
         bool third_person = false;
         bool speed = false;
-        bool fly = false;
         bool fake_duck = false;
         bool slow_walk = false;
         bool defuse = false;
@@ -371,6 +358,7 @@ struct CheatSettings {
         out.noRecoil = aim_no_recoil;
         out.noSpread = aim_no_spread;
         out.infiniteAmmo = aim_infinite_ammo;
+        out.forceLimitedAmmo = limited_ammo_override;
         out.instantEquip = aim_instant_equip;
         out.hitboxScale = hitbox_scale_enabled ? hitbox_scale : 1.0;
         out.resolver = resolver_enabled;
@@ -388,16 +376,10 @@ struct CheatSettings {
         out.bhop = bhop_enabled;
         out.autoStrafe = auto_strafe;
         out.speedMultiplier = active.speed ? speed_multiplier : 1.0f;
-        out.gravityMultiplier = gravity_multiplier;
-        out.jumpBoost = jump_boost;
         out.fastStop = fast_stop;
         out.omniSprint = omni_sprint;
-        out.wallClimb = wall_climb;
         out.noHitSlow = no_hit_slow;
         out.noLandSlow = no_land_slow;
-        out.airJump = air_jump;
-        out.fly = fly_enabled && active.fly;
-        out.noclip = noclip_enabled && active.fly;
         out.fakeDuck = fake_duck && active.fake_duck;
         out.slowWalk = slow_walk && active.slow_walk;
         out.slowWalkSpeed = slow_walk_speed;
@@ -519,12 +501,8 @@ struct CheatSettings {
         bhop_enabled = true;
         auto_strafe = 1;
         speed_multiplier = 1.0f;
-        gravity_multiplier = 1.0f;
-        jump_boost = 1.0f;
         no_hit_slow = false;
         no_land_slow = false;
-        fly_enabled = false;
-        noclip_enabled = false;
         god_mode = false;
         no_flash = false;
         no_smoke = false;
@@ -722,6 +700,7 @@ private:
             {"aim_no_recoil", s.aim_no_recoil},
             {"aim_no_spread", s.aim_no_spread},
             {"aim_infinite_ammo", s.aim_infinite_ammo},
+            {"limited_ammo_override", s.limited_ammo_override},
             {"aim_instant_equip", s.aim_instant_equip},
             {"hitbox_scale_enabled", s.hitbox_scale_enabled},
             {"hitbox_scale", s.hitbox_scale},
@@ -823,16 +802,10 @@ private:
             {"bhop_enabled", s.bhop_enabled},
             {"auto_strafe", s.auto_strafe},
             {"speed_multiplier", s.speed_multiplier},
-            {"gravity_multiplier", s.gravity_multiplier},
-            {"jump_boost", s.jump_boost},
             {"no_hit_slow", s.no_hit_slow},
             {"no_land_slow", s.no_land_slow},
-            {"air_jump", s.air_jump},
             {"fast_stop", s.fast_stop},
             {"omni_sprint", s.omni_sprint},
-            {"wall_climb", s.wall_climb},
-            {"fly_enabled", s.fly_enabled},
-            {"noclip_enabled", s.noclip_enabled},
             {"fake_duck", s.fake_duck},
             {"slow_walk", s.slow_walk},
             {"slow_walk_speed", s.slow_walk_speed},
@@ -843,6 +816,9 @@ private:
             {"custom_tracers", s.custom_tracers},
             {"time_scale", s.time_scale},
             {"tracer_color", s.tracer_color},
+            {"hurt_vignette_enabled", s.hurt_vignette_enabled},
+            {"bm_spectate_on_death", s.bm_spectate_on_death},
+            {"wall_spray_id", s.wall_spray_id},
             {"kb_menu", kb_json(s.kb_menu)},
             {"kb_aim", kb_json(s.kb_aim)},
             {"kb_trigger", kb_json(s.kb_trigger)},
@@ -854,9 +830,10 @@ private:
             {"kb_chams", kb_json(s.kb_chams)},
             {"kb_third_person", kb_json(s.kb_third_person)},
             {"kb_speed", kb_json(s.kb_speed)},
-            {"kb_fly", kb_json(s.kb_fly)},
             {"kb_fake_duck", kb_json(s.kb_fake_duck)},
             {"kb_slow_walk", kb_json(s.kb_slow_walk)},
+            {"kb_spray", kb_json(s.kb_spray)},
+            {"kb_chat", kb_json(s.kb_chat)},
             {"bm_enabled", s.bm_enabled},
             {"bm_bot_count", s.bm_bot_count},
             {"bm_rank", s.bm_rank},
@@ -952,6 +929,7 @@ private:
         get_b("aim_no_recoil", s.aim_no_recoil);
         get_b("aim_no_spread", s.aim_no_spread);
         get_b("aim_infinite_ammo", s.aim_infinite_ammo);
+        get_b("limited_ammo_override", s.limited_ammo_override);
         get_b("aim_instant_equip", s.aim_instant_equip);
         get_b("hitbox_scale_enabled", s.hitbox_scale_enabled);
         get_f("hitbox_scale", s.hitbox_scale);
@@ -1053,16 +1031,10 @@ private:
         get_b("bhop_enabled", s.bhop_enabled);
         get_i("auto_strafe", s.auto_strafe);
         get_f("speed_multiplier", s.speed_multiplier);
-        get_f("gravity_multiplier", s.gravity_multiplier);
-        get_f("jump_boost", s.jump_boost);
         get_b("no_hit_slow", s.no_hit_slow);
         get_b("no_land_slow", s.no_land_slow);
-        get_b("air_jump", s.air_jump);
         get_b("fast_stop", s.fast_stop);
         get_b("omni_sprint", s.omni_sprint);
-        get_b("wall_climb", s.wall_climb);
-        get_b("fly_enabled", s.fly_enabled);
-        get_b("noclip_enabled", s.noclip_enabled);
         get_b("fake_duck", s.fake_duck);
         get_b("slow_walk", s.slow_walk);
         get_f("slow_walk_speed", s.slow_walk_speed);
@@ -1073,6 +1045,9 @@ private:
         get_b("custom_tracers", s.custom_tracers);
         get_f("time_scale", s.time_scale);
         get_col("tracer_color", s.tracer_color);
+        get_b("hurt_vignette_enabled", s.hurt_vignette_enabled);
+        get_b("bm_spectate_on_death", s.bm_spectate_on_death);
+        if (j.contains("wall_spray_id") && j["wall_spray_id"].is_string()) s.wall_spray_id = j["wall_spray_id"].get<std::string>();
         get_kb("kb_menu", s.kb_menu);
         get_kb("kb_aim", s.kb_aim);
         get_kb("kb_trigger", s.kb_trigger);
@@ -1084,9 +1059,10 @@ private:
         get_kb("kb_chams", s.kb_chams);
         get_kb("kb_third_person", s.kb_third_person);
         get_kb("kb_speed", s.kb_speed);
-        get_kb("kb_fly", s.kb_fly);
         get_kb("kb_fake_duck", s.kb_fake_duck);
         get_kb("kb_slow_walk", s.kb_slow_walk);
+        get_kb("kb_spray", s.kb_spray);
+        get_kb("kb_chat", s.kb_chat);
         get_b("bm_enabled", s.bm_enabled);
         get_i("bm_bot_count", s.bm_bot_count);
         get_i("bm_rank", s.bm_rank);

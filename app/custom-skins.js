@@ -341,6 +341,24 @@ function locations(app) {
 // Start after game asset repair and before either menu injection or a native launch.
 async function prepare(app, progress, signal) {
   const {home, nativeDir} = locations(app);
+  if (app?.isPackaged) {
+    const bundled = path.join(process.resourcesPath, "CustomSkins");
+    const destRoot = path.join(home, "CustomSkins");
+    try {
+      if (fs.existsSync(bundled)) {
+        fs.mkdirSync(destRoot, { recursive: true });
+        for (const entry of fs.readdirSync(bundled, { withFileTypes: true })) {
+          if (!entry.isDirectory()) continue;
+          const target = path.join(destRoot, entry.name);
+          if (!fs.existsSync(path.join(target, "manifest.json"))) {
+            fs.cpSync(path.join(bundled, entry.name), target, { recursive: true });
+          }
+        }
+      }
+    } catch (error) {
+      console.warn("Bundled skins seed:", error.message);
+    }
+  }
   library = require("./skin-updates.js").createLibrary({
     home, nativeDir, packaged: app.isPackaged, appVersion: require("./package.json").version,
     reserved: reservedIds(__dirname, nativeDir), progress, signal

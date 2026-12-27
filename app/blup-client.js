@@ -126,9 +126,11 @@
     .blup-fr-empty { margin:auto 0; text-align:center; padding:24px 10px; color:#94a3b8; }
     .blup-fr-empty b { display:block; color:#e2e8f0; margin-bottom:6px; font-size:14px; }
     .blup-fr-row { display:flex; align-items:center; justify-content:space-between; padding:9px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(148,163,184,0.1); }
-    .blup-open-client-pill { position:fixed; right:18px; bottom:18px; z-index:2147481000; background:rgba(13,18,29,0.92);
-      border:1px solid rgba(56,189,248,0.4); color:#7dd3fc; border-radius:999px; padding:8px 14px; font:700 12px/1 inherit; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,0.45); }
-    .blup-open-client-pill:hover { background:#0284c7; color:#fff; }
+    .blup-open-client-pill { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 11px; border-radius:4px;
+      background:rgba(14,22,36,0.9); border:1px solid rgba(56,189,248,0.42); color:#7dd3fc; font:700 11.5px/1 var(--es-head, inherit);
+      letter-spacing:.06em; text-transform:uppercase; cursor:pointer; transition:background .15s, color .15s, border-color .15s; white-space:nowrap; }
+    .blup-open-client-pill:hover { background:#0284c7; border-color:#38bdf8; color:#fff; }
+    .blup-open-client-pill.is-floating { position:fixed; top:12px; right:16px; z-index:2147481000; border-radius:999px; box-shadow:0 8px 24px rgba(0,0,0,0.45); }
   `;
   document.head.appendChild(STYLE);
 
@@ -654,15 +656,30 @@
         class: "blup-open-client-pill",
         onClick: () => { state.open = true; refreshCloudAndReleases(); render(); },
       }, "◉ BlupBlup Client");
-      document.body.appendChild(pill);
+    }
+    const bar = document.querySelector(".es-bar-right");
+    if (bar) {
+      pill.classList.remove("is-floating");
+      if (pill.parentNode !== bar) bar.prepend(pill);
+    } else {
+      pill.classList.add("is-floating");
+      if (pill.parentNode !== document.body) document.body.appendChild(pill);
     }
     root.classList.toggle("is-open", state.open);
-    pill.style.display = state.open ? "none" : "block";
+    pill.style.display = state.open ? "none" : "inline-flex";
     root.replaceChildren();
     if (!state.open) return;
     if (!state.signedIn && !state.guest) root.append(buildAuthView());
     else root.append(buildMainHub());
   }
+  window.__blupMountClientPill = () => {
+    if (!pill) return;
+    const bar = document.querySelector(".es-bar-right");
+    if (bar && pill.parentNode !== bar) {
+      pill.classList.remove("is-floating");
+      bar.prepend(pill);
+    }
+  };
 
   updApi()?.onState?.((u) => {
     state.update = u;

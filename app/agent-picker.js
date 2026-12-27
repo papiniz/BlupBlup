@@ -29,8 +29,15 @@
     { id: "cypher", name: "Cypher", role: "Sentinel", face: "/local/loading/faces/cypher.png",
       kit: [["cypherTrapwire", "Trapwire"], ["cypherCage", "Cyber Cage"], ["cypherSpycam", "Spycam"]] },
   ];
-  const nativeAgents = [...AGENTS, { id: "smonk", name: "Clove", role: "Controller",
-    face: "/local/loading/faces/clove.png", kit: [] }];
+  const CUSTOM_NATIVE_AGENTS = [
+    { id: "smonk", name: "Clove", role: "Controller", face: "/local/loading/faces/clove.png", kit: [] },
+    { id: "soldier", name: "Soldier", role: "Custom · 3D", face: "/local/loading/faces/soldier.png", kit: [["—", "No Abilities"]] },
+    { id: "michelle", name: "Michelle", role: "Custom · 3D", face: "/local/loading/faces/michelle.png", kit: [["—", "No Abilities"]] },
+    { id: "xbot", name: "X-Bot", role: "Custom · 3D", face: "/local/loading/faces/xbot.png", kit: [["—", "No Abilities"]] },
+    { id: "robomech", name: "RoboMech", role: "Custom · 3D", face: "/local/loading/faces/robomech.png", kit: [["—", "No Abilities"]] },
+  ];
+  const CUSTOM_NATIVE_IDS = new Set(CUSTOM_NATIVE_AGENTS.map((a) => a.id));
+  const nativeAgents = [...AGENTS, ...CUSTOM_NATIVE_AGENTS];
   const roster = () => {
     try {
       return window.__aimDesktop?.native && localStorage.getItem("aim-3d-engine-v1") === "native" &&
@@ -41,7 +48,8 @@
   const read = () => {
     try {
       const agents = roster();
-      if (agents === nativeAgents && localStorage.getItem("aim-native-agent") === "smonk") return "smonk";
+      const nat = localStorage.getItem("aim-native-agent");
+      if (agents === nativeAgents && CUSTOM_NATIVE_IDS.has(nat)) return nat;
       const v = localStorage.getItem("aim-agent");
       return AGENTS.some(a => a.id === v) ? v : "jett";
     } catch { return "jett"; }
@@ -127,7 +135,7 @@
       card.type = "button";
       const face = el("img", "ap-face"); face.src = a.face; face.alt = ""; face.draggable = false;
       const body = el("div");
-      const name = el("div", "ap-name"); name.append(el("span", "ap-key", String(i + 1)), el("span", "", a.name));
+      const name = el("div", "ap-name"); name.append(el("span", "ap-key", i < 9 ? String(i + 1) : "·"), el("span", "", a.name));
       const kit = el("div", "ap-kit");
       for (const [key, what] of a.kit) { const k = el("span"); k.append(el("i", "", keyLabel(key)), document.createTextNode(what)); kit.append(k); }
       body.append(name, el("div", "ap-role", a.role), kit);
@@ -137,7 +145,7 @@
       card.addEventListener("mouseenter", () => { focus = i; for (const [j, c] of [...list.children].entries()) c.classList.toggle("is-focus", j === i); });
       list.append(card);
     });
-    const range = agents === nativeAgents ? "1–8" : "1-6";
+    const range = agents === nativeAgents ? "1–9" : "1–7";
     panel.append(head, list, el("div", "ap-foot", range + " or click to pick · arrows + Enter · N or Esc to close"));
     root.append(panel);
   }
@@ -162,7 +170,7 @@
     const agent = roster().find((a) => a.id === id);
     if (!agent || id === read()) return;
     try {
-      if (id === "smonk") localStorage.setItem("aim-native-agent", id);
+      if (CUSTOM_NATIVE_IDS.has(id)) localStorage.setItem("aim-native-agent", id);
       else {
         if (roster() === nativeAgents) localStorage.removeItem("aim-native-agent");
         localStorage.setItem("aim-agent", id);
@@ -197,7 +205,7 @@
     }
     const agents = roster(), n = agents.length;
     focus = Math.max(0, Math.min(focus, n - 1));
-    const slot = /^(?:Digit|Numpad)([1-8])$/.exec(code);
+    const slot = /^(?:Digit|Numpad)([1-9])$/.exec(code);
     let used = true;
     if (pickerKeys().includes(code) || code === "Escape") close();
     else if (slot && Number(slot[1]) <= n) pick(agents[Number(slot[1]) - 1].id);

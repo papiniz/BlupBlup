@@ -61,6 +61,11 @@ struct MpLocalState {
     std::uint64_t shot_serial = 0;
 };
 
+struct MpChatMessage {
+    std::string sender;
+    std::string text;
+};
+
 struct MpRemoteShotEvent {
     av::sim::Vec3 origin{};
     av::sim::Vec3 direction{};
@@ -162,6 +167,7 @@ public:
               av::sim::Vec3 shot_origin, av::sim::Vec3 shot_dir, av::sim::Vec3 shot_end);
 
     void notify_local_died();
+    void send_chat(const std::string& text);
 
     [[nodiscard]] MpMode mode() const noexcept { return mode_; }
     [[nodiscard]] bool connected() const noexcept { return mode_ == MpMode::connected; }
@@ -178,6 +184,7 @@ public:
 
     [[nodiscard]] std::optional<av::sim::NetworkPeerSnapshot> peer_snapshot() const;
     [[nodiscard]] std::vector<MpRemoteShotEvent> drain_remote_shots();
+    [[nodiscard]] std::vector<MpChatMessage> drain_remote_chat();
     [[nodiscard]] bool consume_just_connected() noexcept;
 
 private:

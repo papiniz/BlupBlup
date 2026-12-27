@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "colossus-odin",
+  "name": "Colossus Odin",
+  "weapon": "odin",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#22c55e",
+  "files": {
+    "viewmodel/colossus-odin.pack": {
+      "bytes": 2629454,
+      "sha256": "ce362a303ddb73ecb8578bb477031287d87248ab6a0d74c063ef38a3bfd8318e"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 17609,
+      "sha256": "6f919c684cb90a9448bf323bdc2693007519d7c3725547b5c746486d133b61dc"
+    }
+  }
+}

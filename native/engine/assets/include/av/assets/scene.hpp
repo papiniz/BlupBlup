@@ -112,4 +112,29 @@ struct Scene {
 [[nodiscard]] Scene load_glb(const std::filesystem::path& path);
 [[nodiscard]] SceneCounts read_glb_counts(const std::filesystem::path& path);
 
+struct SkinnedVertex {
+    std::array<float, 3> position{};
+    std::array<float, 3> normal{};
+    std::array<float, 2> uv{};
+    std::array<std::uint16_t, 4> joints{};
+    std::array<float, 4> weights{1, 0, 0, 0};
+    std::uint32_t material = no_index;
+};
+
+struct SkinnedJoint {
+    std::string name;
+    int parent = -1;
+    std::array<float, 16> world{};
+};
+
+struct SkinnedMesh {
+    std::vector<SkinnedVertex> vertices;
+    std::vector<std::uint32_t> indices;
+    std::vector<SkinnedJoint> joints;
+    std::vector<Material> materials;
+    std::vector<Texture> textures;
+};
+
+[[nodiscard]] SkinnedMesh load_skinned_glb(const std::filesystem::path& path);
+
 }

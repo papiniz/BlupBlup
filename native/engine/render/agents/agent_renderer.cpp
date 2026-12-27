@@ -1040,6 +1040,7 @@ struct Renderer::Data {
     fs::path root;
     fs::path local_kayo_pack;
     std::map<std::string, fs::path, std::less<>> local_packs;
+    std::map<std::string, fs::path, std::less<>> custom_glbs;
     std::map<std::string, fs::path, std::less<>> equipment;
     std::optional<cosmetic::Presentations> skins;
     std::unique_ptr<Rig> motion;
@@ -1244,6 +1245,22 @@ Model& Renderer::Data::model(ID3D11DeviceContext* context, std::string_view look
     // Bot selection and seeds keep the upstream Clove id. Only local mesh lookup
     // uses the exported Smonk name; a missing/invalid local pack still loads stock Clove.
     const auto local_look = look == "clove" ? std::string_view{"smonk"} : look;
+    // Check custom rigged GLB models (Soldier, Michelle, X-Bot, RoboMech) before stock agent packs.
+    if (const auto custom = custom_glbs.find(local_look); custom != custom_glbs.end()) {
+        if (const auto it = models.find(local_look); it != models.end()) return it->second;
+        try {
+            auto mesh = rig.mesh_glb(custom->second);
+            const auto self = rig.self_body_indices(mesh, false);
+            mesh.indices.insert(mesh.indices.end(), self.begin(), self.end());
+            auto body = upload(device.Get(), context, std::move(mesh));
+            body.self_count = static_cast<unsigned>(self.size());
+            body.index_count -= body.self_count;
+            return models.emplace(local_look, std::move(body)).first->second;
+        } catch (const std::exception& e) {
+            av::log(av::LogLevel::warning, "Custom GLB agent " + custom->first + " failed: " + e.what());
+            custom_glbs.erase(custom);
+        }
+    }
     if (const auto file = local_packs.find(local_look); file != local_packs.end()) {
         if (auto it = models.find(local_look); it != models.end()) return it->second;
         const auto load = [&](const fs::path& path) {
@@ -1444,6 +1461,12 @@ Renderer::Renderer(ID3D11Device* device, const fs::path& root)
         for (const std::string id : {"jett", "neon", "chamber", "reyna", "iso", "raze", "cypher", "smonk"}) {
             if (const auto file = layers.resolve("content/agents/" + id + "-local.pack"))
                 data_->local_packs.emplace(id, *file);
+        }
+        for (const std::string id : {"soldier", "michelle", "xbot", "robomech"}) {
+            if (const auto file = layers.resolve("agents/custom/" + id + ".glb")) {
+                data_->custom_glbs.emplace(id, *file);
+                data_->looks.insert(id);
+            }
         }
         if (const auto file = layers.resolve("content/agents/core-motion.pack")) {
             try {

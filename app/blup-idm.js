@@ -180,6 +180,22 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
           if (msg.type === "snapshot") {
             lastSnapshot = msg;
             pushEngineSync();
+            return;
+          }
+          if (msg.type === "chat") {
+            nativeRoundApi?.sendCommand?.({
+              type: "chat-msg",
+              sender: String(msg.sender || "Player"),
+              text: String(msg.text || ""),
+              self: msg.userId === selfUserId,
+            });
+            return;
+          }
+          if (msg.type === "chat-muted") {
+            nativeRoundApi?.sendCommand?.({
+              type: "chat-muted",
+              muteRemainingMs: Number(msg.muteRemainingMs) || 30000,
+            });
           }
         });
       });
@@ -195,6 +211,8 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
         try { ws.send(JSON.stringify({ type: "state", x: m.x, y: m.y, z: m.z, yaw: m.yaw, pitch: m.pitch, weapon: m.weapon, crouch: m.crouch, firing: m.firing, alive: m.alive })); } catch {}
       } else if (m.type === "idm-hit") {
         try { ws.send(JSON.stringify({ type: "hit", targetUserId: m.targetUserId, damage: m.damage, headshot: !!m.headshot })); } catch {}
+      } else if (m.type === "idm-chat") {
+        try { ws.send(JSON.stringify({ type: "chat", text: String(m.text || "").slice(0, 140) })); } catch {}
       } else if (m.type === "closed" || m.type === "result") {
         closeSocket();
       }

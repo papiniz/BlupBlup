@@ -41,22 +41,22 @@ Overlay::Overlay(const av::D3D11Renderer& renderer, unsigned history_size, void*
     ImGui::StyleColorsDark();
     io.Fonts->AddFontDefault();
     if (const auto* windows = std::getenv("WINDIR")) {
+        static constexpr ImWchar kTurkishAndSymbols[]{0x0020, 0x017F, 0x2010, 0x2027, 0};
         const auto font = std::filesystem::path(windows) / "Fonts/arialbd.ttf";
         if (std::filesystem::exists(font)) {
-            fps_font_ = add_font_sizes(*io.Fonts, font); // crisp-text-v1
+            fps_font_ = add_font_sizes(*io.Fonts, font, kTurkishAndSymbols); // crisp-text-v1
         }
         const auto bahn = std::filesystem::path(windows) / "Fonts/bahnschrift.ttf";
         if (std::filesystem::exists(bahn)) {
-            static constexpr ImWchar ranges[]{0x0020, 0x00FF, 0x2010, 0x2027, 0};
-            web_head_font_ = add_font_sizes(*io.Fonts, bahn, ranges, {9, 10, 11, 12, 13, 14, 25, 26, 28, 30});
+            web_head_font_ = add_font_sizes(*io.Fonts, bahn, kTurkishAndSymbols, {9, 10, 11, 12, 13, 14, 25, 26, 28, 30});
         }
         const auto segoe = std::filesystem::path(windows) / "Fonts/segoeui.ttf";
         const auto segoe_sb = std::filesystem::path(windows) / "Fonts/seguisb.ttf";
         if (std::filesystem::exists(segoe)) {
-            web_label_font_ = add_font_sizes(*io.Fonts, segoe, nullptr, {9, 10, 11, 12, 13, 14, 16, 18, 22});
+            web_label_font_ = add_font_sizes(*io.Fonts, segoe, kTurkishAndSymbols, {9, 10, 11, 12, 13, 14, 16, 18, 22});
         }
         if (std::filesystem::exists(segoe_sb)) {
-            web_value_font_ = add_font_sizes(*io.Fonts, segoe_sb, nullptr, {9, 10, 11, 12, 13, 14, 16, 18, 22});
+            web_value_font_ = add_font_sizes(*io.Fonts, segoe_sb, kTurkishAndSymbols, {9, 10, 11, 12, 13, 14, 16, 18, 22});
         }
     }
     if (hwnd_) {

@@ -54,11 +54,13 @@ function mount(native) {
   };
 }
 
-test('Native Clove uses the existing portrait and stores only the native agent override', () => {
+test('Native Clove and 4 custom 3D agents use their portraits and store only the native agent override', () => {
   const ui = mount(true);
   ui.window.__aimOpenAgentPicker();
-  assert.equal(ui.cards().length, 8);
+  assert.equal(ui.cards().length, 12);
   assert.equal(ui.cards()[7].children[0].src, '/local/loading/faces/clove.png');
+  assert.equal(ui.cards()[8].children[0].src, '/local/loading/faces/soldier.png');
+  assert.equal(ui.cards()[11].children[0].src, '/local/loading/faces/robomech.png');
   assert.equal(ui.key('Digit8').prevented, true);
   assert.equal(ui.values.get('aim-native-agent'), 'smonk');
   assert.equal(ui.values.get('aim-agent'), 'jett');
@@ -105,5 +107,5 @@ test('Native desktop direct Web rounds never offer Clove from a missing or stale
   assert.equal(ui.cards().length, 7);
   ui.window.__aimNativeEngine.engine = ui.window.__aimDrillPreparation.engine;
   ui.key('Escape'); ui.window.__aimOpenAgentPicker();
-  assert.equal(ui.cards().length, 8);
+  assert.equal(ui.cards().length, 12);
 });

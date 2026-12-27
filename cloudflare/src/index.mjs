@@ -862,6 +862,8 @@ export class InfiniteDmRoom {
         score: Number(saved?.score) || 0,
         streak: 0,
         bestStreak: Number(saved?.best_streak) || 0,
+        chatTimestamps: [],
+        mutedUntil: 0,
       };
 
       const pair = typeof WebSocketPair !== "undefined" ? new WebSocketPair() : null;
@@ -1033,6 +1035,44 @@ export class InfiniteDmRoom {
       }
 
       this._broadcast(this._buildSnapshot(now, this._activePlayers()));
+      return;
+    }
+
+    if (msg.type === "chat") {
+      if (!Array.isArray(state.chatTimestamps)) state.chatTimestamps = [];
+      state.chatTimestamps = state.chatTimestamps.filter((ts) => now - ts <= 5000);
+      if (now < (state.mutedUntil || 0)) {
+        this._send(ws, {
+          type: "chat-muted",
+          muteRemainingMs: Math.max(1000, Math.round(state.mutedUntil - now)),
+        });
+        return;
+      }
+      if (state.chatTimestamps.length >= 3) {
+        state.mutedUntil = now + 30000;
+        state.chatTimestamps = [];
+        this._writePlayer(ws, state);
+        this._send(ws, { type: "chat-muted", muteRemainingMs: 30000 });
+        return;
+      }
+      const clean = String(msg.text || "")
+        .replace(/[\u0000-\u001f\u007f<>]/g, "")
+        .trim()
+        .slice(0, 140);
+      if (!clean) return;
+      state.chatTimestamps.push(now);
+      this._writePlayer(ws, state);
+      if (!Array.isArray(this.chatLog)) this.chatLog = [];
+      this.chatLog = this.chatLog.filter((entry) => now - entry.at <= 35000);
+      this.chatLog.push({ sender: state.username, userId: state.userId, text: clean, at: now });
+      if (this.chatLog.length > 24) this.chatLog.splice(0, this.chatLog.length - 24);
+      this._broadcast({
+        type: "chat",
+        sender: state.username,
+        userId: state.userId,
+        text: clean,
+        at: now,
+      });
     }
   }
 

@@ -36,14 +36,14 @@ constexpr Skin skins[] = {
     {"vandal", "prime-vandal", "prime-vandal", "fire", ".wav", .75f, .65f, 5},
     {"vandal", "singularity-vandal", "singularity-vandal", "fire", ".wav", .75f, .65f, 5},
     {"vandal", "rogue-vandal", "rogue-vandal", "fire", ".mp3", .75f, .52f, 5, "rogue-operator"},
-    {"vandal", "evori-vandal-pink", "evori-vandal", "fire", ".wav", .75f, .65f, 5},
+    {"vandal", "evori-vandal-", "evori-vandal", "fire", ".wav", .75f, .65f, 5},
     {"vandal", "solarstride-vandal", "solarstride-vandal", "fire", ".wav", .75f, .65f, 5},
     {"vandal", "prelude-vandal", "prelude-vandal", "fire", ".mp3", .75f, .65f, 5},
     {"vandal", "vct-2025-vandal", "vct-2025-vandal", "fire", ".mp3", .75f, .65f, 5},
     // PR 44 (fan-audio.js __aimVandalAudio.fire, local-customization.js playSkinKill): both Holo
     // Meridian levels fire fire1..5 (+ tail); only Level 2 has its own kill set.
     {"vandal", "holo-meridian-level-2", "holo-meridian", "fire", ".wav", .76f, .65f, 5},
-    {"vandal", "holo-meridian", "holo-meridian", "fire", "", .76f, .65f, 5},
+    {"vandal", "holo-meridian", "holo-meridian", "fire", ".wav", .76f, .65f, 5},
     // pr52-legion-v1 (open-aim PR 52 local-customization.js): Aemondir Vandal and its colors fire
     // fire1..5 at .73 and kill with kill1..5 at .65.
     {"vandal", "legion-vandal", "legion-vandal", "fire", ".wav", .73f, .65f, 5},
@@ -54,7 +54,7 @@ constexpr Skin skins[] = {
     {"phantom", "oni-phantom", "oni-phantom", "", ".wav", 1, .65f},
     {"phantom", "ayakashi-phantom", "ayakashi-phantom", "fire", ".wav", 1, .65f, 5}, // ayakashi-phantom-v1 (PR 43)
     {"phantom", "mystbloom-phantom", "mystbloom-phantom", "fire", ".mp3", 1, .65f, 5},
-    {"ghost", "phaseguard-ghost", "phaseguard-ghost", "fire", "", .8f, .65f, 5},
+    {"ghost", "phaseguard-ghost", "phaseguard-ghost", "fire", ".wav", .8f, .65f, 5},
     {"sheriff", "arcane-sheriff", "arcane-sheriff-kills", "", ".mp3", 1, .65f},
     {"sheriff", "singularity-sheriff", "singularity-sheriff", "fire", ".mp3", 1, .65f},
     {"sheriff", "kuronami-sheriff-", "kuronami-sheriff", "fire", ".mp3", .8f, .65f, 5, "kuronami-vandal-white"},

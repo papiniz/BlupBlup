@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "pulse-frenzy",
+  "name": "Pulse Frenzy",
+  "weapon": "frenzy",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#a855f7",
+  "files": {
+    "viewmodel/pulse-frenzy.pack": {
+      "bytes": 2108411,
+      "sha256": "038c7eb6f71c30752c4f4539b7d7f3d7bfeabf26145ee6e3cf9f5da1f3c4193c"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 15542,
+      "sha256": "adc38c2bfee6b12d6f9b314d901b4dadad2d47bf46b9f6cacc5045cdd49a13e3"
+    }
+  }
+}

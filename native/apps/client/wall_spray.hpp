@@ -28,6 +28,11 @@
 #include <mutex>
 #include <numbers>
 #include <optional>
+#include <cctype>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
 
 namespace wall_spray {
 
@@ -41,9 +46,9 @@ inline constexpr double reach = 5.5;
 
 // Finds an aim-sprays file the same way map collision files are found (repo layers, upward).
 inline std::optional<std::filesystem::path> find_file(const std::filesystem::path& root,
-                                                      const char* name)
+                                                      std::string_view rel_in_sprays)
 {
-    const auto relative = std::filesystem::path("aim-sprays") / name;
+    const auto relative = std::filesystem::path("aim-sprays") / rel_in_sprays;
     for (auto dir = root; !dir.empty(); dir = dir.parent_path()) {
         if (auto file = av::FileLayers::from_content(dir).resolve(relative)) return file;
         if (dir == dir.root_path()) break;
@@ -51,11 +56,15 @@ inline std::optional<std::filesystem::path> find_file(const std::filesystem::pat
     return std::nullopt;
 }
 
+struct SprayVertex {
+    float x, y, z, u, v;
+};
+
 struct Placement {
-    std::array<std::array<float, 3>, 4> corners{}; // top-left, top-right, bottom-left, bottom-right
+    std::vector<SprayVertex> vertices;
     std::uint64_t placed_ns = 0;
     std::uint64_t round = 0;
-    int style = 0;
+    std::string spray_id = "cat-stare";
 };
 
 // Wall point and normal under the crosshair from the round's collision, within reach. The normal
@@ -91,7 +100,8 @@ inline std::optional<std::pair<av::sim::Vec3, av::sim::Vec3>> aim_hit(
     return std::pair{point, normal};
 }
 
-inline std::optional<Placement> place(av::sim::Vec3 point, av::sim::Vec3 normal,
+inline std::optional<Placement> place(const av::sim::CollisionWorld& world,
+                                      av::sim::Vec3 point, av::sim::Vec3 normal,
                                       const av::MapCamera& camera)
 {
     const auto f = av::map_forward(camera.yaw, camera.pitch);
@@ -105,15 +115,79 @@ inline std::optional<Placement> place(av::sim::Vec3 point, av::sim::Vec3 normal,
     }
     decal_up = glm::normalize(decal_up);
     const auto right = glm::normalize(glm::cross(decal_up, normal));
-    const double half_y = size / 2, half_x = half_y * art_aspect;
-    const auto centre = point + normal * .012; // stands in for the web's polygon offset
-    Placement out;
-    const auto corner = [&](double x, double y) {
-        const auto p = centre + right * x + decal_up * y;
-        return std::array<float, 3>{float(p.x), float(p.y), float(p.z)};
+
+    constexpr int kGrid = 8;
+    struct GridNode {
+        bool valid = false;
+        av::sim::Vec3 pos{};
+        float u = 0.f, v = 0.f;
     };
-    out.corners = {corner(-half_x, half_y), corner(half_x, half_y), corner(-half_x, -half_y),
-                   corner(half_x, -half_y)};
+    std::array<std::array<GridNode, kGrid + 1>, kGrid + 1> grid{};
+    const av::sim::Vec3 fan_origin = point + normal * 0.34;
+    for (int gy = 0; gy <= kGrid; ++gy) {
+        const float v = static_cast<float>(gy) / static_cast<float>(kGrid);
+        const double ly = (0.5 - static_cast<double>(v)) * size;
+        for (int gx = 0; gx <= kGrid; ++gx) {
+            const float u = static_cast<float>(gx) / static_cast<float>(kGrid);
+            const double lx = (static_cast<double>(u) - 0.5) * size;
+            const av::sim::Vec3 target_flat = point + right * lx + decal_up * ly;
+            const av::sim::Vec3 back_target = target_flat - normal * 0.36;
+            const av::sim::Vec3 fan_vec = back_target - fan_origin;
+            const double fan_dist = glm::length(fan_vec);
+            std::optional<av::sim::Vec3> hit_pos;
+            std::optional<av::sim::Vec3> push_dir;
+            if (fan_dist > 1e-4) {
+                const auto fdir = fan_vec / fan_dist;
+                if (const auto ht = world.ray_hit(fan_origin, fdir, fan_dist + 0.24)) {
+                    const av::sim::Vec3 candidate = fan_origin + fdir * *ht;
+                    if (glm::distance(candidate, target_flat) <= 0.58) {
+                        hit_pos = candidate;
+                        push_dir = -fdir;
+                    }
+                }
+            }
+            if (!hit_pos) {
+                const av::sim::Vec3 perp_start = target_flat + normal * 0.32;
+                if (const auto ht = world.ray_hit(perp_start, -normal, 0.68)) {
+                    const av::sim::Vec3 candidate = perp_start - normal * *ht;
+                    if (glm::distance(candidate, target_flat) <= 0.52) {
+                        hit_pos = candidate;
+                        push_dir = normal;
+                    }
+                }
+            }
+            if (hit_pos && push_dir) {
+                grid[static_cast<std::size_t>(gy)][static_cast<std::size_t>(gx)] = {
+                    true, *hit_pos + (*push_dir) * 0.013, u, v};
+            }
+        }
+    }
+
+    Placement out;
+    out.vertices.reserve(kGrid * kGrid * 6);
+    const auto push_tri = [&](const GridNode& a, const GridNode& b, const GridNode& c) {
+        if (!a.valid || !b.valid || !c.valid) return;
+        const double max_edge = 0.62;
+        if (glm::distance(a.pos, b.pos) > max_edge ||
+            glm::distance(b.pos, c.pos) > max_edge ||
+            glm::distance(c.pos, a.pos) > max_edge) {
+            return;
+        }
+        out.vertices.push_back({float(a.pos.x), float(a.pos.y), float(a.pos.z), a.u, a.v});
+        out.vertices.push_back({float(b.pos.x), float(b.pos.y), float(b.pos.z), b.u, b.v});
+        out.vertices.push_back({float(c.pos.x), float(c.pos.y), float(c.pos.z), c.u, c.v});
+    };
+    for (int gy = 0; gy < kGrid; ++gy) {
+        for (int gx = 0; gx < kGrid; ++gx) {
+            const auto& tl = grid[static_cast<std::size_t>(gy)][static_cast<std::size_t>(gx)];
+            const auto& tr = grid[static_cast<std::size_t>(gy)][static_cast<std::size_t>(gx + 1)];
+            const auto& bl = grid[static_cast<std::size_t>(gy + 1)][static_cast<std::size_t>(gx)];
+            const auto& br = grid[static_cast<std::size_t>(gy + 1)][static_cast<std::size_t>(gx + 1)];
+            push_tri(tl, tr, bl);
+            push_tri(tr, br, bl);
+        }
+    }
+    if (out.vertices.empty()) return std::nullopt;
     return out;
 }
 
@@ -147,21 +221,21 @@ public:
 
     // Main thread: the wall spray key was pressed.
     void press(const av::sim::CollisionWorld& world, const av::MapCamera& camera,
-               std::uint64_t round, av::audio::Mixer* mixer, int style = 0)
+               std::uint64_t round, av::audio::Mixer* mixer, std::string_view spray_id = "cat-stare")
     {
         const auto now = av::monotonic_ns();
         if (now < next_ns_) return;
         const auto hit = aim_hit(world, camera);
         if (!hit) return;
-        auto spray = place(hit->first, hit->second, camera);
+        auto spray = place(world, hit->first, hit->second, camera);
         if (!spray) return;
         next_ns_ = now + cooldown_ns;
         spray->placed_ns = now;
         spray->round = round;
-        spray->style = std::clamp(style, 0, 5);
+        spray->spray_id = sanitize_id(spray_id);
         {
             std::lock_guard lock(mutex_);
-            sprays_.push_back(*spray);
+            sprays_.push_back(std::move(*spray));
             if (sprays_.size() > 8) sprays_.erase(sprays_.begin());
         }
         if (mixer) {
@@ -203,10 +277,10 @@ public:
         context->OMSetBlendState(blend_.Get(), blend_factor, 0xffffffff);
         context->OMSetDepthStencilState(depth_state_.Get(), 0);
         context->RSSetState(raster_.Get());
-        const UINT stride = sizeof(float) * 5, offset = 0;
+        const UINT stride = sizeof(SprayVertex), offset = 0;
         context->IASetInputLayout(layout_.Get());
         context->IASetVertexBuffers(0, 1, vertex_buffer_.GetAddressOf(), &stride, &offset);
-        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         context->VSSetShader(vs_.Get(), nullptr, 0);
         context->VSSetConstantBuffers(0, 1, constant_buffer_.GetAddressOf());
         context->PSSetShader(ps_.Get(), nullptr, 0);
@@ -215,18 +289,15 @@ public:
 
         const auto vp = view_projection(camera, width, height);
         for (const auto& spray : active) {
-            if (spray.round != round) continue;
-            const auto& art = arts_[static_cast<std::size_t>(std::clamp(spray.style, 0, 5))];
+            if (spray.round != round || spray.vertices.empty()) continue;
+            auto art = art_for(device, spray.spray_id);
             if (!art) continue;
             const float upper = float(2.0 - std::min(1.0,
                 double(av::monotonic_ns() - spray.placed_ns) / 1e6 / reveal_ms));
-            struct Vertex { float x, y, z, u, v; };
-            const auto& c = spray.corners;
-            const Vertex vertices[4]{{c[0][0], c[0][1], c[0][2], 0, 0}, {c[1][0], c[1][1], c[1][2], 1, 0},
-                                     {c[2][0], c[2][1], c[2][2], 0, 1}, {c[3][0], c[3][1], c[3][2], 1, 1}};
+            const std::size_t vcount = std::min<std::size_t>(spray.vertices.size(), max_vertices_);
             D3D11_MAPPED_SUBRESOURCE mapped{};
             if (FAILED(context->Map(vertex_buffer_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) continue;
-            std::memcpy(mapped.pData, vertices, sizeof(vertices));
+            std::memcpy(mapped.pData, spray.vertices.data(), vcount * sizeof(SprayVertex));
             context->Unmap(vertex_buffer_.Get(), 0);
 
             struct Constants { DirectX::XMFLOAT4X4 view_projection; float upper; float pad[3]; } constants{};
@@ -236,7 +307,7 @@ public:
 
             ID3D11ShaderResourceView* views[2]{art.Get(), mask_.Get()};
             context->PSSetShaderResources(0, 2, views);
-            context->Draw(4, 0);
+            context->Draw(static_cast<UINT>(vcount), 0);
         }
         ID3D11ShaderResourceView* none[2]{};
         context->PSSetShaderResources(0, 2, none);
@@ -286,82 +357,32 @@ private:
         return view;
     }
 
-    ComPtr<ID3D11ShaderResourceView> make_procedural_spray(ID3D11Device* device, int style)
+    static std::string sanitize_id(std::string_view raw)
     {
-        constexpr int W = 256, H = 256;
-        std::vector<std::uint8_t> rgba(W * H * 4, 0);
-        const auto put = [&](int x, int y, std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a = 255) {
-            if (x < 0 || x >= W || y < 0 || y >= H) return;
-            const std::size_t idx = static_cast<std::size_t>((y * W + x) * 4);
-            rgba[idx] = r; rgba[idx + 1] = g; rgba[idx + 2] = b; rgba[idx + 3] = a;
-        };
-        const auto fill_circle = [&](float cx, float cy, float rad, std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a = 255) {
-            const float r2 = rad * rad;
-            for (int y = int(cy - rad); y <= int(cy + rad); ++y) {
-                for (int x = int(cx - rad); x <= int(cx + rad); ++x) {
-                    const float dx = x - cx, dy = y - cy;
-                    if (dx * dx + dy * dy <= r2) put(x, y, r, g, b, a);
-                }
-            }
-        };
-        const auto fill_rect = [&](int x0, int y0, int x1, int y1, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
-            for (int y = y0; y <= y1; ++y)
-                for (int x = x0; x <= x1; ++x)
-                    put(x, y, r, g, b, 255);
-        };
-
-        if (style == 2) {
-            // BlupBlup Double Bubbles
-            fill_circle(128, 128, 114, 10, 22, 42, 235);
-            fill_circle(102, 146, 56, 40, 175, 245, 255);
-            fill_circle(84, 124, 16, 220, 248, 255, 255);
-            fill_circle(166, 86, 36, 110, 215, 255, 255);
-            fill_circle(154, 72, 10, 235, 252, 255, 255);
-        } else if (style == 3) {
-            // Radiant Crown Emblem
-            fill_circle(128, 128, 112, 24, 12, 18, 235);
-            fill_rect(64, 152, 192, 176, 245, 195, 55);
-            for (int y = 78; y < 154; ++y) {
-                const float f = (y - 78) / 76.f;
-                fill_rect(66, y, 66 + int(28 * f), y, 250, 205, 65);
-                fill_rect(128 - int(22 * f), y, 128 + int(22 * f), y, 255, 218, 85);
-                fill_rect(190 - int(28 * f), y, 190, y, 250, 205, 65);
-            }
-            fill_circle(128, 126, 14, 255, 65, 95, 255);
-        } else if (style == 4) {
-            // Iron Man Mark 85 Helmet & Arc Reactor
-            fill_circle(128, 128, 110, 175, 22, 28, 255);
-            fill_circle(128, 128, 72, 242, 192, 58, 255);
-            fill_circle(128, 128, 52, 15, 32, 48, 255);
-            fill_circle(128, 128, 36, 95, 235, 255, 255);
-            fill_circle(128, 128, 18, 230, 252, 255, 255);
-        } else {
-            // Recep Ivedik ("BOHOHOYT!")
-            fill_circle(128, 128, 114, 235, 95, 24, 255); // Orange shirt backdrop
-            fill_circle(128, 118, 72, 226, 176, 140, 255); // Face
-            fill_rect(62, 62, 194, 88, 22, 20, 22); // Thick unibrow!
-            fill_circle(96, 106, 11, 255, 255, 255, 255);
-            fill_circle(160, 106, 11, 255, 255, 255, 255);
-            fill_circle(96, 106, 5, 18, 18, 20, 255);
-            fill_circle(160, 106, 5, 18, 18, 20, 255);
-            fill_circle(128, 166, 62, 20, 18, 20, 255); // Bushy black beard
-            fill_rect(104, 146, 152, 162, 245, 242, 240); // Big grin
+        std::string clean;
+        for (unsigned char ch : raw) {
+            if (std::isalnum(ch) || ch == '-' || ch == '_') clean.push_back(static_cast<char>(std::tolower(ch)));
         }
+        return clean.empty() ? std::string("cat-stare") : clean;
+    }
 
-        D3D11_TEXTURE2D_DESC desc{};
-        desc.Width = W;
-        desc.Height = H;
-        desc.ArraySize = desc.MipLevels = desc.SampleDesc.Count = 1;
-        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        desc.Usage = D3D11_USAGE_IMMUTABLE;
-        const D3D11_SUBRESOURCE_DATA data{rgba.data(), W * 4, 0};
-        ComPtr<ID3D11Texture2D> image;
-        ComPtr<ID3D11ShaderResourceView> view;
-        if (FAILED(device->CreateTexture2D(&desc, &data, &image)) ||
-            FAILED(device->CreateShaderResourceView(image.Get(), nullptr, &view)))
-            return {};
-        return view;
+    ComPtr<ID3D11ShaderResourceView> art_for(ID3D11Device* device, const std::string& spray_id)
+    {
+        const std::string key = sanitize_id(spray_id);
+        if (const auto it = meme_textures_.find(key); it != meme_textures_.end()) return it->second;
+        ComPtr<ID3D11ShaderResourceView> loaded;
+        try {
+            if (const auto png = find_file(root_, ("memes/" + key + ".png"))) loaded = texture(device, *png);
+            else if (const auto jpg = find_file(root_, ("memes/" + key + ".jpg"))) loaded = texture(device, *jpg);
+            else if (key == "cat-stare") {
+                if (const auto fallback = find_file(root_, "snow-leopard.jpg")) loaded = texture(device, *fallback);
+            }
+        } catch (...) {
+            loaded.Reset();
+        }
+        if (!loaded) loaded = default_art_;
+        meme_textures_[key] = loaded;
+        return loaded;
     }
 
     ComPtr<ID3D11ShaderResourceView> make_fallback_mask(ID3D11Device* device)
@@ -396,14 +417,9 @@ private:
     {
         failed_ = true; // stays set if anything below throws or fails
         try {
-            if (const auto f0 = find_file(root_, "snow-leopard.jpg")) arts_[0] = texture(device, *f0);
-            if (!arts_[0]) arts_[0] = make_procedural_spray(device, 2);
-            if (const auto f1 = find_file(root_, "trash-can-armor.png")) arts_[1] = texture(device, *f1);
-            if (!arts_[1]) arts_[1] = make_procedural_spray(device, 3);
-            arts_[2] = make_procedural_spray(device, 2);
-            arts_[3] = make_procedural_spray(device, 3);
-            arts_[4] = make_procedural_spray(device, 4);
-            arts_[5] = make_procedural_spray(device, 5);
+            if (const auto f0 = find_file(root_, "memes/cat-stare.png")) default_art_ = texture(device, *f0);
+            else if (const auto f1 = find_file(root_, "snow-leopard.jpg")) default_art_ = texture(device, *f1);
+            if (default_art_) meme_textures_["cat-stare"] = default_art_;
             if (const auto mask_file = find_file(root_, "spray-reveal.png")) mask_ = texture(device, *mask_file);
             if (!mask_) mask_ = make_fallback_mask(device);
             if (!mask_) return;
@@ -413,19 +429,18 @@ private:
                 FAILED(D3DCompile(shader, sizeof(shader) - 1, "wall spray", nullptr, nullptr, "ps",
                                   "ps_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &ps_code, nullptr)))
                 return;
-            if (FAILED(device->CreateVertexShader(vs_code->GetBufferPointer(), vs_code->GetBufferSize(),
-                                                  nullptr, &vs_)) ||
-                FAILED(device->CreatePixelShader(ps_code->GetBufferPointer(), ps_code->GetBufferSize(),
-                                                 nullptr, &ps_)))
-                return;
             const D3D11_INPUT_ELEMENT_DESC elements[]{
                 {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
                 {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-            if (FAILED(device->CreateInputLayout(elements, 2, vs_code->GetBufferPointer(),
+            if (FAILED(device->CreateVertexShader(vs_code->GetBufferPointer(), vs_code->GetBufferSize(),
+                                                  nullptr, &vs_)) ||
+                FAILED(device->CreatePixelShader(ps_code->GetBufferPointer(), ps_code->GetBufferSize(),
+                                                 nullptr, &ps_)) ||
+                FAILED(device->CreateInputLayout(elements, 2, vs_code->GetBufferPointer(),
                                                  vs_code->GetBufferSize(), &layout_)))
                 return;
             D3D11_BUFFER_DESC vb{};
-            vb.ByteWidth = 4 * 5 * sizeof(float);
+            vb.ByteWidth = static_cast<UINT>(max_vertices_ * sizeof(SprayVertex));
             vb.Usage = D3D11_USAGE_DYNAMIC;
             vb.BindFlags = D3D11_BIND_VERTEX_BUFFER;
             vb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
@@ -469,6 +484,7 @@ private:
         }
     }
 
+    static constexpr std::size_t max_vertices_ = 8 * 8 * 6;
     std::filesystem::path root_;
     std::mutex mutex_;
     std::vector<Placement> sprays_;
@@ -476,7 +492,8 @@ private:
     bool sounds_looked = false;
     std::optional<std::filesystem::path> spray_sound_, rattle_sound_;
     bool ready_ = false, failed_ = false;
-    std::array<ComPtr<ID3D11ShaderResourceView>, 6> arts_;
+    ComPtr<ID3D11ShaderResourceView> default_art_;
+    std::unordered_map<std::string, ComPtr<ID3D11ShaderResourceView>> meme_textures_;
     ComPtr<ID3D11ShaderResourceView> mask_;
     ComPtr<ID3D11VertexShader> vs_;
     ComPtr<ID3D11PixelShader> ps_;

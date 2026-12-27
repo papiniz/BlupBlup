@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "citadel-warden",
+  "name": "Citadel Warden",
+  "weapon": "warden",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#f59e0b",
+  "files": {
+    "viewmodel/citadel-warden.pack": {
+      "bytes": 2474886,
+      "sha256": "6dbb922ed5b9d2d8df4f97f99f215be9a5b29283336255d7bb75454d98abfdcf"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 15249,
+      "sha256": "626c45273bf5e59baf768162dc485496a864a94755ede07c2a544aad57ae583b"
+    }
+  }
+}

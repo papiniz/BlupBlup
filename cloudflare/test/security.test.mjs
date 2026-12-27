@@ -290,6 +290,22 @@ test("InfiniteDmRoom enforces 10-player cap, 0 bots, 5-min idle/wake lifecycle, 
     assert.equal(blockedMsg.reason, "spawn-protection");
     assert.equal(joined[1].server.__attachment.hp, 100);
 
+    // Chat rate limit + 30s spam mute + bounded TTL buffer
+    for (let m = 1; m <= 3; m++) {
+      await room.webSocketMessage(joined[0].server, JSON.stringify({ type: "chat", text: `msg ${m}` }));
+    }
+    const peerChats = joined[1].client.messages.filter((m) => m.type === "chat");
+    assert.equal(peerChats.length, 3);
+    // 4th message within 5s triggers 30s mute
+    await room.webSocketMessage(joined[0].server, JSON.stringify({ type: "chat", text: "spam 4" }));
+    const muteNotice = joined[0].client.messages.find((m) => m.type === "chat-muted");
+    assert.ok(muteNotice && muteNotice.muteRemainingMs >= 29000);
+    assert.equal(joined[1].client.messages.filter((m) => m.type === "chat").length, 3);
+    // Advance past 30s mute -> chat works again
+    fakeNow += 31_000;
+    await room.webSocketMessage(joined[0].server, JSON.stringify({ type: "chat", text: "after mute" }));
+    assert.equal(joined[1].client.messages.filter((m) => m.type === "chat").length, 4);
+
     // Advance clock past 3000ms spawn protection -> headshot kill succeeds and persists in D1 idm_scores!
     fakeNow += IDM_SPAWN_PROTECT_MS + 50;
     await room.webSocketMessage(joined[0].server, JSON.stringify({

@@ -50,6 +50,10 @@ struct AgentParts {
     case AgentId::raze: return {"raze-player-arms", "raze-kit"};
     case AgentId::cypher: return {"cypher-player-arms", "cypher-kit"};
     case AgentId::smonk: return {"smonk-player-arms", ""};
+    case AgentId::soldier:
+    case AgentId::michelle:
+    case AgentId::xbot:
+    case AgentId::robomech: return {"smonk-player-arms", ""};
     default: return {"jett-player-arms", ""};
     }
 }

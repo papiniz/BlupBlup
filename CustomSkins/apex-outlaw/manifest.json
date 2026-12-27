@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "apex-outlaw",
+  "name": "Apex Outlaw",
+  "weapon": "outlaw",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#f43f5e",
+  "files": {
+    "viewmodel/apex-outlaw.pack": {
+      "bytes": 3012680,
+      "sha256": "ca089ec1c081c24747ebc94c77b92d10496910c82a2fb8d02e56d053d8ed76ef"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 13970,
+      "sha256": "5341975e7a2b2301aded7a18bc455e32ff49f2ff103490552873d1a303d5ce3d"
+    }
+  }
+}

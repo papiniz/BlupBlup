@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "vanguard-classic",
+  "name": "Vanguard Classic",
+  "weapon": "classic",
+  "level": 1,
+  "modelLevel": 1,
+  "swatch": "#38bdf8",
+  "files": {
+    "viewmodel/vanguard-classic.pack": {
+      "bytes": 2132142,
+      "sha256": "b33086ff908c69f1b153715a716957315577d598d2d4898f3c79135c1adb6fb0"
+    },
+    "ui/thumbnail.png": {
+      "bytes": 22906,
+      "sha256": "d45e9137ddbb645054421302c97ae5be17fcfe8681a8a5aab09ccf365066591c"
+    }
+  }
+}
