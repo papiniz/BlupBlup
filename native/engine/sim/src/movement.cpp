@@ -214,60 +214,26 @@ void MovementRules::step(PlayerState& player, const MovementInput& input, const 
         player.hitSlowAirDrag = false;
     }
     if (modifiers.speedMultiplier > 1.0) {
-        modifiers.weaponRunSpeed *= modifiers.speedMultiplier;
-        modifiers.accelMultiplier *= modifiers.speedMultiplier;
+        const double safeSpeed = std::min(modifiers.speedMultiplier, 2.5);
+        modifiers.weaponRunSpeed *= safeSpeed;
+        modifiers.accelMultiplier *= safeSpeed;
     }
-    if (modifiers.fly) {
-        const double cy = std::cos(input.view.yaw);
-        const double sy = std::sin(input.view.yaw);
-        const double cp = std::cos(input.view.pitch);
-        const double sp = std::sin(input.view.pitch);
-        const Vec3 fwd{-sy * cp, sp, -cy * cp};
-        const Vec3 right{cy, 0.0, -sy};
-        Vec3 dir = fwd * input.forward + right * input.strafe;
-        if (input.jump) dir.y += 1.0;
-        if (input.crouch) dir.y -= 1.0;
-        const double len = std::hypot(dir.x, dir.y, dir.z);
-        const double flySpeed = modifiers.weaponRunSpeed * 1.45;
-        if (len > 1e-6) {
-            player.velocity = (dir / len) * flySpeed;
-        } else {
-            player.velocity = {};
-        }
-        player.grounded = false;
-        player.hitWall = false;
-        player.landSlowIntensity = 0;
-        if (modifiers.noclip) {
-            player.position += player.velocity * tick_seconds;
-            player.inKillVolume = false;
-        } else {
-            const Vec3 offset(0, capsule_.halfHeight, 0);
-            const auto collision = world.move(player.position + offset,
-                                              player.velocity * tick_seconds, capsule_, false);
-            player.position = collision.center - offset;
-            player.hitWall = collision.hitWall;
-            player.wallNormal = collision.wallNormal;
-            player.inKillVolume = world.in_kill_volume(player.position);
-        }
-        player.stationaryTicks = len > 1e-6 ? 0 : player.stationaryTicks + 1;
-        return;
-    }
+    modifiers.fly = false;
+    modifiers.noclip = false;
+    modifiers.airJump = false;
+    modifiers.wallClimb = false;
+    modifiers.jumpBoost = 1.0;
     if (modifiers.omniSprint) {
         modifiers.accelMultiplier *= 1.35;
         modifiers.hardSpeedCap = false;
     }
-    if (input.jump && (player.grounded || modifiers.airJump)) {
+    if (input.jump && player.grounded) {
         player.grounded = false;
         player.hitSlowAirDrag = player.hitSlowType >= 0;
-        player.velocity.y = launch_ * std::clamp(modifiers.jumpBoost, 0.5, 4.0)
-            * (1 + (crouchHop_ - 1) * player.crouchAmount);
+        player.velocity.y = launch_ * (1 + (crouchHop_ - 1) * player.crouchAmount);
         player.jumpStartY = player.position.y;
         player.jumpHighY = player.position.y;
         player.landSlowIntensity = 0;
-    }
-    if (modifiers.wallClimb && player.hitWall && (input.forward > 0.1 || input.jump)) {
-        player.velocity.y = std::max(player.velocity.y, 5.2);
-        player.grounded = false;
     }
 
     const bool airborne = !player.grounded;

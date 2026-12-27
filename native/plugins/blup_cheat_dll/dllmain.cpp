@@ -226,7 +226,7 @@ void on_tick_assist_cb(void* ud, const BlupCameraState* cam,
         cfg.menu_open = false;
     }
 
-    const bool bind_input = focused && !cfg.menu_open;
+    const bool bind_input = focused && !cfg.menu_open && !cam->input_suppressed;
     CheatSettings::ResolvedBinds resolved{};
     CheatSettings updated = cfg;
     resolved.aim = st.kb.process_feature(cfg.kb_aim, updated.aim_enabled, bind_input);
@@ -355,7 +355,6 @@ void on_tick_assist_cb(void* ud, const BlupCameraState* cam,
     add_bind("Double Tap", cfg.double_tap, {});
     add_bind("Backtrack", cfg.backtrack_enabled, {});
     add_bind("Knife Aura", cfg.knife_aura, {});
-    add_bind("God Mode", cfg.god_mode, {});
 
     if (targets && target_count > 0) {
         esp.targets.reserve(target_count);

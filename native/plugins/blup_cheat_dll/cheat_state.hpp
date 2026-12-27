@@ -343,14 +343,13 @@ struct CheatSettings {
                vm_fov_override_enabled || aspect_override_enabled || radar_enabled ||
                bhop_enabled || auto_strafe > 0 || speed_multiplier > 1.01f ||
                fast_stop || omni_sprint || no_hit_slow || no_land_slow ||
-               fake_duck || slow_walk || god_mode || pause_timer || no_flash || no_smoke ||
+               fake_duck || slow_walk || no_flash || no_smoke ||
                aim_no_recoil || aim_no_spread || aim_rapidfire ||
                aim_infinite_ammo || limited_ammo_override || aim_instant_equip ||
                hitbox_scale_enabled || resolver_enabled || double_tap || backtrack_enabled ||
                knife_aura || damage_multiplier > 1.01f || pierce_all_walls ||
-               unlimited_abilities || freeze_bots || no_enemy_fire ||
-               night_mode || custom_fog || no_fog ||
-               time_scale < 0.99f || time_scale > 1.01f;
+               unlimited_abilities || no_enemy_fire ||
+               night_mode || custom_fog || no_fog;
     }
 
     struct ResolvedBinds {
@@ -407,7 +406,7 @@ struct CheatSettings {
         out.damage_multiplier = damage_multiplier;
         out.pierce_all_walls = pierce_all_walls;
         out.unlimited_abilities = unlimited_abilities;
-        out.freeze_bots = freeze_bots;
+        out.freeze_bots = false;
         out.no_enemy_fire = no_enemy_fire;
         out.triggerbot = trigger_enabled && active.trigger;
         out.trigger_head_only = trigger_head_only;
@@ -421,9 +420,9 @@ struct CheatSettings {
         out.fake_duck = fake_duck && active.fake_duck;
         out.slow_walk = slow_walk && active.slow_walk;
         out.slow_walk_speed = slow_walk_speed;
-        out.god_mode = god_mode;
-        out.pause_timer = pause_timer;
-        out.time_scale = time_scale;
+        out.god_mode = false;
+        out.pause_timer = false;
+        out.time_scale = 1.0f;
         out.anti_aim_sim = aa_enabled && aa_apply_to_sim && active.aa;
         out.anti_aim_visual = aa_enabled && active.aa;
         out.aa_yaw_rad = aa_yaw_rad;

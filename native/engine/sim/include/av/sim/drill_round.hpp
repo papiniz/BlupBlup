@@ -415,7 +415,7 @@ struct BacktrackGhost {
 };
 
 inline constexpr std::uint32_t kNetPeerBotId = 0x7fffe001u;
-inline constexpr std::size_t kMaxNetPeers = 9;
+inline constexpr std::size_t kMaxNetPeers = 15;
 inline constexpr std::uint32_t kCsBotIdBase = 0x7fffa000u;
 inline constexpr std::uint32_t kCsAllyIdBase = 0x7fffa100u;
 

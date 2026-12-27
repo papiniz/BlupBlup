@@ -53,6 +53,7 @@ struct BlupCameraState {
     bool hitmarker_headshot;
     bool hitmarker_kill;
     char weapon_name[64];
+    bool input_suppressed;
 };
 
 struct BlupTargetInfo {

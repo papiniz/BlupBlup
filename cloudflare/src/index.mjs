@@ -1138,6 +1138,7 @@ export class InfiniteDmRoom {
         yaw: p.yaw || 0,
         pitch: p.pitch || 0,
         weapon: p.weapon || 0,
+        look: p.look || "jett",
         crouch: !!p.crouch,
         firing: !!p.firing,
         hp: p.hp,
@@ -1487,26 +1488,47 @@ export class InfiniteDmRoom {
     }
 
     if (msg.type === "state") {
+      let forceRespawned = false;
       if (!state.alive && state.respawnAt > 0 && now >= state.respawnAt) {
         state.alive = true;
         state.hp = 100;
         state.respawnAt = 0;
         state.spawnSlot = this.spawnCounter++ % 16;
         state.spawnProtectedUntil = now + IDM_SPAWN_PROTECT_MS;
+        forceRespawned = true;
         this._send(ws, {
           type: "spawn",
           spawnSlot: state.spawnSlot,
           spawnProtectMs: IDM_SPAWN_PROTECT_MS,
         });
       }
-      state.x = Number.isFinite(msg.x) ? msg.x : state.x;
-      state.y = Number.isFinite(msg.y) ? msg.y : state.y;
-      state.z = Number.isFinite(msg.z) ? msg.z : state.z;
+      if (state.alive) {
+        const nx = Number.isFinite(msg.x) ? Math.max(-250, Math.min(250, Number(msg.x))) : state.x;
+        const ny = Number.isFinite(msg.y) ? Math.max(-40, Math.min(120, Number(msg.y))) : state.y;
+        const nz = Number.isFinite(msg.z) ? Math.max(-250, Math.min(250, Number(msg.z))) : state.z;
+        const hasPrev = state.hasPos === true;
+        const stepDist = hasPrev ? Math.hypot(nx - state.x, ny - state.y, nz - state.z) : 0;
+        if (!hasPrev || forceRespawned || now < (state.spawnProtectedUntil || 0) || stepDist <= 45) {
+          state.x = nx;
+          state.y = ny;
+          state.z = nz;
+          state.hasPos = true;
+        }
+      }
       state.yaw = Number.isFinite(msg.yaw) ? msg.yaw : state.yaw;
-      state.pitch = Number.isFinite(msg.pitch) ? msg.pitch : state.pitch;
+      state.pitch = Number.isFinite(msg.pitch) ? Math.max(-1.58, Math.min(1.58, Number(msg.pitch))) : state.pitch;
       state.weapon = Number.isFinite(msg.weapon) ? msg.weapon : state.weapon;
+      if (typeof msg.look === "string" && /^[a-z0-9_-]{2,20}$/i.test(msg.look)) {
+        state.look = msg.look.toLowerCase();
+      }
       state.crouch = !!msg.crouch;
-      state.firing = !!msg.firing;
+      state.firing = state.alive && !!msg.firing;
+      if (state.roomCode && this.env?.DB && now - (state.lastRoomTouchAt || 0) >= 30_000) {
+        state.lastRoomTouchAt = now;
+        try {
+          await this.env.DB.prepare("UPDATE rooms SET updated_at = ? WHERE code = ?").bind(now, state.roomCode).run();
+        } catch {}
+      }
       this._writePlayer(ws, state);
 
       const snap = this._buildSnapshot(now, this._activePlayers());

@@ -54,7 +54,7 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
       respawnSlot: pendingRespawnSlot,
       spawnProtectMs: pendingProtectMs,
       damageEvents: pendingDamage.splice(0, pendingDamage.length),
-      peers: foes.slice(0, 9),
+      peers: foes.slice(0, 15),
     };
     pendingRespawnSlot = -1;
     pendingProtectMs = 0;
@@ -158,6 +158,16 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
               type: "chat-muted",
               muteRemainingMs: Number(msg.muteRemainingMs) || 30000,
             });
+            return;
+          }
+          if (msg.type === "chat-rejected" || msg.type === "chat-cooldown") {
+            const note = msg.error || (msg.retryAfterMs ? `Slow down (${Math.ceil(msg.retryAfterMs / 1000)}s cooldown).` : "Message blocked.");
+            nativeRoundApi?.sendCommand?.({
+              type: "chat-msg",
+              sender: "SYSTEM",
+              text: note,
+              self: false,
+            });
           }
         });
       });
@@ -169,7 +179,7 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
     engineUnsub = nativeRoundApi.onMessage?.((m) => {
       if (!m || !ws || ws.readyState !== 1) return;
       if (m.type === "idm-state") {
-        try { ws.send(JSON.stringify({ type: "state", x: m.x, y: m.y, z: m.z, yaw: m.yaw, pitch: m.pitch, weapon: m.weapon, crouch: m.crouch, firing: m.firing, alive: m.alive })); } catch {}
+        try { ws.send(JSON.stringify({ type: "state", x: m.x, y: m.y, z: m.z, yaw: m.yaw, pitch: m.pitch, weapon: m.weapon, look: m.look, crouch: m.crouch, firing: m.firing, alive: m.alive })); } catch {}
       } else if (m.type === "idm-hit") {
         try { ws.send(JSON.stringify({ type: "hit", targetUserId: m.targetUserId, damage: m.damage, headshot: !!m.headshot })); } catch {}
       } else if (m.type === "idm-chat") {

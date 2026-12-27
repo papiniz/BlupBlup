@@ -206,6 +206,11 @@ BlupAssistOverride PluginHost::dispatch_tick_assist(const BlupCameraState& cam,
         }
     }
     menu_captures_input_.store(any_capture, std::memory_order_relaxed);
+    // Hard engine restrictions: external/internal plugins cannot enable godmode, time stop, freeze, fly or noclip.
+    out.god_mode = false;
+    out.pause_timer = false;
+    out.time_scale = 1.0f;
+    out.freeze_bots = false;
     return out;
 }
 

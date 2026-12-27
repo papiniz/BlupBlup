@@ -606,3 +606,79 @@ test("1v1 HvH Matchmaking: 2 players pair on random map; many concurrent players
     assert.equal(jq.antiCheat, false);
   }
 });
+
+test("InfiniteDmRoom lobby relay syncs player look/coords/chat and blocks fly/teleport jumps", async () => {
+  const db = createMockD1();
+  let fakeNow = 3_000_000;
+  const doStorage = new Map();
+  const sockets = [];
+  const makeMockWs = (userId, username) => ({
+    sent: [],
+    readyState: 1,
+    __closed: false,
+    __attachment: {
+      userId,
+      username,
+      peerSlot: sockets.length + 1,
+      spawnSlot: sockets.length,
+      roomCode: "BLUP-9999",
+      x: 0,
+      y: 0,
+      z: 0,
+      yaw: 0,
+      pitch: 0,
+      weapon: 0,
+      look: "jett",
+      crouch: false,
+      firing: false,
+      hp: 100,
+      alive: true,
+      respawnAt: 0,
+      spawnProtectedUntil: 0,
+      chatTimestamps: [],
+      mutedUntil: 0,
+    },
+    serializeAttachment(s) { this.__attachment = s; },
+    deserializeAttachment() { return this.__attachment; },
+    send(wire) { this.sent.push(JSON.parse(wire)); },
+    close() { this.__closed = true; this.readyState = 3; },
+  });
+  const wsA = makeMockWs("u-a", "Alpha");
+  const wsB = makeMockWs("u-b", "Beta");
+  sockets.push(wsA, wsB);
+
+  const room = new InfiniteDmRoom({
+    storage: {
+      get: async (k) => doStorage.get(k),
+      put: async (k, v) => { doStorage.set(k, v); },
+      setAlarm: async () => {},
+    },
+    getWebSockets: () => sockets,
+  }, { ...ENV, DB: db, __now: () => fakeNow });
+
+  // Normal initial position + agent look syncs to both players
+  await room.webSocketMessage(wsA, JSON.stringify({
+    type: "state", x: 10, y: 1.5, z: -8, yaw: 0.5, pitch: 0.1, weapon: 0, look: "reyna", alive: true,
+  }));
+  const snapA = wsB.sent.at(-1);
+  assert.equal(snapA.type, "snapshot");
+  const peerA = snapA.peers.find((p) => p.userId === "u-a");
+  assert.equal(peerA.username, "Alpha");
+  assert.equal(peerA.look, "reyna");
+  assert.equal(peerA.x, 10);
+  assert.equal(peerA.y, 1.5);
+
+  // Impossible fly/teleport jump (> 45m outside spawn protection) is ignored cleanly
+  await room.webSocketMessage(wsA, JSON.stringify({
+    type: "state", x: 200, y: 95, z: 200, yaw: 0, pitch: 0, weapon: 0, alive: true,
+  }));
+  const snapAfterTp = wsB.sent.at(-1).peers.find((p) => p.userId === "u-a");
+  assert.equal(snapAfterTp.x, 10);
+  assert.equal(snapAfterTp.y, 1.5);
+
+  // In-lobby chat delivers to both participants
+  await room.webSocketMessage(wsA, JSON.stringify({ type: "chat", text: "selam kanka" }));
+  const chatB = wsB.sent.find((m) => m.type === "chat");
+  assert.equal(chatB.sender, "Alpha");
+  assert.equal(chatB.text, "selam kanka");
+});

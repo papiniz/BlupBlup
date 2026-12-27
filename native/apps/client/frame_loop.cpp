@@ -2387,7 +2387,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
         }
     };
     // One host message per call; returns the menu action it stands for.
-    const auto host_step = [&]() -> MenuAction {
+    const auto host_step_one = [&](bool* got_message) -> MenuAction {
+        if (got_message) *got_message = false;
         if (!host->connected()) {
             cancel_skin_preparation();
             host_shutdown = true;
@@ -2404,6 +2405,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
         }
         auto message = host->poll();
         if (!message) return MenuAction::none;
+        if (got_message) *got_message = true;
         const auto type = message->at("type").get<std::string>();
         if (handback_pending) { // "handback", or any other message first: hide now.
             handback_pending = false;
@@ -3192,7 +3194,15 @@ nlohmann::json run(const Options& options, const Settings& settings,
             }
             MenuAction action = MenuAction::none;
             if (host) {
-                action = host_step();
+                for (int hi = 0; hi < 32; ++hi) {
+                    bool got = false;
+                    const MenuAction next_act = host_step_one(&got);
+                    if (next_act != MenuAction::none) {
+                        action = next_act;
+                        break;
+                    }
+                    if (!got || host_shutdown) break;
+                }
                 if (host_shutdown) break;
                 if (!resized && action == MenuAction::none) { Sleep(25); continue; }
                 if (handback_pending) { // Keep the last presented game frame on screen.
@@ -3633,6 +3643,18 @@ nlohmann::json run(const Options& options, const Settings& settings,
         if (!window.pump_messages(!options.script && !options.play_test && !options.switch_test ? &escape : nullptr)) {
             break;
         }
+        if (host) {
+            for (int hi = 0; hi < 32; ++hi) {
+                bool got = false;
+                const MenuAction ha = host_step_one(&got);
+                if (host_shutdown || !got || ha == MenuAction::quit) {
+                    if (ha == MenuAction::quit) host_shutdown = true;
+                    break;
+                }
+                if (ha != MenuAction::none) break;
+            }
+            if (host_shutdown) break;
+        }
         frame.trace.record(FrameStep::drain);
         input.set_smooth_aim(player_settings().smooth_aim);
         input.set_buffered(player_settings().raw_input_buffer);
@@ -3645,7 +3667,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
         }
         plugin_captured_prev = plugin_menu_open;
         const auto& raw = input.drain(options.capture && !buy_open && !mp_menu_open && !plugin_menu_open &&
-                                      !(drill && drill->playback()));
+                                      !chat_open && !(drill && drill->playback()));
         av::InputSample switch_sample;
         if (options.switch_test && drill && switch_stage < switch_stages.size()) {
             const auto& stage = switch_stages[switch_stage];
@@ -3707,11 +3729,101 @@ nlohmann::json run(const Options& options, const Settings& settings,
         if (awaiting_agent_release && !agent_key_held()) {
             awaiting_agent_release = false;
         }
+        // In-game chat runs BEFORE shop/pause/agent hotkeys so typing characters like B, N, T or Esc never triggers menus.
+        const bool chat_was_open = chat_open;
+        {
+            const double now_s = static_cast<double>(av::monotonic_ns()) / 1e9;
+            std::vector<wchar_t> typed;
+            {
+                std::scoped_lock lk(subclass_ctx->chat_mutex);
+                typed.swap(subclass_ctx->chat_chars);
+            }
+            const bool chat_allowed = window.focused() && !options.script && !options.play_test &&
+                !options.switch_test && !(drill && drill->playback()) && !plugin_menu_open && !buy_open &&
+                !mp_menu_open;
+            const bool chat_key_down = chat_allowed && av::physical_key_down(VK_RETURN);
+            const bool chat_key_edge = chat_key_down && !chat_toggle_was_down;
+            chat_toggle_was_down = chat_key_down;
+            if (!chat_open && chat_allowed && chat_key_edge) {
+                chat_open = true;
+                chat_draft.clear();
+            } else if (chat_open) {
+                if (!chat_allowed) {
+                    chat_open = false;
+                    chat_draft.clear();
+                } else {
+                    for (wchar_t ch : typed) {
+                        if (ch == L'\r' || ch == L'\n') {
+                            while (!chat_draft.empty() && chat_draft.back() == ' ') chat_draft.pop_back();
+                            if (!chat_draft.empty()) {
+                                while (!chat_send_timestamps.empty() && now_s - chat_send_timestamps.front() > 5.0) {
+                                    chat_send_timestamps.pop_front();
+                                }
+                                const double active_mute = std::max(chat_muted_until_s, chat_server_mute_until_s);
+                                if (now_s < active_mute) {
+                                    chat_messages.push_back({"SYSTEM",
+                                        std::format("Muted for {:.0f}s (spam protection)", std::ceil(active_mute - now_s)),
+                                        false, true, now_s});
+                                } else if (chat_send_timestamps.size() >= 3) {
+                                    chat_muted_until_s = now_s + 30.0;
+                                    chat_send_timestamps.clear();
+                                    chat_messages.push_back({"SYSTEM", "Spam detected: muted for 30s.", false, true, now_s});
+                                } else {
+                                    chat_send_timestamps.push_back(now_s);
+                                    const std::string sender = !mp_bridge.config_snapshot().player_name.empty()
+                                        ? mp_bridge.config_snapshot().player_name : std::string("YOU");
+                                    chat_messages.push_back({sender, chat_draft, true, false, now_s});
+                                    if (mp_session.connected()) {
+                                        mp_session.send_chat(chat_draft);
+                                    }
+                                    if (idm_active && host) {
+                                        host->send("idm-chat", {{"text", chat_draft}});
+                                    }
+                                }
+                                while (chat_messages.size() > 24) chat_messages.pop_front();
+                            }
+                            chat_draft.clear();
+                            chat_open = false;
+                            break;
+                        } else if (ch == 0x1B) {
+                            chat_draft.clear();
+                            chat_open = false;
+                            break;
+                        } else if (ch == 0x08) {
+                            while (!chat_draft.empty() && (static_cast<unsigned char>(chat_draft.back()) & 0xC0) == 0x80) {
+                                chat_draft.pop_back();
+                            }
+                            if (!chat_draft.empty()) chat_draft.pop_back();
+                        } else if (ch >= 0x20 && chat_draft.size() < 140) {
+                            char u8[8]{};
+                            const int n = WideCharToMultiByte(CP_UTF8, 0, &ch, 1, u8, sizeof(u8), nullptr, nullptr);
+                            if (n > 0 && chat_draft.size() + static_cast<std::size_t>(n) <= 140) {
+                                chat_draft.append(u8, static_cast<std::size_t>(n));
+                            }
+                        }
+                    }
+                    if (escape.count) {
+                        (void)escape.take();
+                        chat_draft.clear();
+                        chat_open = false;
+                    }
+                }
+            }
+            for (const auto& rm : mp_session.drain_remote_chat()) {
+                chat_messages.push_back({rm.sender, rm.text, false, false, now_s});
+                while (chat_messages.size() > 24) chat_messages.pop_front();
+            }
+            while (!chat_messages.empty() && now_s - chat_messages.front().created_s > 35.0) {
+                chat_messages.pop_front();
+            }
+        }
+        const bool chat_had_input = chat_was_open || chat_open;
         // The shop is live. It owns this frame's input, even if a key closes it mid-frame.
         const bool shop_had_input = buy_open;
         if (!window.focused()) escape.count = 0;
         const bool buy_allowed = menus && drill && !drill->playback() && !options.play_test && !options.script &&
-            !drill->result().complete && !drill->result().playerDied && menus->selected().buy_menu;
+            !chat_open && !chat_had_input && !drill->result().complete && !drill->result().playerDied &&
+            menus->selected().buy_menu;
         if (buy_open && !buy_allowed) {
             buy_open = false;
             (void)escape.take(); // the closing overlay still owns its first Escape
@@ -4137,11 +4249,11 @@ nlohmann::json run(const Options& options, const Settings& settings,
         }
         const bool agent_locked = drill && drill->drill_file().doc.rules.extras.contains("lockAgent");
         const bool host_agent_pick = host && host_phase == HostPhase::playing && !is_mp_or_blup() &&
-            !shop_had_input && !buy_open && !mp_menu_had_input && !mp_menu_open && !replay_on &&
+            !shop_had_input && !buy_open && !mp_menu_had_input && !mp_menu_open && !chat_had_input && !replay_on &&
             !awaiting_agent_release && !agent_locked && agent_key_pressed(sample.edges);
         if (host_agent_pick) host_pause_reason = "agent";
         const bool host_restart = host && host_phase == HostPhase::playing && !is_mp_or_blup() &&
-            !shop_had_input && !buy_open && !mp_menu_had_input && !mp_menu_open && !replay_on &&
+            !shop_had_input && !buy_open && !mp_menu_had_input && !mp_menu_open && !chat_had_input && !replay_on &&
             !host_focus_lost && !host_agent_pick && menus->settings().binds.contains("restart") &&
             std::ranges::any_of(sample.edges, [&](const av::KeyEdge& edge) {
                 if (!edge.down || edge.key == static_cast<unsigned>('T')) return false;
@@ -4154,9 +4266,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
         // A WM_KEYDOWN with bit 30 clear is a new press, not the held key that closed the shop.
         // If two taps arrived in one pump, the shop took the first and the second can pause.
         const bool escape_pause = !replay_on && !buy_open && !mp_menu_had_input && !mp_menu_open &&
-            !chat_open && escape_is_exit && escape.count;
+            !chat_had_input && escape_is_exit && escape.count;
         const bool exit_binding = !shop_had_input && !buy_open && !mp_menu_had_input && !mp_menu_open &&
-            !chat_open && std::ranges::any_of(sample.edges, [&](const av::KeyEdge& edge) {
+            !chat_had_input && std::ranges::any_of(sample.edges, [&](const av::KeyEdge& edge) {
                 return !awaiting_escape_release && edge.down &&
                     std::ranges::find(exit_keys, edge.key) != exit_keys.end();
             });
@@ -4243,94 +4355,6 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 spray_wheel_open = false;
             }
             spray_key_was_down = spray_down;
-        }
-        // In-game chat toggle, UTF-8 capture, rate limit (3 msg / 5s -> 30s mute) & auto-clear TTL (35s)
-        {
-            const double now_s = static_cast<double>(av::monotonic_ns()) / 1e9;
-            std::vector<wchar_t> typed;
-            {
-                std::scoped_lock lk(subclass_ctx->chat_mutex);
-                typed.swap(subclass_ctx->chat_chars);
-            }
-            const bool chat_allowed = window.focused() && !options.script && !options.play_test &&
-                !options.switch_test && !(drill && drill->playback()) && !plugin_menu_open && !buy_open &&
-                !mp_menu_open;
-            const bool chat_key_down = chat_allowed && av::physical_key_down(VK_RETURN);
-            const bool chat_key_edge = chat_key_down && !chat_toggle_was_down;
-            chat_toggle_was_down = chat_key_down;
-            if (!chat_open && chat_allowed && chat_key_edge) {
-                chat_open = true;
-                chat_draft.clear();
-            } else if (chat_open) {
-                if (!chat_allowed) {
-                    chat_open = false;
-                    chat_draft.clear();
-                } else {
-                    for (wchar_t ch : typed) {
-                        if (ch == L'\r' || ch == L'\n') {
-                            while (!chat_draft.empty() && chat_draft.back() == ' ') chat_draft.pop_back();
-                            if (!chat_draft.empty()) {
-                                while (!chat_send_timestamps.empty() && now_s - chat_send_timestamps.front() > 5.0) {
-                                    chat_send_timestamps.pop_front();
-                                }
-                                const double active_mute = std::max(chat_muted_until_s, chat_server_mute_until_s);
-                                if (now_s < active_mute) {
-                                    chat_messages.push_back({"SYSTEM",
-                                        std::format("Muted for {:.0f}s (spam protection)", std::ceil(active_mute - now_s)),
-                                        false, true, now_s});
-                                } else if (chat_send_timestamps.size() >= 3) {
-                                    chat_muted_until_s = now_s + 30.0;
-                                    chat_send_timestamps.clear();
-                                    chat_messages.push_back({"SYSTEM", "Spam detected: muted for 30s.", false, true, now_s});
-                                } else {
-                                    chat_send_timestamps.push_back(now_s);
-                                    const std::string sender = !mp_bridge.config_snapshot().player_name.empty()
-                                        ? mp_bridge.config_snapshot().player_name : std::string("YOU");
-                                    chat_messages.push_back({sender, chat_draft, true, false, now_s});
-                                    if (mp_session.connected()) {
-                                        mp_session.send_chat(chat_draft);
-                                    }
-                                    if (idm_active && host) {
-                                        host->send("idm-chat", {{"text", chat_draft}});
-                                    }
-                                }
-                                while (chat_messages.size() > 24) chat_messages.pop_front();
-                            }
-                            chat_draft.clear();
-                            chat_open = false;
-                            break;
-                        } else if (ch == 0x1B) {
-                            chat_draft.clear();
-                            chat_open = false;
-                            break;
-                        } else if (ch == 0x08) {
-                            while (!chat_draft.empty() && (static_cast<unsigned char>(chat_draft.back()) & 0xC0) == 0x80) {
-                                chat_draft.pop_back();
-                            }
-                            if (!chat_draft.empty()) chat_draft.pop_back();
-                        } else if (ch >= 0x20 && chat_draft.size() < 140) {
-                            char u8[8]{};
-                            const int n = WideCharToMultiByte(CP_UTF8, 0, &ch, 1, u8, sizeof(u8), nullptr, nullptr);
-                            if (n > 0 && chat_draft.size() + static_cast<std::size_t>(n) <= 140) {
-                                chat_draft.append(u8, static_cast<std::size_t>(n));
-                            }
-                        }
-                    }
-                    if (escape.count) {
-                        (void)escape.take();
-                        chat_draft.clear();
-                        chat_open = false;
-                    }
-                }
-            }
-            for (const auto& rm : mp_session.drain_remote_chat()) {
-                chat_messages.push_back({rm.sender, rm.text, false, false, now_s});
-                while (chat_messages.size() > 24) chat_messages.pop_front();
-            }
-            // Auto-clear messages older than 35 seconds so cache stays bounded
-            while (!chat_messages.empty() && now_s - chat_messages.front().created_s > 35.0) {
-                chat_messages.pop_front();
-            }
         }
         frame.trace.record(FrameStep::apply_look);
         const av::InputSample empty;
@@ -4459,6 +4483,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     std::snprintf(cam_sdk.weapon_name, sizeof(cam_sdk.weapon_name), "%.*s",
                                   static_cast<int>(wname.size()), wname.data());
                 }
+                cam_sdk.input_suppressed = suppress_game_input || chat_open || buy_open || mp_menu_open;
 
                 std::vector<BlupTargetInfo> sdk_targets;
                 const auto alpha_sdk = drill->alpha();
@@ -4597,7 +4622,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 assist.damageMultiplier = ov.damage_multiplier;
                 assist.pierceAllWalls = ov.pierce_all_walls;
                 assist.unlimitedAbilities = ov.unlimited_abilities;
-                assist.freezeBots = ov.freeze_bots;
+                assist.freezeBots = false;
                 assist.noEnemyFire = ov.no_enemy_fire;
                 assist.triggerbot = ov.triggerbot;
                 assist.triggerHeadOnly = ov.trigger_head_only;
@@ -4611,8 +4636,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 assist.fakeDuck = ov.fake_duck;
                 assist.slowWalk = ov.slow_walk;
                 assist.slowWalkSpeed = ov.slow_walk_speed;
-                assist.godMode = ov.god_mode;
-                assist.pauseTimer = ov.pause_timer;
+                assist.godMode = false;
+                assist.pauseTimer = false;
                 assist.antiAimSim = ov.anti_aim_sim;
                 assist.aaYawRad = ov.aa_yaw_rad;
                 assist.aaPitchRad = ov.aa_pitch_rad;
@@ -4759,13 +4784,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     ? av::sim::tick_seconds
                     : fast_test ? .1
                     : frame_dt;
-                const double time_mult = (active_sdk_override.enabled)
-                    ? static_cast<double>(std::clamp(active_sdk_override.time_scale, 0.25f, 3.0f))
-                    : 1.0;
-                const double step_elapsed = (!drill->playback() && !host_ready_shot &&
-                    !options.play_test_fixed_step && !options.switch_test && !fast_test)
-                    ? base_elapsed * time_mult
-                    : base_elapsed;
+                const double step_elapsed = base_elapsed;
                 drill->advance(drill->playback() ? (replay_paused ? 0.0 : base_elapsed * replay_speed) : step_elapsed,
                                audio ? &*audio : nullptr);
                 if (!drill->playback() && bm_cfg.bm_enabled && mp_session.mode() == MpMode::offline && !idm_active) {
@@ -4789,9 +4808,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
                             });
                         }
                     }
-                    const bool net_god = active_sdk_override.enabled && active_sdk_override.god_mode;
                     for (const auto& ev : idm_damage_queue) {
-                        drill->round_mut().apply_network_damage(ev.amount, ev.from, ev.zone, net_god);
+                        drill->round_mut().apply_network_damage(ev.amount, ev.from, ev.zone, false);
                     }
                     idm_damage_queue.clear();
 
@@ -4808,6 +4826,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                             {"yaw", aa_vis ? (active_sdk_override.aa_yaw_rad + std::numbers::pi) : (pl.view.yaw + std::numbers::pi)},
                             {"pitch", aa_vis ? active_sdk_override.aa_pitch_rad : pl.view.pitch},
                             {"weapon", slot_w},
+                            {"look", std::string(av::sim::agent_name(drill->round().ability_state().agent))},
                             {"crouch", pl.crouchAmount > 0.35},
                             {"firing", !drill->round().pellets().empty()},
                             {"alive", !drill->round().pvp_dead()},
@@ -4816,13 +4835,15 @@ nlohmann::json run(const Options& options, const Settings& settings,
 
                     frame.network_stats.show_rtt = idm_connected;
                     frame.network_stats.rtt_ms = idm_connected ? std::optional<double>(idm_rtt_ms) : std::nullopt;
-                    frame.network_stats.room_code = std::format("IDM {}/10", std::min(10, static_cast<int>(idm_peers.size()) + 1));
+                    const int idm_count = std::min(16, static_cast<int>(idm_peers.size()) + 1);
+                    const int idm_cap = std::max(10, idm_count);
+                    frame.network_stats.room_code = std::format("IDM {}/{}", idm_count, idm_cap);
 
                     frame_mp.active = true;
                     frame_mp.connected = idm_connected;
                     frame_mp.is_idm = true;
-                    frame_mp.idm_players = std::min(10, static_cast<int>(idm_peers.size()) + 1);
-                    frame_mp.idm_max_players = 10;
+                    frame_mp.idm_players = idm_count;
+                    frame_mp.idm_max_players = idm_cap;
                     frame_mp.spawn_protect_remaining = drill->round().pvp_spawn_protect_remaining();
                     frame_mp.local_dead = drill->round().pvp_dead();
                     frame_mp.respawn_remaining = drill->round().pvp_respawn_remaining();
@@ -4873,11 +4894,10 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     }
                     mp_session.step(base_elapsed, lstate, std::move(hits_dealt), sent_fire, s_orig, s_dir, s_end);
 
-                    const bool net_god = active_sdk_override.enabled && active_sdk_override.god_mode;
                     for (const auto& rs : mp_session.drain_remote_shots()) {
                         drill->add_network_shot_fx(rs.origin, rs.direction, rs.hit_point, rs.hit_us, rs.hit_zone);
                         if (rs.hit_us) {
-                            drill->round_mut().apply_network_damage(rs.damage, rs.origin, rs.hit_zone, net_god);
+                            drill->round_mut().apply_network_damage(rs.damage, rs.origin, rs.hit_zone, false);
                         }
                     }
 
@@ -5643,7 +5663,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                         mh.defuse_key = "E";
                     }
                     mh.show_scoreboard = window.focused() && !plugin_menu_open && !buy_open &&
-                        !mp_menu_open && av::physical_key_down(VK_TAB);
+                        !mp_menu_open && !chat_open && !chat_had_input && av::physical_key_down(VK_TAB);
                     // Keep training HUD chips hidden so match HUD never overlaps.
                     frame.ingame_hud.web_chips.reset();
                     frame.ingame_hud.waves.reset();

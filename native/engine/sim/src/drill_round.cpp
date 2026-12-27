@@ -3735,7 +3735,7 @@ struct DrillRound::State {
             return;
         }
         ++tick;
-        if (input.assist.pauseTimer || networkMode || botMatchCfg.enabled) {
+        if (networkMode || botMatchCfg.enabled) {
             timerPaused = true;
             assistPausedByCheat = true;
         } else if (assistPausedByCheat) {
@@ -4321,7 +4321,7 @@ struct DrillRound::State {
         }
         frame.actors = actors;
         if (input.fire || input.alternate) snapshot_presented();
-        if (!input.assist.freezeBots) {
+        if (true) {
             for (auto& bot : actors) {
                 if (is_net_peer_id(bot.view.id) || is_cs_bot(bot.view.id)) continue;
                 if (suppressAi) {
@@ -4739,12 +4739,6 @@ struct DrillRound::State {
         melee_step(eye);
         if (!input.assist.noEnemyFire) {
             apply_enemy_shots(eye);
-        }
-        if (input.assist.godMode) {
-            health = tuning.health;
-            if (armorMax > 0) armor = armorMax;
-            result.playerDied = false;
-            result.complete = false;
         }
         flush_kill_refills(static_cast<int>(result.kills - killsBefore));
 
@@ -5788,13 +5782,6 @@ struct DrillRound::State {
             Bot& bot = *botPtr;
             ++aliveCount;
 
-            if (input.assist.freezeBots) {
-                bot.view.poseMoving = false;
-                bot.view.poseRunning = false;
-                bot.view.walkVelocity = {};
-                continue;
-            }
-
             const Vec3 botEye = bot.view.position + Vec3{0.0, 1.52, 0.0};
             const bool activeCombat = !input.assist.noEnemyFire && botMatchCfg.rankIndex > 0;
             // In FFA (mode 2) or 5v5 (mode 3), check if another rival bot is closer with clear sight.
@@ -6092,7 +6079,7 @@ struct DrillRound::State {
 
         // 5v5 Allied CT Bots step (navigate, hold sites, push planted Spike, duel visible T bots).
         int allyAliveCnt = 0;
-        if (is5v5 && !input.assist.freezeBots) {
+        if (is5v5) {
             for (int a = 0; a < 4; ++a) {
                 Bot* allyPtr = find_cs_ally(a);
                 if (!allyPtr || !allyPtr->view.alive) continue;
@@ -6706,7 +6693,8 @@ std::vector<NetworkHitDealt> DrillRound::drain_network_hits()
 }
 bool DrillRound::apply_network_damage(double damage, Vec3 fromOrigin, HitZone zone, bool godMode)
 {
-    if (!state_->networkMode || state_->pvpDead || godMode || state_->pvpSpawnProtectRemaining > 0.0 || damage <= 0.0) {
+    (void)godMode;
+    if (!state_->networkMode || state_->pvpDead || state_->pvpSpawnProtectRemaining > 0.0 || damage <= 0.0) {
         return false;
     }
     const double dealt = state_->take_damage(damage);

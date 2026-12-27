@@ -1319,7 +1319,6 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             ui_slider_float("Damage Multiplier", &cfg.damage_multiplier, 1.0f, 10.0f, "%.1fx");
             custom_toggle("Pierce All Walls (Wall Eraser)", &cfg.pierce_all_walls);
             custom_toggle("Unlimited Abilities", &cfg.unlimited_abilities);
-            custom_toggle("Freeze Bots In Place", &cfg.freeze_bots);
             custom_toggle("Pacifist Bots (No Enemy Fire)", &cfg.no_enemy_fire);
             end_card();
 
@@ -1515,9 +1514,6 @@ void draw_cheat_menu(CheatSettings& cfg, const CheatFonts& fonts, float screen_w
             ImGui::Separator();
             custom_toggle("Fake Duck (Oscillate)", &cfg.fake_duck);
             keybind_row("Fake Duck Key", cfg.kb_fake_duck, true, 1, &cfg.fake_duck);
-            custom_toggle("God Mode (Invincible)", &cfg.god_mode);
-            custom_toggle("Pause Round Timer", &cfg.pause_timer);
-            ui_slider_float("Sim Time Scale", &cfg.time_scale, 0.25f, 3.0f, "%.2fx");
             custom_toggle("World FOV Override", &cfg.fov_override_enabled);
             if (cfg.fov_override_enabled) {
                 ui_slider_float("World FOV", &cfg.fov_override, 60.0f, 145.0f, "%.0f deg");
