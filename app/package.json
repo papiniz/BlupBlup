@@ -37,6 +37,8 @@
       "package.json",
       "studio/**/*",
       "build/icon.ico",
+      "build/sitelogo.png",
+      "build/valorant.ttf",
       "!worker-test-main.cjs",
       "!worker-trace-main.cjs",
       "!*.bak*",
@@ -105,7 +107,7 @@
     ],
     "win": {
       "target": [
-        "portable"
+        "nsis"
       ],
       "icon": "build/icon.ico"
     },

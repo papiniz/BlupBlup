@@ -2,6 +2,9 @@ name = "blupblup-api"
 main = "src/index.mjs"
 compatibility_date = "2025-12-01"
 workers_dev = true
+routes = [
+  { pattern = "api.blupblup.wtf/*", zone_name = "blupblup.wtf" }
+]
 
 [[d1_databases]]
 binding = "DB"

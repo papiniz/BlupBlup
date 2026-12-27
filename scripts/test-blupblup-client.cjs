@@ -32,9 +32,9 @@ test("Extracted minimap yellow site zones exist for all 12 Valorant maps includi
   assert.ok(zones.jam.C && zones.jam.C.cells.length >= 20, "Lotus Site C cells");
 });
 
-test("BlupBlup onefile EXE config and Infinite Deathmatch IPC relay register cleanly", () => {
-  assert.equal(pkg.build.portable.artifactName, "BlupBlup.exe");
-  assert.deepEqual(pkg.build.win.target, ["portable"]);
+test("BlupBlup NSIS installer config and Infinite Deathmatch IPC relay register cleanly", () => {
+  assert.equal(pkg.build.nsis.artifactName, "BlupBlup-Setup.exe");
+  assert.deepEqual(pkg.build.win.target, ["nsis"]);
   const nativeRes = pkg.build.extraResources.find((r) => r.to === "native" && !r.from.includes("vc-runtime"));
   assert.equal(nativeRes.from, "../native/build/release/apps/client");
 

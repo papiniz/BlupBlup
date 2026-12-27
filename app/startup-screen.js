@@ -25,9 +25,9 @@
 
   const style = document.createElement("style");
   style.textContent = `
-.es-startup{position:fixed;inset:0;z-index:2147483000;overflow:hidden;isolation:isolate;background:#07090d;color:var(--es-text,#f4f5f7);font-family:var(--es-head,"Segoe UI Variable Display","Segoe UI",sans-serif);transition:opacity .18s ease;cursor:progress}
+.es-startup{position:fixed;inset:0;z-index:2147483000;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#072844 0%,#051b2f 48%,#03101d 100%);color:var(--es-text,#f0f9ff);font-family:var(--es-head,"Segoe UI Variable Display","Segoe UI",sans-serif);transition:opacity .45s ease,clip-path .48s cubic-bezier(.4,0,.2,1);clip-path:circle(140% at 50% 50%);cursor:progress}
 .es-startup *{box-sizing:border-box}
-.es-startup.is-done{opacity:0;pointer-events:none}
+.es-startup.is-done{opacity:0;clip-path:circle(0% at 50% 50%);pointer-events:none}
 /* drill-launch-screen-v1: hand over to the drill's loading screen in the very frame it first draws */
 body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
 .es-startup .su-corner{position:absolute;left:56px;top:40px;z-index:6;display:flex;align-items:center;gap:10px;font-size:12px;font-weight:700;letter-spacing:.15em}
@@ -169,40 +169,28 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
     root.classList.add("su-studio");
     root.innerHTML = STUDIO_WALL + LOCK("CREATOR");
   } else {
-    // Pick H, I or J, never the one shown last time.
-    const KEY = "es-startup-look";
-    let last = "";
-    try { last = localStorage.getItem(KEY) || ""; } catch {}
-    const look = shuffled(["h", "i", "j"].filter((x) => x !== last))[0];
-    try { localStorage.setItem(KEY, look); } catch {}
-    root.classList.add("su-" + look);
-    const maps = shuffled(MAPS), agents = shuffled(AGENTS);
-
-    if (look === "h") {
-      root.innerHTML = maps.map(([m]) => `<div class="h-map" style="background-image:url(${cover(m)})"></div>`).join("") +
-        '<div class="h-agent"></div><div class="h-agent left"></div><div class="su-grid"></div><div class="su-vig"></div><div class="h-name"></div>' + CORNER + LOCK("");
-      let k = 0;
-      every(2600, () => {
-        root.querySelectorAll(".h-map").forEach((el, i) => el.classList.toggle("on", i === k % maps.length));
-        root.querySelector(".h-name").textContent = maps[k % maps.length][1];
-        root.querySelectorAll(".h-agent").forEach((el, side) => {
-          el.classList.remove("on");
-          setTimeout(() => { el.style.backgroundImage = `url(${art(agents[(k * 2 + side) % agents.length])})`; el.classList.add("on"); }, 350);
-        });
-        k++;
-      });
-    } else if (look === "i") {
-      root.innerHTML = '<div class="i-strips">' +
-        maps.map(([m, name], i) => `<div class="i-strip"><div class="m" style="background-image:url(${cover(m)})"></div><div class="a" style="background-image:url(${art(agents[i % agents.length])})"></div><b>${name.toUpperCase()}</b></div>`).join("") +
-        '</div><div class="su-grid"></div><div class="su-vig"></div>' + CORNER + LOCK("");
-      let k = 0;
-      every(900, () => { root.querySelectorAll(".i-strip").forEach((el, i) => el.classList.toggle("hi", i === k % maps.length)); k++; });
-    } else {
-      root.innerHTML = '<div class="j-faces">' + Array.from({ length: 64 }, (_, i) => `<img src="${face(agents[i % agents.length])}" alt="" decoding="async">`).join("") +
-        '</div><div class="j-band"><div></div></div><div class="su-vig"></div>' + CORNER + LOCK("");
-      let k = 0;
-      every(1400, () => { root.querySelector(".j-band div").style.backgroundImage = `url(${cover(maps[k % maps.length][0])})`; k++; });
-    }
+    root.innerHTML =
+      '<canvas id="su-ocean" style="position:absolute;inset:0;width:100%;height:100%;z-index:0"></canvas>' +
+      '<div style="position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center">' +
+      '<svg width="64" height="64" viewBox="0 0 36 36"><circle cx="14" cy="22" r="9.5" fill="#38bdf8"/><circle cx="25" cy="11.5" r="6" fill="#7dd3fc"/></svg>' +
+      '<div style="font-size:38px;font-weight:900;letter-spacing:.12em;color:#fff;text-shadow:0 8px 30px rgba(14,165,233,0.45)">BLUPBLUP</div>' +
+      '<div class="su-lock-step" style="color:#a5cbe2;font-size:13px;letter-spacing:.08em;text-transform:uppercase"></div>' +
+      '</div>';
+    const cv = root.querySelector("#su-ocean");
+    const cx = cv.getContext("2d");
+    const d = Math.min(devicePixelRatio || 1, 2);
+    const W = innerWidth, H = innerHeight;
+    cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0);
+    let ang = 0;
+    every(20, () => {
+      ang += 0.03;
+      cx.clearRect(0, 0, W, H);
+      for (const [yb, amp, fr, sp, col] of [[H*0.76, 18, 0.006, 1, "rgba(14,116,180,0.22)"], [H*0.84, 22, 0.008, -1.2, "rgba(56,189,248,0.16)"]]) {
+        cx.beginPath(); cx.moveTo(0, H);
+        for (let x = 0; x <= W + 24; x += 24) cx.lineTo(x, yb + Math.sin(x * fr + ang * sp) * amp);
+        cx.lineTo(W, H); cx.closePath(); cx.fillStyle = col; cx.fill();
+      }
+    });
   }
   document.body.append(root);
   performance.mark("aim-startup-screen");
@@ -244,7 +232,7 @@ body:has(.al-wkload,.tl-wait) .es-startup.su-launch{display:none}
     if (launching && document.querySelector(".al-wkload, .tl-wait")) { root.remove(); return; }
     root.classList.add("is-done");
     // The lobby keeps the style: the Creator cover above uses it later.
-    setTimeout(() => { root.remove(); if (onCreator) pageStyle.remove(); }, 200);
+    setTimeout(() => { root.remove(); if (onCreator) pageStyle.remove(); }, 480);
   }
 
   const timer = setInterval(() => {

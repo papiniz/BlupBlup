@@ -192,6 +192,17 @@
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 22px 24px;
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.55s ease, transform 0.55s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .box.in {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .box:hover {
+      border-color: rgba(125, 211, 252, 0.45);
+      box-shadow: 0 14px 36px rgba(2, 132, 199, 0.2);
     }
     .box h2 {
       margin: 0 0 8px;
@@ -257,9 +268,9 @@
             Gerçek VALORANT haritalarında peek ve flick antrenmanları, akıllı botlarla 5v5 Spike maçları, skinler, Spray Wheel ve kendi kurallarınla açabileceğin özel sunucular.
           </p>
           <div class="actions">
-            <a class="dl-btn" href="https://github.com/papiniz/BlupBlup/releases/latest/download/BlupBlup.exe">
+            <a class="dl-btn" href="https://github.com/papiniz/BlupBlup/releases/latest/download/BlupBlup-Setup.exe">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
-              <span data-tr="Windows için İndir (BlupBlup.exe)" data-en="Download for Windows (BlupBlup.exe)">Windows için İndir (BlupBlup.exe)</span>
+              <span data-tr="Windows için İndir (BlupBlup-Setup.exe)" data-en="Download for Windows (BlupBlup-Setup.exe)">Windows için İndir (BlupBlup-Setup.exe)</span>
             </a>
             <a class="sub-btn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener" data-tr="Sürümler" data-en="Releases">Sürümler</a>
           </div>
@@ -323,6 +334,18 @@
       }
       btn.addEventListener("click", () => { lang = lang === "tr" ? "en" : "tr"; apply(); });
       apply();
+
+      const boxes = document.querySelectorAll(".box");
+      if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+          }
+        }, { threshold: 0.12 });
+        boxes.forEach((b, idx) => { b.style.transitionDelay = (idx * 70) + "ms"; io.observe(b); });
+      } else {
+        boxes.forEach((b) => b.classList.add("in"));
+      }
 
       const canvas = document.getElementById("ocean");
       const ctx = canvas.getContext("2d");
