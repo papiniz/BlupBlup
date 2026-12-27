@@ -1398,15 +1398,28 @@ async function handle(req, res) {
   res.end(req.method === "HEAD" ? undefined : data);
 }
 
+function isIpv6PortBusy(port) {
+  return new Promise((resolve) => {
+    try {
+      const s = require("net").connect({ host: "::1", port });
+      s.setTimeout(150);
+      s.once("connect", () => { s.destroy(); resolve(true); });
+      s.once("error", () => { s.destroy(); resolve(false); });
+      s.once("timeout", () => { s.destroy(); resolve(false); });
+    } catch { resolve(false); }
+  });
+}
+
 function startServer() {
   const hasExplicitPort = process.argv.some((a) => a.startsWith("--port=")) || Boolean(process.env.AIM_PORT);
   const candidates = hasExplicitPort ? [PORT] : [...new Set([PORT, 8137, 18137, 0])];
   const tryListen = (p) => new Promise((resolveStart, rejectStart) => {
     const server = http.createServer(handle);
     server.once("error", rejectStart);
-    server.listen(p, HOST, () => {
+    server.listen(p, HOST, async () => {
       PORT = server.address().port;
-      ORIGIN = `http://localhost:${PORT}`;
+      const v6Hijacked = await isIpv6PortBusy(PORT);
+      ORIGIN = `http://${v6Hijacked ? HOST : "localhost"}:${PORT}`;
       WORKSHOP_REDIRECT = `http://127.0.0.1:${PORT}/api/local/workshop/oauth/callback`;
       resolveStart(server);
     });
