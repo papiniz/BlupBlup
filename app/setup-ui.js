@@ -310,8 +310,15 @@ HOST.onState(s=>{
   currentState=s.status;
   if(s.status==="checking"||s.status==="connecting"||s.status==="extracting"){
     clearNote();$("optPanel").hidden=true;
-    const lbl=s.status==="extracting"?L[lang].extract:(s.status==="connecting"?L[lang].conn:L[lang].chk);
-    busy(lbl);
+    if(s.status==="extracting"&&s.total>0){
+      const p=Math.min(1,s.done/s.total);lastP=p;
+      $("prog").hidden=false;$("go").disabled=true;$("go").textContent=L[lang].installing;
+      $("bar").classList.remove("busy","paused");$("b").style.width=(p*100).toFixed(1)+"%";$("pc").textContent=Math.floor(p*100)+"%";
+      $("n").textContent=L[lang].extract;$("z").textContent=s.done+" / "+s.total;$("s").textContent="";
+    }else{
+      const lbl=s.status==="extracting"?L[lang].extract:(s.status==="connecting"?L[lang].conn:L[lang].chk);
+      busy(lbl);
+    }
   }else if(s.status==="downloading"){
     clearNote();$("optPanel").hidden=true;$("prog").hidden=false;
     $("go").disabled=true;$("go").textContent=L[lang].installing;
@@ -350,12 +357,15 @@ $("q").onclick=()=>fadeAndClose(true);
 applyLang();
 
 const cv=$("ocean"),ctx=cv.getContext("2d");
-let W=0,H=0;
-const bs=Array.from({length:28},(_,i)=>({x:Math.random(),y:Math.random(),r:1.1+(i%5)*0.9,s:.00018+(i%6)*0.00007,p:Math.random()*6.28,a:0.12+(i%4)*0.07}));
-function rsz(){const d=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);}
+let W=0,H=0,lastDraw=0;
+const bs=Array.from({length:24},(_,i)=>({x:Math.random(),y:Math.random(),r:1.1+(i%5)*0.9,s:.00035+(i%6)*0.00014,p:Math.random()*6.28,a:0.12+(i%4)*0.07}));
+function rsz(){const d=Math.min(devicePixelRatio||1,1.5);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);}
 addEventListener("resize",rsz);rsz();
-function wave(yb,amp,fr,sp,t,col){ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W+16;x+=16)ctx.lineTo(x,yb+Math.sin(x*fr+t*sp)*amp);ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle=col;ctx.fill();}
+function wave(yb,amp,fr,sp,t,col){ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W+24;x+=24)ctx.lineTo(x,yb+Math.sin(x*fr+t*sp)*amp);ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle=col;ctx.fill();}
 (function draw(now){
+  requestAnimationFrame(draw);
+  if(now-lastDraw<32)return;
+  lastDraw=now;
   const t=now*0.001;ctx.clearRect(0,0,W,H);
   wave(H*0.80,10,0.0085,0.75,t,"rgba(14,116,180,0.18)");
   wave(H*0.87,13,0.011,-0.95,t,"rgba(56,189,248,0.13)");
@@ -365,7 +375,6 @@ function wave(yb,amp,fr,sp,t,col){ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<
     ctx.beginPath();ctx.arc(x,y,b.r,0,6.28);
     ctx.fillStyle="rgba(186,230,253,"+b.a+")";ctx.fill();
   }
-  requestAnimationFrame(draw);
 })(0);
 </script></body></html>`;
 }

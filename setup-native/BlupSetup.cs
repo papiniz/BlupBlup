@@ -41,7 +41,8 @@ namespace BlupBlupSetup
             }
             catch { }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11;
-            ServicePointManager.DefaultConnectionLimit = 8;
+            ServicePointManager.DefaultConnectionLimit = 32;
+            ServicePointManager.Expect100Continue = false;
             try { SetProcessDPIAware(); } catch { }
 
             ExtractWebView2Loader();
@@ -344,6 +345,26 @@ namespace BlupBlupSetup
             return "v" + DefaultVersion;
         }
 
+        static Task RunLowPriorityAsync(Action action, CancellationToken ct)
+        {
+            var tcs = new TaskCompletionSource<object>();
+            var t = new Thread(() =>
+            {
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    action();
+                    tcs.TrySetResult(null);
+                }
+                catch (OperationCanceledException) { tcs.TrySetCanceled(); }
+                catch (Exception ex) { tcs.TrySetException(ex); }
+            });
+            t.IsBackground = true;
+            t.Priority = ThreadPriority.BelowNormal;
+            t.Start();
+            return tcs.Task;
+        }
+
         public static async Task RunAsync(string installDir, bool desktopShortcut, bool launchAfter, CancellationToken ct, Action<Dictionary<string, object>> emit)
         {
             LongFs.EnsureDir(installDir);
@@ -371,10 +392,13 @@ namespace BlupBlupSetup
                     });
                 });
 
-                emit(new Dictionary<string, object> { { "status", "extracting" } });
-                await Task.Run(delegate
+                emit(new Dictionary<string, object> { { "status", "extracting" }, { "done", 0L }, { "total", 0L } });
+                await RunLowPriorityAsync(delegate
                 {
-                    ExtractZipOverwrite(zipTemp, installDir, ct);
+                    ExtractZipOverwrite(zipTemp, installDir, ct, delegate (long done, long total)
+                    {
+                        emit(new Dictionary<string, object> { { "status", "extracting" }, { "done", done }, { "total", total } });
+                    });
                     try { LongFs.Delete(zipTemp); } catch { }
                     File.WriteAllText(LongFs.P(verMarker), version);
                 }, ct);
@@ -382,8 +406,9 @@ namespace BlupBlupSetup
 
             emit(new Dictionary<string, object> { { "status", "checking" } });
             string resourcesDir = Path.Combine(installDir, "resources");
-            var missing = await Task.Run(delegate { return FindMissingContent(resourcesDir); }, ct);
-            if (missing.Count > 0)
+            List<string> missing = null;
+            await RunLowPriorityAsync(delegate { missing = FindMissingContent(resourcesDir); }, ct);
+            if (missing != null && missing.Count > 0)
             {
                 emit(new Dictionary<string, object> { { "status", "connecting" } });
                 await DownloadContentAsync(releaseBase, resourcesDir, missing, ct, delegate (long done, long total)
@@ -421,58 +446,196 @@ namespace BlupBlupSetup
         static async Task DownloadFileAsync(string url, string dstPath, CancellationToken ct, Action<long, long> onProgress)
         {
             string part = dstPath + ".part";
-            using (var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
+            long totalLen = -1;
+            bool supportsRange = false;
+            try
             {
-                if (!resp.IsSuccessStatusCode)
-                    throw new Exception(string.Format("HTTP {0} ({1})", (int)resp.StatusCode, url));
-                long total = resp.Content.Headers.ContentLength ?? 0;
-                long done = 0;
-                long lastEmit = 0;
-                using (var src = await resp.Content.ReadAsStreamAsync())
-                using (var fs = LongFs.OpenWrite(part, 131072))
+                var probeReq = new HttpRequestMessage(HttpMethod.Get, url);
+                probeReq.Headers.Range = new RangeHeaderValue(0, 0);
+                using (var probeResp = await Http.SendAsync(probeReq, HttpCompletionOption.ResponseHeadersRead, ct))
                 {
-                    byte[] buf = new byte[131072];
-                    int read;
-                    while ((read = await src.ReadAsync(buf, 0, buf.Length, ct)) > 0)
+                    if ((int)probeResp.StatusCode == 206 && probeResp.Content.Headers.ContentRange != null && probeResp.Content.Headers.ContentRange.Length.HasValue)
                     {
-                        await fs.WriteAsync(buf, 0, read, ct);
-                        done += read;
-                        long now = Environment.TickCount;
-                        if (now - lastEmit > 160) { lastEmit = now; onProgress(done, total); }
+                        totalLen = probeResp.Content.Headers.ContentRange.Length.Value;
+                        supportsRange = totalLen > 8 * 1024 * 1024;
                     }
                 }
-                onProgress(done, total);
+            }
+            catch { }
+
+            if (supportsRange)
+            {
+                const long CHUNK = 4L * 1024 * 1024;
+                const int CONNS = 6;
+                var slices = new List<long[]>();
+                for (long a = 0; a < totalLen; a += CHUNK)
+                    slices.Add(new long[] { a, Math.Min(totalLen - 1, a + CHUNK - 1) });
+
+                LongFs.EnsureDir(Path.GetDirectoryName(part));
+                using (var fs = new FileStream(LongFs.P(part), FileMode.Create, FileAccess.Write, FileShare.ReadWrite, 65536))
+                {
+                    fs.SetLength(totalLen);
+                }
+
+                long done = 0;
+                long lastEmit = 0;
+                object emitLock = new object();
+                object fileLock = new object();
+                using (var gate = new SemaphoreSlim(CONNS))
+                {
+                    var tasks = new List<Task>();
+                    foreach (var sl in slices)
+                    {
+                        long sStart = sl[0], sEnd = sl[1];
+                        tasks.Add(Task.Run(async delegate
+                        {
+                            await gate.WaitAsync(ct);
+                            try
+                            {
+                                byte[] buf = await FetchRangePieceAsync(url, sStart, sEnd, ct, delegate (int delta)
+                                {
+                                    long cur = Interlocked.Add(ref done, delta);
+                                    long now = Environment.TickCount;
+                                    lock (emitLock)
+                                    {
+                                        if (now - lastEmit > 160) { lastEmit = now; onProgress(cur, totalLen); }
+                                    }
+                                });
+                                lock (fileLock)
+                                {
+                                    using (var fs = new FileStream(LongFs.P(part), FileMode.Open, FileAccess.Write, FileShare.ReadWrite, 65536))
+                                    {
+                                        fs.Seek(sStart, SeekOrigin.Begin);
+                                        fs.Write(buf, 0, buf.Length);
+                                    }
+                                }
+                            }
+                            finally { gate.Release(); }
+                        }, ct));
+                    }
+                    await Task.WhenAll(tasks);
+                }
+                onProgress(totalLen, totalLen);
+            }
+            else
+            {
+                using (var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
+                {
+                    if (!resp.IsSuccessStatusCode)
+                        throw new Exception(string.Format("HTTP {0} ({1})", (int)resp.StatusCode, url));
+                    long total = resp.Content.Headers.ContentLength ?? 0;
+                    long done = 0;
+                    long lastEmit = 0;
+                    using (var src = await resp.Content.ReadAsStreamAsync())
+                    using (var fs = LongFs.OpenWrite(part, 131072))
+                    {
+                        byte[] buf = new byte[131072];
+                        int read;
+                        while ((read = await src.ReadAsync(buf, 0, buf.Length, ct)) > 0)
+                        {
+                            await fs.WriteAsync(buf, 0, read, ct);
+                            done += read;
+                            long now = Environment.TickCount;
+                            if (now - lastEmit > 160) { lastEmit = now; onProgress(done, total); }
+                        }
+                    }
+                    onProgress(done, total);
+                }
             }
             LongFs.Delete(dstPath);
             LongFs.Move(part, dstPath);
         }
 
-        static void ExtractZipOverwrite(string zipPath, string destDir, CancellationToken ct)
+        static async Task<byte[]> FetchRangePieceAsync(string url, long start, long end, CancellationToken ct, Action<int> onDelta)
+        {
+            long expected = end - start + 1;
+            Exception lastErr = null;
+            for (int attempt = 1; attempt <= 4; attempt++)
+            {
+                ct.ThrowIfCancellationRequested();
+                long readThisTry = 0;
+                bool shouldDelay = false;
+                try
+                {
+                    var req = new HttpRequestMessage(HttpMethod.Get, url);
+                    req.Headers.Range = new RangeHeaderValue(start, end);
+                    using (var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct))
+                    {
+                        if ((int)resp.StatusCode != 206)
+                            throw new Exception("Sunucu HTTP " + (int)resp.StatusCode + " döndürdü.");
+                        byte[] data = new byte[expected];
+                        int pos = 0;
+                        using (var s = await resp.Content.ReadAsStreamAsync())
+                        {
+                            while (pos < data.Length)
+                            {
+                                int n = await s.ReadAsync(data, pos, Math.Min(131072, data.Length - pos), ct);
+                                if (n <= 0) break;
+                                pos += n;
+                                readThisTry += n;
+                                onDelta(n);
+                            }
+                        }
+                        if (pos != data.Length) throw new Exception("Paket indirmesi yarım kesildi.");
+                        return data;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (readThisTry > 0) onDelta((int)(-readThisTry));
+                    lastErr = ex;
+                    if (attempt >= 4 || ct.IsCancellationRequested) throw;
+                    shouldDelay = true;
+                }
+                if (shouldDelay) await Task.Delay(900 * attempt, ct);
+            }
+            throw lastErr ?? new Exception("Parça indirilemedi.");
+        }
+
+        static void ExtractZipOverwrite(string zipPath, string destDir, CancellationToken ct, Action<long, long> onProgress)
         {
             using (var archive = ZipFile.OpenRead(LongFs.P(zipPath)))
             {
                 string fullDest = Path.GetFullPath(destDir).TrimEnd('\\') + Path.DirectorySeparatorChar;
+                long total = archive.Entries.Count;
+                long done = 0;
+                long lastEmit = 0;
+                byte[] copyBuf = new byte[65536];
                 foreach (var entry in archive.Entries)
                 {
                     ct.ThrowIfCancellationRequested();
+                    done++;
                     string rel = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
                     if (string.IsNullOrEmpty(entry.Name))
                     {
                         LongFs.EnsureDir(Path.Combine(fullDest, rel));
-                        continue;
                     }
-                    if (!string.IsNullOrEmpty(entry.Name))
+                    else if (rel.IndexOf("..", StringComparison.Ordinal) < 0)
                     {
-                        if (rel.IndexOf("..", StringComparison.Ordinal) >= 0) continue;
                         string dst = Path.Combine(fullDest, rel);
-                        LongFs.EnsureDir(Path.GetDirectoryName(dst));
-                        string part = dst + ".tmp";
-                        using (var es = entry.Open())
-                        using (var fs = new FileStream(LongFs.P(part), FileMode.Create, FileAccess.Write, FileShare.None, 65536))
+                        bool skipSame = !rel.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                            !rel.EndsWith(".asar", StringComparison.OrdinalIgnoreCase) &&
+                            !rel.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) &&
+                            LongFs.Exists(dst) && LongFs.Length(dst) == entry.Length;
+                        if (!skipSame)
                         {
-                            es.CopyTo(fs);
+                            LongFs.EnsureDir(Path.GetDirectoryName(dst));
+                            bool existed = LongFs.Exists(dst);
+                            string writePath = existed ? dst + ".tmp" : dst;
+                            using (var es = entry.Open())
+                            using (var fs = new FileStream(LongFs.P(writePath), FileMode.Create, FileAccess.Write, FileShare.None, 65536))
+                            {
+                                int n;
+                                while ((n = es.Read(copyBuf, 0, copyBuf.Length)) > 0) fs.Write(copyBuf, 0, n);
+                            }
+                            if (existed) ReplaceAtomic(writePath, dst);
                         }
-                        ReplaceAtomic(part, dst);
+                    }
+                    long now = Environment.TickCount;
+                    if (now - lastEmit > 160 || done == total)
+                    {
+                        lastEmit = now;
+                        onProgress(done, total);
                     }
                 }
             }
@@ -591,95 +754,123 @@ namespace BlupBlupSetup
 
             long doneBytes = 0;
             long lastEmit = 0;
-            foreach (var r in ranges)
-            {
-                ct.ThrowIfCancellationRequested();
-                string url = "https://github.com/" + r.Repo + "/releases/download/" + r.TagName + "/openVaim-pack-" + r.Part + ".bin";
-                long len = r.End - r.Start;
-                byte[] body = null;
-                Exception lastErr = null;
-                for (int attempt = 1; attempt <= 4; attempt++)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    long attemptRead = 0;
-                    bool shouldRetry = false;
-                    try
-                    {
-                        var req = new HttpRequestMessage(HttpMethod.Get, url);
-                        req.Headers.Range = new RangeHeaderValue(r.Start, r.End - 1);
-                        using (var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct))
-                        {
-                            if ((int)resp.StatusCode != 206)
-                                throw new Exception("Sunucu HTTP " + (int)resp.StatusCode + " döndürdü.");
-                            byte[] tmp = new byte[len];
-                            int pos = 0;
-                            using (var s = await resp.Content.ReadAsStreamAsync())
-                            {
-                                while (pos < tmp.Length)
-                                {
-                                    int n = await s.ReadAsync(tmp, pos, Math.Min(131072, tmp.Length - pos), ct);
-                                    if (n <= 0) break;
-                                    pos += n;
-                                    attemptRead += n;
-                                    doneBytes += n;
-                                    long now = Environment.TickCount;
-                                    if (now - lastEmit > 160) { lastEmit = now; onProgress(doneBytes, totalBytes); }
-                                }
-                            }
-                            if (pos != tmp.Length) throw new Exception("Paket indirmesi yarım kesildi.");
-                            body = tmp;
-                            break;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        doneBytes -= attemptRead;
-                        lastErr = ex;
-                        if (attempt >= 4 || ct.IsCancellationRequested) throw;
-                        shouldRetry = true;
-                    }
-                    if (shouldRetry) await Task.Delay(1200 * attempt, ct);
-                }
-                if (body == null) throw lastErr ?? new Exception("Paket indirilemedi.");
-                onProgress(doneBytes, totalBytes);
+            object emitLock = new object();
+            const long PIECE_BYTES = 4L * 1024 * 1024;
+            const int HTTP_CONNS = 6;
+            const int RANGE_CONNS = 2;
 
-                await Task.Run(delegate
+            using (var httpGate = new SemaphoreSlim(HTTP_CONNS))
+            using (var rangeGate = new SemaphoreSlim(RANGE_CONNS))
+            {
+                var rangeTasks = new List<Task>();
+                foreach (var r in ranges)
                 {
-                    using (var sha = SHA256.Create())
+                    var range = r;
+                    rangeTasks.Add(Task.Run(async delegate
                     {
-                        foreach (var f in r.Files)
+                        await rangeGate.WaitAsync(ct);
+                        try
                         {
                             ct.ThrowIfCancellationRequested();
-                            int off = (int)(f.Offset - r.Start);
-                            byte[] outData;
-                            if (f.Gz)
+                            string url = "https://github.com/" + range.Repo + "/releases/download/" + range.TagName + "/openVaim-pack-" + range.Part + ".bin";
+                            long len = range.End - range.Start;
+                            byte[] body = new byte[len];
+                            var pieceTasks = new List<Task>();
+                            for (long pOff = 0; pOff < len; pOff += PIECE_BYTES)
                             {
-                                using (var ms = new MemoryStream(body, off, (int)f.Length, false))
-                                using (var gz = new GZipStream(ms, CompressionMode.Decompress))
-                                using (var outMs = new MemoryStream((int)f.Size))
+                                long localOff = pOff;
+                                long pLen = Math.Min(PIECE_BYTES, len - localOff);
+                                long absStart = range.Start + localOff;
+                                long absEnd = absStart + pLen - 1;
+                                pieceTasks.Add(Task.Run(async delegate
                                 {
-                                    gz.CopyTo(outMs);
-                                    outData = outMs.ToArray();
-                                }
+                                    await httpGate.WaitAsync(ct);
+                                    try
+                                    {
+                                        byte[] chunk = await FetchRangePieceAsync(url, absStart, absEnd, ct, delegate (int delta)
+                                        {
+                                            long cur = Interlocked.Add(ref doneBytes, delta);
+                                            long now = Environment.TickCount;
+                                            lock (emitLock)
+                                            {
+                                                if (now - lastEmit > 160) { lastEmit = now; onProgress(cur, totalBytes); }
+                                            }
+                                        });
+                                        Buffer.BlockCopy(chunk, 0, body, (int)localOff, chunk.Length);
+                                    }
+                                    finally { httpGate.Release(); }
+                                }, ct));
                             }
-                            else
+                            await Task.WhenAll(pieceTasks);
+
+                            await RunLowPriorityAsync(delegate
                             {
-                                outData = new byte[f.Length];
-                                Buffer.BlockCopy(body, off, outData, 0, (int)f.Length);
-                            }
-                            if (outData.Length != f.Size) throw new Exception("Dosya boyutu hatalı: " + f.Path);
-                            byte[] hash = sha.ComputeHash(outData);
-                            string hex = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
-                            if (hex != f.Sha256) throw new Exception("SHA-256 doğrulama hatası: " + f.Path);
-                            string target = Path.Combine(resourcesDir, f.Path.Replace('/', Path.DirectorySeparatorChar));
-                            LongFs.EnsureDir(Path.GetDirectoryName(target));
-                            string part = target + ".tmp";
-                            LongFs.WriteBytes(part, outData);
-                            ReplaceAtomic(part, target);
+                                byte[] ioBuf = new byte[65536];
+                                foreach (var f in range.Files)
+                                {
+                                    ct.ThrowIfCancellationRequested();
+                                    int off = (int)(f.Offset - range.Start);
+                                    string target = Path.Combine(resourcesDir, f.Path.Replace('/', Path.DirectorySeparatorChar));
+                                    LongFs.EnsureDir(Path.GetDirectoryName(target));
+                                    bool existed = LongFs.Exists(target);
+                                    string writePath = existed ? target + ".tmp" : target;
+
+                                    long written = 0;
+                                    string hex;
+                                    using (var sha = SHA256.Create())
+                                    using (var fs = new FileStream(LongFs.P(writePath), FileMode.Create, FileAccess.Write, FileShare.None, 65536))
+                                    using (var cs = new CryptoStream(fs, sha, CryptoStreamMode.Write))
+                                    {
+                                        if (f.Gz)
+                                        {
+                                            using (var ms = new MemoryStream(body, off, (int)f.Length, false))
+                                            using (var gz = new GZipStream(ms, CompressionMode.Decompress))
+                                            {
+                                                int n;
+                                                while ((n = gz.Read(ioBuf, 0, ioBuf.Length)) > 0)
+                                                {
+                                                    cs.Write(ioBuf, 0, n);
+                                                    written += n;
+                                                }
+                                            }
+                                        }
+                                        else
+                                        {
+                                            int rem = (int)f.Length;
+                                            int cur = off;
+                                            while (rem > 0)
+                                            {
+                                                int step = Math.Min(65536, rem);
+                                                cs.Write(body, cur, step);
+                                                cur += step;
+                                                rem -= step;
+                                                written += step;
+                                            }
+                                        }
+                                        cs.FlushFinalBlock();
+                                        hex = BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
+                                    }
+
+                                    if (written != f.Size)
+                                    {
+                                        try { LongFs.Delete(writePath); } catch { }
+                                        throw new Exception("Dosya boyutu hatalı: " + f.Path);
+                                    }
+                                    if (hex != f.Sha256)
+                                    {
+                                        try { LongFs.Delete(writePath); } catch { }
+                                        throw new Exception("SHA-256 doğrulama hatası: " + f.Path);
+                                    }
+                                    if (existed) ReplaceAtomic(writePath, target);
+                                }
+                            }, ct);
                         }
-                    }
-                }, ct);
+                        finally { rangeGate.Release(); }
+                    }, ct));
+                }
+                await Task.WhenAll(rangeTasks);
             }
+            onProgress(totalBytes, totalBytes);
         }
 
         static void ReplaceAtomic(string part, string dst)
