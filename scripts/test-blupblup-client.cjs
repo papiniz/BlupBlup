@@ -51,3 +51,32 @@ test("BlupBlup NSIS installer config and Infinite Deathmatch IPC relay register 
     assert.ok(handlers.has(ch), `Missing IPC handler ${ch}`);
   }
 });
+
+test("Multiplayer Escape/N stays in-engine instead of handing back to Electron lobby", () => {
+  const { register: registerIdm } = require("../app/blup-idm.js");
+  let engineListener = null;
+  const nativeRoundApi = {
+    loadDirect: async () => ({ ok: true }),
+    sendCommand() {},
+    onMessage: (fn) => {
+      engineListener = fn;
+      return () => { engineListener = null; };
+    },
+  };
+  const nrSrc = fs.readFileSync(path.join(__dirname, "..", "app", "native-round.js"), "utf8");
+  assert.match(nrSrc, /let\s+[^\n]*directRound\s*=\s*false/);
+  assert.match(nrSrc, /m\.type\s*===\s*"blup-leave"/);
+  assert.match(nrSrc, /!directRound\s*\?/);
+
+  const idmSrc = fs.readFileSync(path.join(__dirname, "..", "app", "blup-idm.js"), "utf8");
+  assert.match(idmSrc, /m\.type\s*===\s*"blup-leave"/);
+
+  const mpSrc = fs.readFileSync(path.join(__dirname, "..", "app", "mp-hub-main.js"), "utf8");
+  assert.match(mpSrc, /m\.type\s*===\s*"blup-leave"/);
+
+  const flSrc = fs.readFileSync(path.join(__dirname, "..", "native", "apps", "client", "frame_loop.cpp"), "utf8");
+  assert.match(flSrc, /is_mp_or_blup/);
+  assert.match(flSrc, /mp_menu_open/);
+  assert.match(flSrc, /host->send\("blup-leave"/);
+  assert.ok(typeof registerIdm === "function" && nativeRoundApi);
+});

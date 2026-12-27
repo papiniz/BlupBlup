@@ -172,6 +172,8 @@ struct BuyMenuStage {
 [[nodiscard]] BuyMenuStage buy_menu_stage(unsigned width, unsigned height);
 // Tile id under a client-area point, empty when none.
 [[nodiscard]] std::string_view buy_menu_hit(unsigned width, unsigned height, float x, float y);
+// MP pause button under client-area point: -1 (none), 0 (resume), 1 (buy), 2 (leave to lobby).
+[[nodiscard]] int mp_pause_menu_hit(unsigned width, unsigned height, float x, float y, bool buy_allowed);
 
 // replay-controls-v1 (16 Dec 2026): Watch bar (banner, timeline, kill marks, key hints).
 struct ReplayHud {
@@ -406,6 +408,13 @@ struct HudSprayWheel {
 };
 
     std::optional<BuyMenuHud> buy_menu; // buy-menu-v1: drawn over everything when set.
+    struct MpPauseMenuHud {
+        std::string mode_label;
+        std::string map_label;
+        int hovered{-1}; // 0=Resume, 1=Buy Menu, 2=Leave Match
+        bool buy_allowed{};
+    };
+    std::optional<MpPauseMenuHud> mp_pause_menu;
     HudSprayWheel spray_wheel;
 
     // web-hud-v1: the arena hint under the minimap, ".al-arena-tag" (theme): e.g.
@@ -471,6 +480,7 @@ private:
     };
     void load_buy_data();
     void draw_buy_menu(ImDrawList*, float width, float height, const BuyMenuHud&);
+    void draw_mp_pause_menu(ImDrawList*, float width, float height, const IngameHudData::MpPauseMenuHud&);
     void draw_spray_wheel(ImDrawList*, float width, float height, const IngameHudData::HudSprayWheel&);
     [[nodiscard]] const Sprite* spray_sprite_for(std::string_view id);
     std::unordered_map<std::string, BuyStats> buy_stats_;

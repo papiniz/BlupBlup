@@ -174,7 +174,7 @@ function register({ app, ipcMain, blupCloud, nativeRoundApi, buildDrillDoc, clou
         try { ws.send(JSON.stringify({ type: "hit", targetUserId: m.targetUserId, damage: m.damage, headshot: !!m.headshot })); } catch {}
       } else if (m.type === "idm-chat") {
         try { ws.send(JSON.stringify({ type: "chat", text: String(m.text || "").slice(0, 140) })); } catch {}
-      } else if (m.type === "closed" || m.type === "result") {
+      } else if (m.type === "closed" || m.type === "result" || m.type === "blup-leave") {
         closeSocket();
       }
     }) || null;

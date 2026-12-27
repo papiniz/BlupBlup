@@ -1378,6 +1378,7 @@ void IngameHud::draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target,
     }
 
     if (data.buy_menu) draw_buy_menu(dl, static_cast<float>(width), static_cast<float>(height), *data.buy_menu);
+    if (data.mp_pause_menu) draw_mp_pause_menu(dl, static_cast<float>(width), static_cast<float>(height), *data.mp_pause_menu);
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     ImGui::SetCurrentContext(previous);
@@ -2791,6 +2792,7 @@ void IngameHud::draw_web(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* targe
 
     if (data.spray_wheel.open) draw_spray_wheel(dl, W, H, data.spray_wheel);
     if (data.buy_menu) draw_buy_menu(dl, W, H, *data.buy_menu);
+    if (data.mp_pause_menu) draw_mp_pause_menu(dl, W, H, *data.mp_pause_menu);
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     ImGui::SetCurrentContext(previous);
@@ -3336,6 +3338,103 @@ void IngameHud::draw_buy_menu(ImDrawList* dl, float W, float H, const BuyMenuHud
             fx += run_w(r);
         }
     }
+}
+
+namespace {
+struct MpPauseLayout {
+    float cx{}, y0{}, w{}, h{};
+    struct Btn { float x, y, w, h; int id; };
+    std::array<Btn, 3> buttons{};
+    int count{};
+};
+
+MpPauseLayout mp_pause_layout(float W, float H, bool buy_allowed)
+{
+    const float s = std::clamp(std::min(W / 1280.f, H / 720.f), 0.75f, 1.5f);
+    const float w = 380.f * s;
+    const float btn_w = 324.f * s;
+    const float btn_h = 46.f * s;
+    const float gap = 12.f * s;
+    const int n = buy_allowed ? 3 : 2;
+    const float h = (118.f + static_cast<float>(n) * 58.f + 36.f) * s;
+    MpPauseLayout lay;
+    lay.cx = W * 0.5f;
+    lay.w = w;
+    lay.h = h;
+    lay.y0 = (H - h) * 0.5f;
+    const float bx = lay.cx - btn_w * 0.5f;
+    float by = lay.y0 + 102.f * s;
+    lay.buttons[lay.count++] = {bx, by, btn_w, btn_h, 0};
+    by += btn_h + gap;
+    if (buy_allowed) {
+        lay.buttons[lay.count++] = {bx, by, btn_w, btn_h, 1};
+        by += btn_h + gap;
+    }
+    lay.buttons[lay.count++] = {bx, by, btn_w, btn_h, 2};
+    return lay;
+}
+} // namespace
+
+int mp_pause_menu_hit(unsigned width, unsigned height, float x, float y, bool buy_allowed)
+{
+    const auto lay = mp_pause_layout(static_cast<float>(width), static_cast<float>(height), buy_allowed);
+    for (int i = 0; i < lay.count; ++i) {
+        const auto& b = lay.buttons[static_cast<std::size_t>(i)];
+        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.id;
+    }
+    return -1;
+}
+
+void IngameHud::draw_mp_pause_menu(ImDrawList* dl, float W, float H, const IngameHudData::MpPauseMenuHud& menu)
+{
+    const float s = std::clamp(std::min(W / 1280.f, H / 720.f), 0.75f, 1.5f);
+    const auto lay = mp_pause_layout(W, H, menu.buy_allowed);
+    const float x0 = lay.cx - lay.w * 0.5f;
+    const float y0 = lay.y0;
+    const WebText text{dl, font_web_ ? font_web_ : (font_big_ ? font_big_ : ImGui::GetFont())};
+
+    dl->AddRectFilled({0.f, 0.f}, {W, H}, web_rgba(6, 10, 16, 0.72f));
+    dl->AddRectFilled({x0, y0}, {x0 + lay.w, y0 + lay.h}, web_rgba(12, 18, 28, 0.96f), 10.f * s);
+    dl->AddRect({x0, y0}, {x0 + lay.w, y0 + lay.h}, web_rgba(56, 189, 248, 0.35f), 10.f * s, 0, 1.5f * s);
+    dl->AddRectFilled({x0, y0}, {x0 + lay.w, y0 + 3.f * s}, IM_COL32(56, 189, 248, 255), 10.f * s,
+                      ImDrawFlags_RoundCornersTop);
+
+    const std::string title = "BLUPBLUP MATCH MENU";
+    const float tw = text.width(19.f * s, title, 1.f * s);
+    text.draw(19.f * s, {lay.cx - tw * 0.5f, y0 + 26.f * s}, IM_COL32(241, 245, 249, 255), title, 1.f * s, true);
+
+    const std::string sub = upper(menu.mode_label.empty() ? "MULTIPLAYER" : menu.mode_label) +
+        (menu.map_label.empty() ? std::string{} : " // " + upper(menu.map_label));
+    const float sw = text.width(11.5f * s, sub, 1.2f * s);
+    text.draw(11.5f * s, {lay.cx - sw * 0.5f, y0 + 54.f * s}, IM_COL32(125, 211, 252, 220), sub, 1.2f * s, true);
+    dl->AddLine({x0 + 28.f * s, y0 + 82.f * s}, {x0 + lay.w - 28.f * s, y0 + 82.f * s},
+                web_rgba(255, 255, 255, 0.08f), 1.f);
+
+    for (int i = 0; i < lay.count; ++i) {
+        const auto& b = lay.buttons[static_cast<std::size_t>(i)];
+        const bool hov = (menu.hovered == b.id);
+        const bool danger = (b.id == 2);
+        const bool primary = (b.id == 0);
+        ImU32 bg = danger ? (hov ? web_rgba(255, 70, 85, 0.30f) : web_rgba(255, 70, 85, 0.14f))
+            : primary ? (hov ? web_rgba(56, 189, 248, 0.32f) : web_rgba(56, 189, 248, 0.18f))
+            : (hov ? web_rgba(255, 255, 255, 0.14f) : web_rgba(255, 255, 255, 0.06f));
+        ImU32 border = danger ? (hov ? IM_COL32(255, 92, 108, 255) : web_rgba(255, 70, 85, 0.55f))
+            : primary ? (hov ? IM_COL32(125, 211, 252, 255) : web_rgba(56, 189, 248, 0.65f))
+            : (hov ? web_rgba(226, 232, 240, 0.65f) : web_rgba(255, 255, 255, 0.16f));
+        ImU32 fg = danger ? IM_COL32(255, 196, 200, 255) : IM_COL32(248, 250, 252, 255);
+        dl->AddRectFilled({b.x, b.y}, {b.x + b.w, b.y + b.h}, bg, 6.f * s);
+        dl->AddRect({b.x, b.y}, {b.x + b.w, b.y + b.h}, border, 6.f * s, 0, hov ? 1.8f * s : 1.1f * s);
+
+        const std::string label = (b.id == 0) ? "DEVAM ET / RESUME MATCH"
+            : (b.id == 1) ? "MAGAZA / BUY MENU (B)"
+            : "ODADAN AYRIL / LEAVE TO LOBBY";
+        const float lw = text.width(13.f * s, label, 0.7f * s);
+        text.draw(13.f * s, {lay.cx - lw * 0.5f, b.y + (b.h - 13.f * s) * 0.5f}, fg, label, 0.7f * s, true);
+    }
+
+    const std::string hint = "ESC: RESUME  |  ENTER: CHAT  |  TAB: SCOREBOARD";
+    const float hw = text.width(10.5f * s, hint, 0.5f * s);
+    text.draw(10.5f * s, {lay.cx - hw * 0.5f, y0 + lay.h - 28.f * s}, IM_COL32(148, 163, 184, 210), hint, 0.5f * s);
 }
 
 } // namespace aimval

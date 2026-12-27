@@ -478,6 +478,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
     bool blup_match_reported = false;
     std::string blup_active_map = "ascent";
     std::string blup_active_mode = "5v5";
+    bool blup_session_active = false;
     bool idm_active = false;
     bool idm_connected = false;
     std::string idm_my_user_id;
@@ -2224,6 +2225,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
     av::InputSample releases_only; // buy-release-v1
     std::string buy_notice, buy_hovered, buy_original_gun, buy_original_armor;
     bool buy_prev_key = false, buy_prev_click = false;
+    bool mp_menu_open = false;
+    int mp_menu_hovered = -1;
+    bool mp_menu_prev_click = false;
+    const auto is_mp_or_blup = [&] {
+        return blup_session_active || idm_active || mp_session.mode() != MpMode::offline;
+    };
     std::uint64_t round_started{}, results_started{};
     // bot-ragdoll-v1: killed agent bots play their death clip (bot_ragdoll.hpp).
     BotRagdolls bot_ragdolls;
@@ -2419,6 +2426,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 host_phase != HostPhase::paused) {
                 return refuse("load while a round is loading or playing");
             }
+            blup_session_active = false;
+            mp_menu_open = false;
+            mp_menu_hovered = -1;
             try {
                 std::string file;
                 // run-replay-v1: a watched run plays the drill exactly as it was recorded (the page gives
@@ -2871,6 +2881,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
             blup_active_mode = (kind == "mp_host" || kind == "mp_join")
                 ? message->value("mpMode", std::string("5v5"))
                 : kind;
+            blup_session_active = true;
+            mp_menu_open = false;
+            mp_menu_hovered = -1;
             blup_match_reported = false;
             const bool is_idm = (kind == "infinite_dm");
             const bool mp_host = message->value("mpHost", false);
@@ -3011,6 +3024,9 @@ nlohmann::json run(const Options& options, const Settings& settings,
             idm_active = false;
             idm_connected = false;
             idm_peers.clear();
+            blup_session_active = false;
+            mp_menu_open = false;
+            mp_menu_hovered = -1;
             cancel_skin_preparation();
             if (audio) {
                 audio->stop_ambience();
@@ -3617,7 +3633,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
             previous_frame_time = av::monotonic_ns();
         }
         plugin_captured_prev = plugin_menu_open;
-        const auto& raw = input.drain(options.capture && !buy_open && !plugin_menu_open &&
+        const auto& raw = input.drain(options.capture && !buy_open && !mp_menu_open && !plugin_menu_open &&
                                       !(drill && drill->playback()));
         av::InputSample switch_sample;
         if (options.switch_test && drill && switch_stage < switch_stages.size()) {
@@ -3778,6 +3794,80 @@ nlohmann::json run(const Options& options, const Settings& settings,
             buy_prev_click = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
             input.release_capture(); // Preserve real releases; append releases for keys still held.
         }
+        const bool mp_menu_had_input = mp_menu_open;
+        if (mp_menu_open && (!is_mp_or_blup() || !drill || drill->playback() || buy_open || plugin_menu_open)) {
+            mp_menu_open = false;
+            mp_menu_hovered = -1;
+        } else if (mp_menu_open) {
+            const auto down = [](int vk) { return av::physical_key_down(static_cast<unsigned>(vk)); };
+            const bool click_now = down(VK_LBUTTON);
+            const bool click_edge = click_now && !mp_menu_prev_click;
+            mp_menu_prev_click = click_now;
+            mp_menu_hovered = -1;
+            POINT cursor{};
+            RECT client{};
+            if (window.focused() && GetCursorPos(&cursor) && ScreenToClient(window.handle(), &cursor) &&
+                GetClientRect(window.handle(), &client) && client.right > 0 && client.bottom > 0) {
+                float x = float(cursor.x) * float(renderer.width()) / float(client.right);
+                float y = float(cursor.y) * float(renderer.height()) / float(client.bottom);
+                unsigned menu_w = renderer.width(), menu_h = renderer.height();
+                if (shown_frame[2] > 0 && shown_frame[3] > 0) {
+                    x -= shown_frame[0];
+                    y -= shown_frame[1];
+                    menu_w = static_cast<unsigned>(shown_frame[2]);
+                    menu_h = static_cast<unsigned>(shown_frame[3]);
+                }
+                mp_menu_hovered = mp_pause_menu_hit(menu_w, menu_h, x, y, buy_allowed);
+            }
+            if (escape.take()) {
+                mp_menu_open = false;
+                mp_menu_hovered = -1;
+                awaiting_escape_release = down(VK_ESCAPE);
+                first_game_frame = true;
+                previous_frame_time = av::monotonic_ns();
+            } else if (click_edge && mp_menu_hovered >= 0) {
+                if (mp_menu_hovered == 0) {
+                    mp_menu_open = false;
+                    mp_menu_hovered = -1;
+                    first_game_frame = true;
+                    previous_frame_time = av::monotonic_ns();
+                } else if (mp_menu_hovered == 1 && buy_allowed) {
+                    mp_menu_open = false;
+                    mp_menu_hovered = -1;
+                    buy_open = true;
+                    buy_notice.clear();
+                    buy_hovered.clear();
+                    buy_prev_key = false;
+                    buy_prev_click = click_now;
+                } else if (mp_menu_hovered == 2) {
+                    mp_menu_open = false;
+                    mp_menu_hovered = -1;
+                    blup_session_active = false;
+                    idm_active = false;
+                    idm_connected = false;
+                    idm_peers.clear();
+                    bm_cfg.bm_enabled = false;
+                    mp_bridge.push_action(MpBridge::Action::disconnect);
+                    stop_render_thread();
+                    if (audio) {
+                        audio->stop_ambience();
+                        audio->mixer.stop();
+                    }
+                    drill.reset();
+                    for (auto& slot : transitions) slot.clear();
+                    wanted_buys = {};
+                    warm_queue.replace({});
+                    if (host) {
+                        menus->set_screen(Screen::drills);
+                        host_phase = HostPhase::idle;
+                        host_hide(true);
+                        host->send("blup-leave", {});
+                    }
+                    input.drain(false);
+                    continue;
+                }
+            }
+        }
         bool host_focus_lost = false;
         if (host && host_phase == HostPhase::playing) {
             // display-mode-v2: entering Fullscreen (exclusive) briefly gives the foreground to Windows'
@@ -3837,7 +3927,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                        !(dwm_staging && dwm_since && now_ms - dwm_since > 3000)) {
                 if (dwm_staging && !dwm_since) dwm_since = now_ms;
                 if (!staging || (dwm_staging && now_ms - dwm_since > 600)) SetForegroundWindow(window.handle()); // take it back once Windows is done
-            } else if (host_had_focus) {
+            } else if (host_had_focus && !is_mp_or_blup()) {
                 host_focus_lost = true;
                 host_pause_reason = "focus";
                 // Which window took the foreground, for diagnosing unexpected pauses.
@@ -4010,10 +4100,12 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 {"ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - seek_start).count()}});
         }
         const bool agent_locked = drill && drill->drill_file().doc.rules.extras.contains("lockAgent");
-        const bool host_agent_pick = host && host_phase == HostPhase::playing && !shop_had_input && !buy_open && !replay_on &&
+        const bool host_agent_pick = host && host_phase == HostPhase::playing && !is_mp_or_blup() &&
+            !shop_had_input && !buy_open && !mp_menu_had_input && !mp_menu_open && !replay_on &&
             !awaiting_agent_release && !agent_locked && agent_key_pressed(sample.edges);
         if (host_agent_pick) host_pause_reason = "agent";
-        const bool host_restart = host && host_phase == HostPhase::playing && !shop_had_input && !buy_open && !replay_on &&
+        const bool host_restart = host && host_phase == HostPhase::playing && !is_mp_or_blup() &&
+            !shop_had_input && !buy_open && !mp_menu_had_input && !mp_menu_open && !replay_on &&
             !host_focus_lost && !host_agent_pick && menus->settings().binds.contains("restart") &&
             std::ranges::any_of(sample.edges, [&](const av::KeyEdge& edge) {
                 if (!edge.down || edge.key == static_cast<unsigned>('T')) return false;
@@ -4025,13 +4117,21 @@ nlohmann::json run(const Options& options, const Settings& settings,
         if (replay_to_pause) host_pause_reason = "escape";
         // A WM_KEYDOWN with bit 30 clear is a new press, not the held key that closed the shop.
         // If two taps arrived in one pump, the shop took the first and the second can pause.
-        const bool escape_pause = !replay_on && !buy_open && escape_is_exit && escape.count;
-        const bool exit_binding = !shop_had_input && !buy_open &&
-            std::ranges::any_of(sample.edges, [&](const av::KeyEdge& edge) {
+        const bool escape_pause = !replay_on && !buy_open && !mp_menu_had_input && !mp_menu_open &&
+            !chat_open && escape_is_exit && escape.count;
+        const bool exit_binding = !shop_had_input && !buy_open && !mp_menu_had_input && !mp_menu_open &&
+            !chat_open && std::ranges::any_of(sample.edges, [&](const av::KeyEdge& edge) {
                 return !awaiting_escape_release && edge.down &&
                     std::ranges::find(exit_keys, edge.key) != exit_keys.end();
             });
-        if (host_focus_lost || replay_to_pause || host_agent_pick || host_restart || escape_pause || exit_binding) {
+        if (is_mp_or_blup() && !host_focus_lost && !replay_on && (escape_pause || exit_binding)) {
+            mp_menu_open = true;
+            mp_menu_hovered = -1;
+            mp_menu_prev_click = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+            (void)escape.take();
+            awaiting_escape_release = av::physical_key_down(VK_ESCAPE);
+            input.release_capture();
+        } else if (host_focus_lost || replay_to_pause || host_agent_pick || host_restart || escape_pause || exit_binding) {
             if (!menus) {
                 break;
             }
@@ -4052,9 +4152,10 @@ nlohmann::json run(const Options& options, const Settings& settings,
         }
         // wall-spray-v1: tap wallSpray bind (default T) to spray selected slot, hold >160ms for 4-slot radial wheel.
         {
-            const bool can_spray = drill && menus && !shop_had_input && !buy_open && !options.play_test &&
-                !options.script && !options.switch_test && !drill->playback() && !drill->result().complete &&
-                menus->screen() == Screen::playing && window.focused() && !plugin_menu_open && !chat_open;
+            const bool can_spray = drill && menus && !shop_had_input && !buy_open && !mp_menu_open &&
+                !options.play_test && !options.script && !options.switch_test && !drill->playback() &&
+                !drill->result().complete && menus->screen() == Screen::playing && window.focused() &&
+                !plugin_menu_open && !chat_open;
             bool spray_down = false;
             if (can_spray) {
                 bool found_bind = false;
@@ -4116,7 +4217,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
                 typed.swap(subclass_ctx->chat_chars);
             }
             const bool chat_allowed = window.focused() && !options.script && !options.play_test &&
-                !options.switch_test && !(drill && drill->playback()) && !plugin_menu_open && !buy_open;
+                !options.switch_test && !(drill && drill->playback()) && !plugin_menu_open && !buy_open &&
+                !mp_menu_open;
             const bool chat_key_down = chat_allowed && av::physical_key_down(VK_RETURN);
             const bool chat_key_edge = chat_key_down && !chat_toggle_was_down;
             chat_toggle_was_down = chat_key_down;
@@ -4197,8 +4299,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
         frame.trace.record(FrameStep::apply_look);
         const av::InputSample empty;
         const bool first_game_input = std::exchange(first_game_frame, false);
-        const bool suppress_game_input = buy_open || plugin_menu_open || chat_open || host_ready_shot ||
-            (first_game_input && !options.play_test);
+        const bool suppress_game_input = buy_open || mp_menu_open || plugin_menu_open || chat_open ||
+            host_ready_shot || (first_game_input && !options.play_test);
         // buy-release-v1: key releases still reach the round while the buy menu (or an overlay)
         // holds input, or a movement key let go there stays held and the player keeps walking.
         releases_only.edges.clear();
@@ -4425,8 +4527,8 @@ nlohmann::json run(const Options& options, const Settings& settings,
             }
 
             av::sim::DrillAssistInput assist{};
-            assist.defuseHeld = window.focused() && !plugin_menu_open && !buy_open && !chat_open &&
-                av::physical_key_down('E');
+            assist.defuseHeld = window.focused() && !plugin_menu_open && !buy_open && !mp_menu_open &&
+                !chat_open && av::physical_key_down('E');
             if (!drill->playback() && !suppress_game_input && active_sdk_override.enabled) {
                 const auto& ov = active_sdk_override;
                 assist.silentAim = ov.silent_aim;
@@ -5125,6 +5227,18 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     tag += hud_keybind_label(menus->settings().binds, "buyMenu", "B") + " buy menu";
                 }
                 frame.ingame_hud.arena_tag = std::move(tag);
+                if (is_mp_or_blup()) {
+                    std::string mp_tag = "ESC menu";
+                    if (menus && drill && !options.play_test && !options.script &&
+                        !drill->result().complete && !drill->result().playerDied &&
+                        menus->selected().buy_menu) {
+                        mp_tag += " \xc2\xb7 " + hud_keybind_label(menus->settings().binds, "buyMenu", "B") + " buy";
+                    }
+                    if (idm_active || mp_session.mode() != MpMode::offline) {
+                        mp_tag += " \xc2\xb7 ENTER chat";
+                    }
+                    frame.ingame_hud.arena_tag = std::move(mp_tag);
+                }
             }
             if (drill && drill->playback()) {
                 // replay-controls-v1: the Watch bar; no agent or buy hint while watching.
@@ -5267,6 +5381,14 @@ nlohmann::json run(const Options& options, const Settings& settings,
                     break;
                 }
                 frame.ingame_hud.buy_menu = std::move(buy);
+            }
+            if (mp_menu_open && drill) {
+                IngameHudData::MpPauseMenuHud mp_hud;
+                mp_hud.mode_label = blup_active_mode;
+                mp_hud.map_label = blup_active_map;
+                mp_hud.hovered = mp_menu_hovered;
+                mp_hud.buy_allowed = buy_allowed;
+                frame.ingame_hud.mp_pause_menu = std::move(mp_hud);
             }
             if (drill && !drill->result().complete)
                 frame.ingame_hud.shot_graph_mode = menus->settings().shot_graph;
@@ -5430,7 +5552,7 @@ nlohmann::json run(const Options& options, const Settings& settings,
                         mh.round_history = bm.roundHistory;
                         mh.kill_feed = bm.killFeed;
                         mh.show_scoreboard = window.focused() && !plugin_menu_open && !buy_open &&
-                            av::physical_key_down(VK_TAB);
+                            !mp_menu_open && av::physical_key_down(VK_TAB);
                         mh.buy_key = hud_keybind_label(menus->settings().binds, "buyMenu", "B");
                         mh.defuse_key = "E";
                     }

@@ -425,11 +425,21 @@ function register({ app, ipcMain, getWindow, nativeRoundApi }) {
     return { ok: true };
   });
 
-  ipcMain.handle("blup:stop-host", async () => {
+  const clearHostedServer = () => {
     if (hostedServer) {
-      await masterFetch(`/api/servers/${encodeURIComponent(hostedServer.id)}`, "DELETE");
+      const id = hostedServer.id;
       hostedServer = null;
+      masterFetch(`/api/servers/${encodeURIComponent(id)}`, "DELETE").catch(() => {});
     }
+  };
+  nativeRoundApi?.onMessage?.((m) => {
+    if (m && (m.type === "blup-leave" || m.type === "quit-round" || m.type === "closed")) {
+      clearHostedServer();
+    }
+  });
+
+  ipcMain.handle("blup:stop-host", async () => {
+    clearHostedServer();
     return { ok: true };
   });
 

@@ -43,7 +43,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
   };
   try { fs.writeFileSync(logFile, `${new Date().toString()}  exe ${EXE}${NL}`); } catch {}
 
-  let inRound = false, skinPaused = false, lastRoundModded = false, antiCheatLocked = false;
+  let inRound = false, directRound = false, skinPaused = false, lastRoundModded = false, antiCheatLocked = false;
   let skinRequest = 0, pendingSkin = null;
   const SKIN_WEAPONS = new Set(["classic", "shorty", "frenzy", "ghost", "bandit", "sheriff",
     "stinger", "spectre", "bucky", "judge", "bulldog", "guardian", "warden", "phantom", "vandal",
@@ -79,7 +79,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
       settleSkin(false);
     }
     if (ROUND_STARTERS.has(message.type)) inRound = true;
-    if (message.type === "quit-round") { inRound = false; emitCustom({ type: "quit-round" }); }
+    if (message.type === "quit-round") { inRound = false; directRound = false; emitCustom({ type: "quit-round" }); }
     if (handbackTimer && ROUND_STARTERS.has(message.type)) {
       clearTimeout(handbackTimer);
       handbackTimer = null;
@@ -132,7 +132,10 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
       settleSkin(false);
     }
     if (m.type === "hello") engine.helloDone();
-    if (m.type === "result" || (m.type === "error" && m.for === "load")) inRound = false;
+    if (m.type === "result" || m.type === "blup-leave" || (m.type === "error" && m.for === "load")) {
+      inRound = false;
+      directRound = false;
+    }
     if (m.type === "result") {
       if (m.sandboxModded) lastRoundModded = true;
       if (m.runFile) keepRun(m.runFile);
@@ -145,7 +148,14 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
     }
     // focus-return-v1: "nofocus" = the round window never got the foreground (Windows refused), so the
     // menu window comes forward with its pause screen; plain "focus" (player Alt+Tabbed away) does not.
-    if (m.type === "paused" && (m.reason === "escape" || m.reason === "agent" || m.reason === "nofocus") || m.type === "result" || m.type === "error") {
+    // Inside a BlupBlup multiplayer/lobby directRound, only an explicit "blup-leave", "result", "error",
+    // or initial "nofocus" returns focus to the Electron lobby window.
+    const shouldHandback =
+      m.type === "blup-leave" ||
+      m.type === "result" ||
+      m.type === "error" ||
+      (m.type === "paused" && (!directRound ? (m.reason === "escape" || m.reason === "agent" || m.reason === "nofocus") : m.reason === "nofocus"));
+    if (shouldHandback) {
       const win = getWindow();
       if (win && !win.isDestroyed()) {
         win.show(); win.focus();
@@ -250,6 +260,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
     skinPaused = false;
     settleSkin(false);
     inRound = false;
+    directRound = false;
     log(reason);
     e.helloFail(new Error(reason));
     try { e.server.close(); } catch {}
@@ -345,6 +356,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
     if (typeof item.docBytes !== "number") delete item.docBytes;
     const scene = { authorNickname: "", authorUid: "", blockCount: Array.isArray(doc.blocks) ? doc.blocks.length : 0, description: "", doc };
     lockedAgent = LOCK_AGENTS.has(doc.rules?.lockAgent) ? doc.rules.lockAgent : null;
+    directRound = false;
     let settings = withLock(settingsOf(storage));
     // No `rank`: the doc already carries the picked (or the drill's own) enemy rank (rank-scene-v1).
     const msg = { type: "load", drill: { item, scene }, storage: settings };
@@ -475,6 +487,7 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
         return { ok: false, error: "engine not connected" };
       }
       inRound = true;
+      directRound = true;
       lastRoundModded = false;
       return { ok: true };
     },
