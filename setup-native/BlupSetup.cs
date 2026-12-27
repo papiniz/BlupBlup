@@ -314,7 +314,7 @@ namespace BlupBlupSetup
 
     static class InstallerEngine
     {
-        const string DefaultVersion = "1.0.1";
+        const string DefaultVersion = "1.0.2";
         const string DefaultRepo = "papiniz/BlupBlup";
 
         static readonly HttpClient Http = CreateHttpClient();
@@ -751,6 +751,14 @@ namespace BlupBlupSetup
                     ranges.Add(pr);
                 }
             }
+
+            ranges.Sort((a, b) =>
+            {
+                bool aMap = a.Files.Exists(x => x.Path.IndexOf("/maps/", StringComparison.OrdinalIgnoreCase) >= 0 && x.Path.EndsWith(".pack", StringComparison.OrdinalIgnoreCase));
+                bool bMap = b.Files.Exists(x => x.Path.IndexOf("/maps/", StringComparison.OrdinalIgnoreCase) >= 0 && x.Path.EndsWith(".pack", StringComparison.OrdinalIgnoreCase));
+                if (aMap != bMap) return aMap ? -1 : 1;
+                return 0;
+            });
 
             long doneBytes = 0;
             long lastEmit = 0;

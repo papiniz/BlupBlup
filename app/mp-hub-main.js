@@ -57,23 +57,37 @@ function buildDrillDoc(mapId, modeLabel) {
   };
   if (id !== "range") env.map = id;
   else env.studioArenaSize = 44;
+  const stamp = new Date().toISOString().slice(0, 19).replace("T", " ");
+  const blocks = id === "range" ? [
+    { id: "floor", shape: "plane", position: { x: 0, y: 0, z: 0 }, rotationY: 0, size: { x: 64, y: 0.4, z: 64 }, color: "#151d28", collidable: true },
+    { id: "box1", shape: "box", position: { x: -8, y: 1.2, z: -8 }, rotationY: 0, size: { x: 2.8, y: 2.4, z: 2.8 }, color: "#283548", collidable: true },
+    { id: "box2", shape: "box", position: { x: 8, y: 1.2, z: -8 }, rotationY: 0, size: { x: 2.8, y: 2.4, z: 2.8 }, color: "#283548", collidable: true },
+  ] : [];
   return {
     item: {
+      description: "",
+      sort: 0,
+      featured: false,
+      status: 1,
+      playCount: 0,
       name: `BlupBlup · ${info.name} (${modeLabel})`,
       shareCode: `blupblup-${id}`,
+      sceneKey: `blupblup-${id}`,
       mapId: id === "range" ? undefined : id,
-      type: "match",
+      type: "aim",
+      createTime: stamp,
+      updateTime: stamp,
     },
     scene: {
+      authorNickname: "BlupBlup",
+      authorUid: "blupblup",
+      blockCount: blocks.length,
+      description: "",
       doc: {
         schemaVersion: 2,
         meta: { id: `blupblup-${id}`, name: `${info.name} · ${modeLabel}`, seed: Date.now() & 0xfffffff, createdAt: Date.now() },
         environment: env,
-        blocks: id === "range" ? [
-          { id: "floor", shape: "plane", position: { x: 0, y: 0, z: 0 }, rotationY: 0, size: { x: 64, y: 0.4, z: 64 }, color: "#151d28", collidable: true },
-          { id: "box1", shape: "box", position: { x: -8, y: 1.2, z: -8 }, rotationY: 0, size: { x: 2.8, y: 2.4, z: 2.8 }, color: "#283548", collidable: true },
-          { id: "box2", shape: "box", position: { x: 8, y: 1.2, z: -8 }, rotationY: 0, size: { x: 2.8, y: 2.4, z: 2.8 }, color: "#283548", collidable: true },
-        ] : [],
+        blocks,
         playerSpawn: { position: info.spawn, yaw: info.yaw },
         spawners: [],
         actors: [],

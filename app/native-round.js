@@ -455,8 +455,23 @@ function register({ app, ipcMain, getWindow, itemFor, shuffleFor, appId, getPlug
     loadDirect: async (item, scene, storage) => {
       if (!item || !scene?.doc) return { ok: false, error: "missing drill" };
       await ensure();
+      const stamp = new Date().toISOString().slice(0, 19).replace("T", " ");
+      const safeItem = {
+        description: "", sort: 0, featured: false, status: 1, playCount: 0,
+        type: "aim", sceneKey: String(item.sceneKey || item.shareCode || "host"),
+        createTime: stamp, updateTime: stamp,
+        ...item,
+      };
+      safeItem.description = typeof safeItem.description === "string" ? safeItem.description : "";
+      safeItem.type = NATIVE_TYPES.has(safeItem.type) ? safeItem.type : "aim";
+      const safeScene = {
+        authorNickname: "", authorUid: "",
+        blockCount: Array.isArray(scene.doc.blocks) ? scene.doc.blocks.length : 0,
+        description: "",
+        ...scene,
+      };
       let settings = withLock(settingsOf(storage || {}));
-      if (!send({ type: "load", drill: { item, scene }, storage: settings })) {
+      if (!send({ type: "load", drill: { item: safeItem, scene: safeScene }, storage: settings })) {
         return { ok: false, error: "engine not connected" };
       }
       inRound = true;

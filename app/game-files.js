@@ -58,7 +58,12 @@ async function download({ version, resources, missing, fetchImpl = globalThis.fe
   const report = (force) => { const t = Date.now(); if (force || t - last > 200) { last = t; onProgress({ done, total }); } };
   report(true);
   try {
-    await patch.downloadRanges(patch.groupRanges(entries), {
+    const ranges = patch.groupRanges(entries).sort((a, b) => {
+      const aMap = a.files.some(f => /\/maps\/.*\.pack$/i.test(f.path));
+      const bMap = b.files.some(f => /\/maps\/.*\.pack$/i.test(f.path));
+      return aMap === bMap ? 0 : (aMap ? -1 : 1);
+    });
+    await patch.downloadRanges(ranges, {
       fetchImpl, signal, tries: RETRIES, stallMs: STALL_MS,
       urlFor: (range) => `${range.repo ? releaseSource(range.repo).assets : RELEASE_PREFIX}${range.tag}/openVaim-pack-${range.part}.bin`,
       checkResponse: (response) => {
@@ -261,8 +266,17 @@ function ensure({ app, BrowserWindow, ipcMain, resources = process.resourcesPath
       if (!finished) { controller?.abort(); app.quit(); }
     });
     win.once("ready-to-show", () => win.show());
-    win.webContents.once("did-finish-load", () => send({ status: "idle", dir: storeRoot }));
-    win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(renderSetupHtml({ version, mode: "repair", defaultDir: storeRoot })));
+    win.webContents.once("did-finish-load", () => {
+      send({ status: "checking", dir: storeRoot });
+      if (!controller) run();
+    });
+    try {
+      const uiFile = require("node:path").join(app.getPath("temp"), "blup-game-files-ui.html");
+      require("node:fs").writeFileSync(uiFile, renderSetupHtml({ version, mode: "repair", defaultDir: storeRoot }), "utf8");
+      win.loadFile(uiFile);
+    } catch {
+      win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(renderSetupHtml({ version, mode: "repair", defaultDir: storeRoot })));
+    }
   });
 }
 
