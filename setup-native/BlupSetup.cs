@@ -143,6 +143,7 @@ namespace BlupBlupSetup
         string _installDir;
         CancellationTokenSource _cts;
         bool _installing;
+        volatile bool _wvReady;
 
         public SetupForm(string initialDir)
         {
@@ -184,6 +185,7 @@ namespace BlupBlupSetup
                 _wv.CoreWebView2.Settings.IsStatusBarEnabled = false;
                 _wv.CoreWebView2.Settings.IsZoomControlEnabled = false;
                 _wv.CoreWebView2.WebMessageReceived += OnWebMessage;
+                _wvReady = true;
 
                 string html = Program.ReadEmbeddedText("setup.html");
                 _wv.NavigateToString(html);
@@ -201,12 +203,29 @@ namespace BlupBlupSetup
 
         void PostState(Dictionary<string, object> payload)
         {
-            if (IsDisposed || _wv.CoreWebView2 == null) return;
+            if (!_wvReady || IsDisposed) return;
             string json = _json.Serialize(payload);
+            Action send = delegate
+            {
+                try
+                {
+                    if (!IsDisposed && _wv != null && !_wv.IsDisposed && _wv.CoreWebView2 != null)
+                        _wv.CoreWebView2.PostWebMessageAsJson(json);
+                }
+                catch { }
+            };
             if (InvokeRequired)
-                BeginInvoke((Action)(() => { if (!IsDisposed && _wv.CoreWebView2 != null) _wv.CoreWebView2.PostWebMessageAsJson(json); }));
+            {
+                try
+                {
+                    if (!IsDisposed && IsHandleCreated) BeginInvoke(send);
+                }
+                catch { }
+            }
             else
-                _wv.CoreWebView2.PostWebMessageAsJson(json);
+            {
+                send();
+            }
         }
 
         void OnWebMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
