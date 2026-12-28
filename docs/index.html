@@ -961,6 +961,41 @@
       color: #fff;
     }
 
+    @keyframes langFadeOut {
+      to {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+      }
+    }
+
+    @keyframes langBounceIn {
+      0% {
+        opacity: 0;
+        transform: translateY(22px) scale(0.92);
+      }
+      52% {
+        opacity: 1;
+        transform: translateY(-7px) scale(1.028);
+      }
+      76% {
+        transform: translateY(3px) scale(0.992);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .lang-fade-out {
+      animation: langFadeOut 0.22s ease forwards !important;
+      pointer-events: none;
+    }
+
+    .lang-bounce-in {
+      opacity: 0;
+      animation: langBounceIn 0.54s var(--ease) var(--ld, 0ms) forwards !important;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *,
       *::before,
@@ -1496,6 +1531,53 @@
       try { user = JSON.parse(localStorage.getItem("blup-site-user") || "null"); } catch { }
       let authMode = "login";
 
+      let langSwitchTimer = 0;
+      let langCleanupTimer = 0;
+
+      function switchLanguageAnimated(nextCode) {
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduced) {
+          lang = nextCode;
+          localStorage.setItem("blup-site-lang", lang);
+          apply();
+          loadLobbies();
+          loadLeaderboard();
+          return;
+        }
+        clearTimeout(langSwitchTimer);
+        clearTimeout(langCleanupTimer);
+        const fadeTargets = document.querySelectorAll("main, footer, .nav-links, #authNavBtn");
+        fadeTargets.forEach((el) => {
+          el.classList.remove("lang-bounce-in");
+          void el.offsetWidth;
+          el.classList.add("lang-fade-out");
+        });
+        langSwitchTimer = setTimeout(() => {
+          lang = nextCode;
+          localStorage.setItem("blup-site-lang", lang);
+          apply();
+          loadLobbies();
+          loadLeaderboard();
+          fadeTargets.forEach((el) => el.classList.remove("lang-fade-out"));
+          document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
+          const bounceTargets = document.querySelectorAll(
+            ".nav-links a, #authNavBtn, .hero-mark, .hero-copy h1, .hero-copy p, .actions > a, .screen, .sec-head, .box, #lobbies, #leaderboard, .faq-item, footer"
+          );
+          bounceTargets.forEach((el, idx) => {
+            el.classList.remove("lang-bounce-in");
+            el.style.setProperty("--ld", `${Math.min(idx * 38, 680)}ms`);
+            void el.offsetWidth;
+            el.classList.add("lang-bounce-in");
+          });
+          langCleanupTimer = setTimeout(() => {
+            bounceTargets.forEach((el) => {
+              el.classList.remove("lang-bounce-in");
+              el.style.removeProperty("--ld");
+            });
+          }, 1350);
+        }, 230);
+      }
+
       function buildLangListbox() {
         const menu = $("langMenu");
         menu.replaceChildren();
@@ -1508,14 +1590,10 @@
           btn.dataset.lang = code;
           btn.innerHTML = `<span class="lang-opt-left">${FLAGS[code]}<span>${LANG_NAMES[code]}</span></span><span class="lang-check"></span>`;
           btn.addEventListener("click", () => {
-            if (code !== lang) {
-              lang = code;
-              localStorage.setItem("blup-site-lang", lang);
-              apply();
-              loadLobbies();
-              loadLeaderboard();
-            }
             closeLangMenu();
+            if (code !== lang) {
+              switchLanguageAnimated(code);
+            }
           });
           menu.append(btn);
         }
