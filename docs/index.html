@@ -4,10 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BLUPBLUP — Taktiksel Nişan &amp; 5v5 Arena</title>
-  <meta name="description"
-    content="BlupBlup — Gerçek haritalarda aim antrenmanı, 5v5 bot maçları, anında lobi kurma ve topluluk sıralaması.">
-  <link rel="icon" type="image/png" href="images/sitelogo.png">
+  <title>BlupBlup</title>
+  <meta name="description" content="BlupBlup — Tactical aim arena, 5v5 Spike bot matches, 1v1 HvH matchmaking, and instant zero-port lobbies.">
+  <link rel="icon" type="image/png" href="images/favicon-round.png">
   <style>
     @font-face {
       font-family: "Valorant";
@@ -37,14 +36,18 @@
     }
 
     :root {
-      --panel: rgba(5, 22, 39, 0.78);
-      --panel-2: rgba(3, 15, 28, 0.88);
-      --border: rgba(125, 211, 252, 0.22);
-      --text: #f0f9ff;
-      --muted: #98c3df;
-      --aqua: #38bdf8;
+      --bg: #06090e;
+      --surface: #0b1018;
+      --surface-2: #101722;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-hi: rgba(148, 163, 184, 0.34);
+      --text: #f1f5f9;
+      --muted: #8f9eb3;
       --coral: #ff4655;
-      --coral-hi: #ff5e6c;
+      --coral-hi: #ff5b69;
+      --accent: #38bdf8;
+      --discord: #5865f2;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     * {
@@ -63,24 +66,33 @@
       margin: 0;
       min-height: 100vh;
       color: var(--text);
-      background: radial-gradient(ellipse at 50% 0%, #0b3a60 0%, #051b30 48%, #020c18 100%);
-      font: 400 15.5px/1.6 "Inter", "Segoe UI", system-ui, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(900px 440px at 14% -6%, rgba(30, 64, 110, 0.16), transparent 68%),
+        radial-gradient(720px 380px at 88% 4%, rgba(255, 70, 85, 0.06), transparent 66%);
+      font: 400 15px/1.6 "Inter", "Segoe UI", system-ui, sans-serif;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
-    #ocean {
+    body::before {
+      content: "";
       position: fixed;
       inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 0;
       pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+      background-size: 56px 56px;
+      -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 12%, #000 18%, transparent 80%);
+      mask-image: radial-gradient(ellipse 85% 65% at 50% 12%, #000 18%, transparent 80%);
     }
 
     .page {
       position: relative;
       z-index: 1;
-      max-width: 1060px;
+      max-width: 1100px;
       margin: 0 auto;
       padding: 0 24px;
     }
@@ -91,291 +103,502 @@
     }
 
     header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 20px 0;
       gap: 16px;
+      padding: 16px 0;
+      backdrop-filter: blur(12px);
+      background: linear-gradient(180deg, rgba(6, 9, 14, 0.9) 0%, rgba(6, 9, 14, 0.55) 100%);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      margin-bottom: 12px;
     }
 
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
+      flex-shrink: 0;
     }
 
-    .brand-orb {
-      width: 44px;
-      height: 44px;
+    .brand-icon {
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
       overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #0b1420;
       flex-shrink: 0;
-      -webkit-mask-image: radial-gradient(circle, #000 48%, transparent 72%);
-      mask-image: radial-gradient(circle, #000 48%, transparent 72%);
+      transition: transform 0.22s var(--ease), border-color 0.22s ease;
     }
 
-    .brand-orb img {
+    .brand:hover .brand-icon {
+      transform: scale(1.05);
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .brand-icon img {
       width: 100%;
       height: 100%;
+      border-radius: 50%;
       object-fit: cover;
-      transform: scale(1.42);
       display: block;
     }
 
     .brand span {
       font-family: "Valorant", "Space Grotesk", sans-serif;
-      font-size: 24px;
-      letter-spacing: 0.08em;
+      font-size: 22px;
+      letter-spacing: 0.07em;
       color: #fff;
       line-height: 1;
-      padding-top: 4px;
+      padding-top: 3px;
     }
 
     .nav {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 12px;
       font-size: 13.5px;
       font-weight: 600;
       color: var(--muted);
     }
 
-    .nav a:hover {
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-right: 4px;
+    }
+
+    .nav-links a {
+      transition: color 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .nav-links a:hover {
       color: #fff;
     }
 
     .pill-btn {
-      background: rgba(125, 211, 252, 0.12);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 8px 14px;
-      border-radius: 9px;
-      font: 700 12.5px/1 "Inter", sans-serif;
+      padding: 8px 13px;
+      border-radius: 999px;
+      font: 600 12.5px/1 "Inter", sans-serif;
       cursor: pointer;
       white-space: nowrap;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s var(--ease);
     }
 
     .pill-btn:hover {
-      border-color: var(--aqua);
+      border-color: var(--border-hi);
+      background: var(--surface-2);
+      transform: translateY(-1px);
+    }
+
+    .pill-btn.discord-pill {
+      background: rgba(88, 101, 242, 0.14);
+      border-color: rgba(88, 101, 242, 0.42);
+      color: #dbe2ff;
+    }
+
+    .pill-btn.discord-pill:hover {
+      background: rgba(88, 101, 242, 0.24);
+      border-color: rgba(129, 140, 248, 0.72);
       color: #fff;
     }
 
     .pill-btn.accent {
-      background: rgba(56, 189, 248, 0.2);
-      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.36);
       color: #e0f2fe;
     }
 
-    .hero {
-      padding: 38px 0 32px;
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: 36px;
-      align-items: center;
+    .pill-btn.accent:hover {
+      border-color: rgba(56, 189, 248, 0.65);
     }
 
-    .hero>div {
-      min-width: 0;
-      max-width: 100%;
-    }
-
-    .hero-orb-wrap {
+    .lang-wrap {
       position: relative;
-      width: 164px;
-      height: 164px;
+    }
+
+    .lang-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 34px;
+      padding: 0 12px 0 9px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: #fff;
+      font: 700 12px/1 "Space Grotesk", "Inter", sans-serif;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .lang-trigger:hover,
+    .lang-wrap.open .lang-trigger {
+      border-color: var(--border-hi);
+      background: var(--surface-2);
+    }
+
+    .lang-caret {
+      width: 12px;
+      height: 12px;
+      color: var(--muted);
+      transition: transform 0.24s var(--ease);
+    }
+
+    .lang-wrap.open .lang-caret {
+      transform: rotate(180deg);
+    }
+
+    .lang-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 172px;
+      padding: 6px;
+      border-radius: 16px;
+      background: #0d131d;
+      border: 1px solid var(--border-hi);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-8px) scale(0.96);
+      transform-origin: top right;
+      transition: opacity 0.22s var(--ease), transform 0.22s var(--ease), visibility 0.22s;
+      z-index: 50;
+      display: grid;
+      gap: 3px;
+    }
+
+    .lang-wrap.open .lang-menu {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+    }
+
+    .lang-opt {
       display: flex;
       align-items: center;
-      justify-content: center;
-      animation: bob 5.5s ease-in-out infinite;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--muted);
+      font: 600 13px/1 "Inter", sans-serif;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.16s ease, color 0.16s ease;
     }
 
-    .hero-orb-glow {
-      position: absolute;
-      inset: 14px;
+    .lang-opt-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .lang-opt:hover {
+      background: rgba(148, 163, 184, 0.1);
+      color: #f8fafc;
+    }
+
+    .lang-opt.active {
+      background: rgba(56, 189, 248, 0.14);
+      color: #fff;
+    }
+
+    .flag-svg {
+      width: 20px;
+      height: 14px;
+      border-radius: 4px;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+      transition: filter 0.24s var(--ease), opacity 0.24s var(--ease), transform 0.24s var(--ease);
+    }
+
+    .lang-opt:not(.active) .flag-svg {
+      filter: grayscale(100%) contrast(1.08);
+      opacity: 0.56;
+    }
+
+    .lang-opt:not(.active):hover .flag-svg {
+      filter: grayscale(45%);
+      opacity: 0.85;
+    }
+
+    .lang-opt.active .flag-svg,
+    .lang-trigger .flag-svg {
+      filter: grayscale(0%);
+      opacity: 1;
+    }
+
+    .lang-check {
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.45) 0%, rgba(14, 165, 233, 0.14) 55%, transparent 75%);
-      filter: blur(12px);
-      pointer-events: none;
+      background: var(--accent);
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.18s ease, transform 0.18s var(--ease);
     }
 
-    .hero-orb {
-      position: relative;
-      width: 154px;
-      height: 154px;
+    .lang-opt.active .lang-check {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .hero {
+      padding: 46px 0 34px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 34px;
+      align-items: center;
+      animation: heroEnter 0.55s var(--ease) both;
+    }
+
+    @keyframes heroEnter {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .hero-mark {
+      width: 132px;
+      height: 132px;
       border-radius: 50%;
       overflow: hidden;
-      -webkit-mask-image: radial-gradient(circle, #000 47%, transparent 72%);
-      mask-image: radial-gradient(circle, #000 47%, transparent 72%);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: #0b1420;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.52);
+      flex-shrink: 0;
     }
 
-    .hero-orb img {
+    .hero-mark img {
       width: 100%;
       height: 100%;
+      border-radius: 50%;
       object-fit: cover;
-      transform: scale(1.42);
       display: block;
     }
 
-    @keyframes bob {
-
-      0%,
-      100% {
-        transform: translateY(0px);
-      }
-
-      50% {
-        transform: translateY(-7px);
-      }
+    .hero-copy {
+      min-width: 0;
     }
 
     .hero h1 {
       margin: 0 0 10px;
       font-family: "Valorant", "Space Grotesk", sans-serif;
-      font-size: clamp(42px, 6vw, 66px);
+      font-size: clamp(44px, 6vw, 66px);
       letter-spacing: 0.06em;
       line-height: 1.02;
       color: #fff;
-      text-shadow: 0 8px 30px rgba(2, 132, 199, 0.42);
     }
 
     .hero p {
       margin: 0 0 22px;
-      font-size: 16.5px;
+      font-size: 16px;
       color: var(--muted);
-      max-width: 54ch;
+      max-width: 56ch;
     }
 
     .actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
     .dl-btn {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       background: var(--coral);
       color: #fff;
-      font: 700 15px/1 "Space Grotesk", "Inter", sans-serif;
-      padding: 15px 25px;
+      font: 700 14.5px/1 "Space Grotesk", "Inter", sans-serif;
+      padding: 14px 22px;
       border-radius: 12px;
-      box-shadow: 0 12px 32px rgba(255, 70, 85, 0.36);
-      transition: transform 0.16s ease, background 0.16s ease;
+      box-shadow: 0 10px 26px rgba(255, 70, 85, 0.28);
+      transition: transform 0.18s var(--ease), background 0.18s ease, box-shadow 0.18s ease;
     }
 
     .dl-btn:hover {
       background: var(--coral-hi);
       transform: translateY(-2px);
-    }
-
-    .sub-btn {
-      display: inline-flex;
-      align-items: center;
-      padding: 14px 18px;
-      border-radius: 12px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      font: 600 14px/1 "Inter", sans-serif;
-      color: var(--text);
-    }
-
-    .sub-btn:hover {
-      border-color: var(--aqua);
+      box-shadow: 0 14px 30px rgba(255, 70, 85, 0.36);
     }
 
     .cheat-btn {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 14px 19px;
+      padding: 14px 18px;
       border-radius: 12px;
-      background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.42);
-      font: 700 14px/1 "Space Grotesk", "Inter", sans-serif;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      font: 700 13.5px/1 "Space Grotesk", "Inter", sans-serif;
       color: #e0f2fe;
-      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+      transition: transform 0.18s var(--ease), border-color 0.18s ease, background 0.18s ease;
     }
 
     .cheat-btn:hover {
-      background: rgba(56, 189, 248, 0.24);
-      border-color: var(--aqua);
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #fff;
+      transform: translateY(-2px);
+    }
+
+    .discord-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: rgba(88, 101, 242, 0.16);
+      border: 1px solid rgba(88, 101, 242, 0.44);
+      font: 700 13.5px/1 "Space Grotesk", "Inter", sans-serif;
+      color: #e0e7ff;
+      transition: transform 0.18s var(--ease), border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .discord-btn:hover {
+      background: rgba(88, 101, 242, 0.28);
+      border-color: rgba(129, 140, 248, 0.78);
+      color: #fff;
+      transform: translateY(-2px);
+    }
+
+    .sub-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font: 600 13.5px/1 "Inter", sans-serif;
+      color: var(--muted);
+      transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s var(--ease);
+    }
+
+    .sub-btn:hover {
+      border-color: var(--border-hi);
       color: #fff;
       transform: translateY(-2px);
     }
 
     .screen {
-      margin: 14px 0 36px;
-      border-radius: 18px;
+      margin: 10px 0 36px;
+      border-radius: 16px;
       overflow: hidden;
       border: 1px solid var(--border);
-      background: var(--panel);
-      backdrop-filter: blur(8px);
-      box-shadow: 0 26px 70px rgba(2, 10, 20, 0.55);
+      background: var(--surface);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52);
     }
 
     .screen img {
       width: 100%;
       display: block;
-      max-height: 450px;
+      max-height: 460px;
       object-fit: cover;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 14px;
+    }
+
+    .sec-head h2 {
+      margin: 0;
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .sec-head span {
+      font-size: 13px;
+      color: var(--muted);
     }
 
     .highlights {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      margin-bottom: 30px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 34px;
     }
 
-    .box {
-      background: var(--panel);
-      backdrop-filter: blur(10px);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px 24px;
+    .reveal {
       opacity: 0;
       transform: translateY(14px);
-      transition: opacity 0.45s ease, transform 0.45s ease, border-color 0.2s ease;
+      transition: opacity 0.45s var(--ease), transform 0.45s var(--ease), border-color 0.2s ease, background 0.2s ease;
     }
 
-    .box.in {
+    .reveal.in {
       opacity: 1;
       transform: translateY(0);
     }
 
-    .box:hover {
-      border-color: rgba(125, 211, 252, 0.48);
+    .box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
     }
 
-    .box h2 {
-      margin: 0 0 8px;
+    .box:hover {
+      border-color: var(--border-hi);
+      background: var(--surface-2);
+    }
+
+    .box h3 {
+      margin: 0 0 7px;
       font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 700;
       color: #fff;
     }
 
     .box p {
       margin: 0;
-      font-size: 14.2px;
+      font-size: 13.8px;
       color: var(--muted);
-      line-height: 1.58;
+      line-height: 1.56;
     }
 
     .community-grid {
       display: grid;
-      grid-template-columns: 1.08fr 1fr;
-      gap: 18px;
-      margin-bottom: 26px;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 36px;
+      align-items: start;
     }
 
     .panel {
-      background: var(--panel);
-      backdrop-filter: blur(12px);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 20px 22px;
       display: flex;
       flex-direction: column;
@@ -394,7 +617,7 @@
     .panel-head h2 {
       margin: 0;
       font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 18px;
+      font-size: 17px;
       color: #fff;
       display: flex;
       align-items: center;
@@ -406,27 +629,26 @@
       font-weight: 700;
       padding: 5px 10px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.28);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
       color: #7dd3fc;
     }
 
     .dot-live {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: #4ade80;
-      box-shadow: 0 0 10px #4ade80;
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.75);
       display: inline-block;
     }
 
-    /* Active Lobbies */
-    .lobby-list {
+    .lobby-list,
+    .lb-list {
       display: flex;
       flex-direction: column;
-      gap: 9px;
-      flex: 1;
-      max-height: 360px;
+      gap: 8px;
+      max-height: 336px;
       overflow-y: auto;
     }
 
@@ -435,15 +657,15 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 11px 13px;
-      border-radius: 11px;
-      background: var(--panel-2);
-      border: 1px solid rgba(125, 211, 252, 0.14);
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid rgba(148, 163, 184, 0.12);
     }
 
     .lobby-row b {
       color: #fff;
-      font-size: 14px;
+      font-size: 13.5px;
     }
 
     .lobby-row small {
@@ -459,191 +681,106 @@
       padding: 8px 13px;
       cursor: pointer;
       flex-shrink: 0;
-      background: #0ea5e9;
-      color: #031322;
+      background: #38bdf8;
+      color: #06131f;
       font: 700 12px/1 "Space Grotesk", "Inter", sans-serif;
+      transition: filter 0.15s ease, transform 0.15s var(--ease);
     }
 
     .join-btn:hover {
-      filter: brightness(1.1);
-    }
-
-    /* Dedicated Live Chat Section */
-    .chat-card {
-      min-height: 410px;
-    }
-
-    .nick-gate {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px 14px;
-      background: var(--panel-2);
-      border-radius: 12px;
-      border: 1px dashed rgba(125, 211, 252, 0.26);
-    }
-
-    .nick-gate h3 {
-      margin: 0 0 6px;
-      font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 17px;
-      color: #fff;
-    }
-
-    .nick-gate p {
-      margin: 0 0 16px;
-      font-size: 13px;
-      color: var(--muted);
-      max-width: 34ch;
-    }
-
-    .nick-form {
-      display: flex;
-      gap: 8px;
-      width: 100%;
-      max-width: 320px;
-    }
-
-    .nick-form input,
-    .chat-form input,
-    .auth-inp {
-      flex: 1;
-      min-width: 0;
-      background: rgba(2, 10, 19, 0.9);
-      border: 1px solid rgba(125, 211, 252, 0.25);
-      border-radius: 9px;
-      color: #fff;
-      padding: 10px 12px;
-      font: 500 13.5px "Inter", sans-serif;
-      outline: none;
-    }
-
-    .nick-form input:focus,
-    .chat-form input:focus,
-    .auth-inp:focus {
-      border-color: var(--aqua);
-    }
-
-    .btn-go {
-      border: 0;
-      border-radius: 9px;
-      padding: 0 16px;
-      cursor: pointer;
-      height: 39px;
-      background: #0ea5e9;
-      color: #031322;
-      font: 700 13px "Space Grotesk", "Inter", sans-serif;
-    }
-
-    .btn-go:hover {
       filter: brightness(1.08);
-    }
-
-    .chat-active {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-height: 320px;
-    }
-
-    .chat-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 8px;
-      padding: 0 2px;
-    }
-
-    .link-sm {
-      background: none;
-      border: 0;
-      color: #7dd3fc;
-      font: 600 12px "Inter", sans-serif;
-      cursor: pointer;
-      text-decoration: underline;
-      padding: 0;
-    }
-
-    .chat-msgs {
-      flex: 1;
-      max-height: 255px;
-      overflow-y: auto;
-      padding: 10px;
-      border-radius: 12px;
-      background: var(--panel-2);
-      border: 1px solid rgba(125, 211, 252, 0.14);
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .chat-msg {
-      padding: 8px 10px;
-      border-radius: 9px;
-      background: rgba(9, 31, 52, 0.72);
-      font-size: 13px;
-      line-height: 1.42;
-      overflow-wrap: anywhere;
-    }
-
-    .chat-msg b {
-      color: #7dd3fc;
-      font-size: 12px;
-      margin-right: 6px;
-    }
-
-    .chat-msg small {
-      color: #6c96b4;
-      font-size: 10.5px;
-      float: right;
-      margin-left: 8px;
-    }
-
-    .chat-note {
-      font-size: 11.5px;
-      color: #f87171;
-      min-height: 16px;
-      margin: 5px 0 4px;
-    }
-
-    .chat-form {
-      display: flex;
-      gap: 8px;
-    }
-
-    /* Leaderboard */
-    .lb-panel {
-      margin-bottom: 42px;
-    }
-
-    .lb-list {
-      display: grid;
-      gap: 8px;
+      transform: translateY(-1px);
     }
 
     .lb-row {
       display: grid;
-      grid-template-columns: 42px 1fr 96px 86px 72px;
+      grid-template-columns: 38px 1fr 86px 82px 68px;
       align-items: center;
-      padding: 9px 13px;
+      padding: 9px 12px;
       border-radius: 10px;
-      background: var(--panel-2);
-      border: 1px solid rgba(125, 211, 252, 0.12);
+      background: var(--surface-2);
+      border: 1px solid rgba(148, 163, 184, 0.12);
       font-size: 13px;
       font-variant-numeric: tabular-nums;
     }
 
-    /* Account Modal */
+    .faq-section {
+      margin-bottom: 44px;
+    }
+
+    .faq-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .faq-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .faq-item[data-open="true"] {
+      border-color: var(--border-hi);
+      background: var(--surface-2);
+    }
+
+    .faq-q {
+      width: 100%;
+      background: none;
+      border: 0;
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      text-align: left;
+      cursor: pointer;
+      font: 600 15px/1.4 "Space Grotesk", "Inter", sans-serif;
+    }
+
+    .faq-q svg {
+      width: 16px;
+      height: 16px;
+      color: var(--muted);
+      flex-shrink: 0;
+      transition: transform 0.26s var(--ease), color 0.2s ease;
+    }
+
+    .faq-item[data-open="true"] .faq-q svg {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .faq-a-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s var(--ease);
+    }
+
+    .faq-item[data-open="true"] .faq-a-wrap {
+      grid-template-rows: 1fr;
+    }
+
+    .faq-a-inner {
+      overflow: hidden;
+    }
+
+    .faq-a {
+      margin: 0;
+      padding: 0 20px 16px;
+      color: var(--muted);
+      font-size: 13.8px;
+      line-height: 1.6;
+    }
+
     .modal-back {
       position: fixed;
       inset: 0;
       z-index: 60;
-      background: rgba(2, 8, 16, 0.8);
+      background: rgba(3, 6, 10, 0.8);
       backdrop-filter: blur(8px);
       display: flex;
       align-items: center;
@@ -653,17 +790,17 @@
 
     .modal-card {
       width: min(400px, 100%);
-      background: #06182a;
-      border: 1px solid rgba(125, 211, 252, 0.3);
+      background: #0b1018;
+      border: 1px solid var(--border-hi);
       border-radius: 16px;
       padding: 22px 24px;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
     }
 
     .auth-tabs {
       display: flex;
       gap: 6px;
-      background: rgba(2, 10, 19, 0.8);
+      background: #06090e;
       padding: 4px;
       border-radius: 10px;
       margin-bottom: 14px;
@@ -681,8 +818,34 @@
     }
 
     .auth-tab.on {
-      background: rgba(56, 189, 248, 0.2);
+      background: rgba(56, 189, 248, 0.16);
       color: #fff;
+    }
+
+    .auth-inp {
+      width: 100%;
+      background: #06090e;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: #fff;
+      padding: 10px 12px;
+      font: 500 13.5px "Inter", sans-serif;
+      outline: none;
+    }
+
+    .auth-inp:focus {
+      border-color: var(--accent);
+    }
+
+    .btn-go {
+      border: 0;
+      border-radius: 9px;
+      padding: 0 16px;
+      cursor: pointer;
+      height: 40px;
+      background: var(--accent);
+      color: #06131f;
+      font: 700 13px "Space Grotesk", "Inter", sans-serif;
     }
 
     .auth-err {
@@ -694,13 +857,13 @@
 
     footer {
       border-top: 1px solid var(--border);
-      padding: 24px 0 42px;
+      padding: 22px 0 38px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--muted);
     }
 
@@ -715,12 +878,22 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .hero-orb-wrap {
-        animation: none;
+      *,
+      *::before,
+      *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+      .reveal {
+        opacity: 1 !important;
+        transform: none !important;
       }
     }
 
-    @media (max-width: 820px) {
+    @media (max-width: 860px) {
+      .nav-links {
+        display: none;
+      }
       .community-grid {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -730,79 +903,46 @@
       .page {
         padding: 0 16px;
       }
-
       header {
-        padding: 14px 0;
+        padding: 12px 0;
       }
-
-      .brand img,
-      .brand-orb {
-        width: 36px;
-        height: 36px;
+      .brand-icon {
+        width: 34px;
+        height: 34px;
       }
-
       .brand span {
-        font-size: 19px;
-        letter-spacing: 0.05em;
+        font-size: 18px;
       }
-
-      .nav {
-        gap: 8px;
-        font-size: 12.5px;
-      }
-
-      .nav a.hide-sm {
-        display: none;
-      }
-
       .hero {
         grid-template-columns: minmax(0, 1fr);
         text-align: center;
         justify-items: center;
-        padding-top: 18px;
-        gap: 20px;
+        padding-top: 22px;
+        gap: 18px;
       }
-
-      .hero-orb-wrap {
-        width: 116px;
-        height: 116px;
+      .hero-mark {
+        width: 100px;
+        height: 100px;
       }
-
-      .hero-orb {
-        width: 108px;
-        height: 108px;
-      }
-
-      .hero h1 {
-        font-size: 38px;
-      }
-
       .hero p {
         font-size: 14.5px;
-        max-width: 100%;
       }
-
       .actions {
         justify-content: center;
         width: 100%;
       }
-
       .dl-btn {
         width: 100%;
         justify-content: center;
       }
-
       .highlights {
         grid-template-columns: minmax(0, 1fr);
       }
-
       .lb-row {
         grid-template-columns: 32px 1fr 70px 62px;
         font-size: 12px;
-        padding: 8px 10px;
       }
-
-      .lb-row> :last-child {
+      .lb-row > :last-child {
         display: none;
       }
     }
@@ -810,187 +950,138 @@
 </head>
 
 <body>
-  <canvas id="ocean" aria-hidden="true"></canvas>
-
   <div class="page">
     <header>
       <a class="brand" href="#top">
-        <div class="brand-orb"><img src="images/sitelogo.png" alt="BlupBlup Logo"></div>
+        <div class="brand-icon"><img src="images/favicon-round.png" alt="BlupBlup"></div>
         <span>BLUPBLUP</span>
       </a>
       <nav class="nav">
-        <a class="hide-sm" href="#lobbies" data-tr="Lobiler" data-en="Lobbies">Lobiler</a>
-        <a class="hide-sm" href="#livechat" data-tr="Sohbet" data-en="Live Chat">Sohbet</a>
-        <a class="hide-sm" href="#leaderboard" data-tr="Sıralama" data-en="Leaderboard">Sıralama</a>
-        <a class="hide-sm" href="privacy.html" data-tr="Gizlilik" data-en="Privacy">Gizlilik</a>
-        <button class="pill-btn accent" id="authNavBtn" type="button" data-tr="Giriş Yap" data-en="Sign In">Giriş
-          Yap</button>
-        <button class="pill-btn" id="langBtn" type="button">EN</button>
+        <div class="nav-links">
+          <a href="#features" data-i18n="navFeatures">Özellikler</a>
+          <a href="#lobbies" data-i18n="navLobbies">Lobiler</a>
+          <a href="#leaderboard" data-i18n="navRank">Sıralama</a>
+          <a href="#faq" data-i18n="navFaq">SSS</a>
+          <a href="privacy.html" data-i18n="navPrivacy">Gizlilik</a>
+        </div>
+        <a class="pill-btn discord-pill" id="navDiscordBtn" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M19.3 5.6A16.6 16.6 0 0 0 15.2 4.3l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1A16.6 16.6 0 0 0 4.7 5.6C2.1 9.5 1.4 13.3 1.8 17a16.8 16.8 0 0 0 5 2.6l1.1-1.7c-.6-.2-1.2-.5-1.8-.9l.4-.3a11.9 11.9 0 0 0 11 0l.4.3c-.6.4-1.2.7-1.8.9l1.1 1.7a16.8 16.8 0 0 0 5-2.6c.5-4.3-.7-8.1-2.9-11.4ZM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
+          </svg>
+          <span>Discord</span>
+        </a>
+        <button class="pill-btn accent" id="authNavBtn" type="button">Giriş Yap</button>
+        <div class="lang-wrap" id="langWrap">
+          <button class="lang-trigger" id="langTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+            <span id="langActiveFlag"></span>
+            <span id="langActiveCode">TR</span>
+            <svg class="lang-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div class="lang-menu" id="langMenu" role="listbox" aria-label="Language"></div>
+        </div>
       </nav>
     </header>
 
     <main id="top">
       <section class="hero">
-        <div class="hero-orb-wrap">
-          <div class="hero-orb-glow"></div>
-          <div class="hero-orb"><img src="images/sitelogo.png" alt="BlupBlup"></div>
+        <div class="hero-mark">
+          <img src="images/favicon-round.png" alt="BlupBlup Logo">
         </div>
-        <div>
+        <div class="hero-copy">
           <h1>BLUPBLUP</h1>
-          <p data-tr="Gerçek VALORANT haritalarında aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, özel skinler ve sunucuya ihtiyaç duymadan arkadaşlarınla kurabileceğin oyun lobileri."
-            data-en="Real-map VALORANT aim and peek drills, 5v5 Spike bot matches, custom skins, and instant friend lobbies with zero server setup.">
-            Gerçek VALORANT haritalarında aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, özel skinler ve
-            sunucuya ihtiyaç duymadan arkadaşlarınla kurabileceğin oyun lobileri.
-          </p>
+          <p data-i18n="heroDesc">Gerçek haritalarda aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, 1v1 HvH eşleştirme ve port açmadan kurabileceğin özel oyun lobileri.</p>
           <div class="actions">
-            <a class="dl-btn" href="https://github.com/papiniz/BlupBlup/releases/latest/download/BlupBlup-Setup.exe">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <a class="dl-btn" id="dlBtn" href="https://github.com/papiniz/BlupBlup/releases/latest/download/BlupBlup-Setup.exe">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 3v12" />
                 <path d="m7 10 5 5 5-5" />
                 <path d="M5 20h14" />
               </svg>
-              <span data-tr="Windows için İndir — v1.1.1" data-en="Download for Windows — v1.1.1">Windows için İndir —
-                v1.1.1</span>
+              <span data-i18n="dlBtn">Windows için İndir — v1.1.1</span>
             </a>
-            <a class="cheat-btn" id="cheatDlBtn" href="downloads/blup_internal_cheat.dll"
-              download="blup_internal_cheat.dll" title="blup_internal_cheat.dll">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <a class="cheat-btn" id="cheatDlBtn" href="downloads/blup_internal_cheat.dll" download="blup_internal_cheat.dll">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 3v12" />
                 <path d="m7 10 5 5 5-5" />
                 <path d="M5 20h14" />
               </svg>
-              <span data-tr="Hilen yok mu?" data-en="Need a Cheat?">Hilen yok mu?</span>
+              <span data-i18n="cheatBtn">Hilen yok mu?</span>
             </a>
-            <a class="sub-btn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener"
-              data-tr="Tüm Sürümler" data-en="All Releases">Tüm Sürümler</a>
+            <a class="discord-btn" id="heroDiscordBtn" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M19.3 5.6A16.6 16.6 0 0 0 15.2 4.3l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1A16.6 16.6 0 0 0 4.7 5.6C2.1 9.5 1.4 13.3 1.8 17a16.8 16.8 0 0 0 5 2.6l1.1-1.7c-.6-.2-1.2-.5-1.8-.9l.4-.3a11.9 11.9 0 0 0 11 0l.4.3c-.6.4-1.2.7-1.8.9l1.1 1.7a16.8 16.8 0 0 0 5-2.6c.5-4.3-.7-8.1-2.9-11.4ZM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
+              </svg>
+              <span data-i18n="discordBtn">Discord Sunucusu</span>
+            </a>
+            <a class="sub-btn" id="releasesBtn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener" data-i18n="releasesBtn">Tüm Sürümler</a>
           </div>
         </div>
       </section>
 
-      <div class="screen">
+      <div class="screen reveal">
         <img src="images/hero.jpg" alt="BlupBlup in-game preview">
       </div>
 
-      <section class="highlights">
-        <div class="box">
-          <h2 data-tr="Tek Tıkla Lobi Kur &amp; Oyna" data-en="One-Click Lobbies">Tek Tıkla Lobi Kur &amp; Oyna</h2>
-          <p data-tr="Port açmadan veya ekstra sunucu kiralamadan oyun içinden kendi lobini kur, oda kodunu (BLUP-XXXX) arkadaşlarınla paylaş ve ister Anti-Cheat ister HvH kuralıyla kapış."
-            data-en="Host instant lobbies from inside the game with zero port forwarding or server rent. Share your room code (BLUP-XXXX) for competitive Anti-Cheat or HvH play.">
-            Port açmadan veya ekstra sunucu kiralamadan oyun içinden kendi lobini kur, oda kodunu (BLUP-XXXX)
-            arkadaşlarınla paylaş ve ister Anti-Cheat ister HvH kuralıyla kapış.
-          </p>
+      <section id="features">
+        <div class="sec-head">
+          <h2 data-i18n="featHeading">Platform Özellikleri</h2>
+          <span data-i18n="featSub">v1.1.1 Native Motor · Sunucusuz Altyapı</span>
         </div>
-        <div class="box">
-          <h2 data-tr="5v5 Bot Maçları &amp; Infinite Deathmatch" data-en="5v5 Bot Matches &amp; Infinite DM">5v5 Bot
-            Maçları &amp; Infinite Deathmatch</h2>
-          <p data-tr="ESC menüsünden bot sayısını ve rank seviyesini seçip anında Spike maçına gir, ya da 10 kişilik online Infinite Deathmatch lobisinde gerçek rakiplerle ısın."
-            data-en="Pick bot count and rank right from ESC for instant Spike matches, or warm up in the 10-player online Infinite Deathmatch arena.">
-            ESC menüsünden bot sayısını ve rank seviyesini seçip anında Spike maçına gir, ya da 10 kişilik online
-            Infinite Deathmatch lobisinde gerçek rakiplerle ısın.
-          </p>
-        </div>
-        <div class="box">
-          <h2 data-tr="Gerçek Haritalarda Aim &amp; Peek" data-en="Real-Map Aim &amp; Peek">Gerçek Haritalarda Aim &amp;
-            Peek</h2>
-          <p data-tr="Ascent, Haven, Split ve tüm haritalarda gerçek açıları çalış; clutch, retake ve spray kontrolünü özel senaryolarda geliştir."
-            data-en="Train real angles on Ascent, Haven, Split, and more across clutch, retake, and spray control drills.">
-            Ascent, Haven, Split ve tüm haritalarda gerçek açıları çalış; clutch, retake ve spray kontrolünü özel
-            senaryolarda geliştir.
-          </p>
-        </div>
-        <div class="box">
-          <h2 data-tr="Skinler, Sesli Sohbet &amp; Spray Wheel" data-en="Skins, Voice &amp; Spray Wheel">Skinler, Sesli
-            Sohbet &amp; Spray Wheel</h2>
-          <p data-tr="Orijinal kill banner efektleri, animasyonlu silah skinleri, T tuşuyla Spray Wheel, V ile bas-konuş sesli sohbet ve Client eklenti desteği oyunla birlikte gelir."
-            data-en="Original kill banners, animated skins, Spray Wheel on T, Push-to-Talk voice on V, and optional Client plugin loading built in.">
-            Orijinal kill banner efektleri, animasyonlu silah skinleri, T tuşuyla Spray Wheel, V ile bas-konuş sesli
-            sohbet ve Client eklenti desteği oyunla birlikte gelir.
-          </p>
+        <div class="highlights">
+          <div class="box reveal">
+            <h3 data-i18n="f1Title">Tek Tıkla Lobi &amp; 1v1 HvH</h3>
+            <p data-i18n="f1Desc">Port açmadan veya sunucu kiralamadan oda koduyla (BLUP-XXXX) lobi aç ya da 1v1 HvH sırasına gir; kalabalık gruplar otomatik tek ortak arenada buluşur.</p>
+          </div>
+          <div class="box reveal">
+            <h3 data-i18n="f2Title">5v5 Bot Maçları &amp; Infinite DM</h3>
+            <p data-i18n="f2Desc">ESC menüsünden bot sayısı ve rank seviyesini seçip Spike moduna gir ya da 10 kişilik online Infinite Deathmatch lobisinde gerçek rakiplerle kapış.</p>
+          </div>
+          <div class="box reveal">
+            <h3 data-i18n="f3Title">Gerçek Haritalarda Aim &amp; Peek</h3>
+            <p data-i18n="f3Desc">Ascent, Haven, Split ve 12 gerçek haritada nişan, clutch, retake ve spray kontrolünü özel senaryolarda geliştir.</p>
+          </div>
+          <div class="box reveal">
+            <h3 data-i18n="f4Title">Skinler, Sesli Sohbet &amp; Modüler Yapı</h3>
+            <p data-i18n="f4Desc">Orijinal kill banner efektleri, animasyonlu skinler, T tuşuyla Spray Wheel ve HvH modlarında harici DLL eklenti desteği tek istemcide gelir.</p>
+          </div>
         </div>
       </section>
 
       <section class="community-grid">
-        <div class="panel" id="lobbies">
+        <div class="panel reveal" id="lobbies">
           <div class="panel-head">
-            <h2><span class="dot-live"></span><span data-tr="Aktif Oyunlar &amp; Lobiler"
-                data-en="Active Games &amp; Lobbies">Aktif Oyunlar &amp; Lobiler</span></h2>
-            <button class="pill-btn" id="refreshLobbies" type="button" data-tr="Yenile"
-              data-en="Refresh">Yenile</button>
+            <h2><span class="dot-live"></span><span data-i18n="lobbiesTitle">Aktif Lobiler</span></h2>
+            <button class="pill-btn" id="refreshLobbies" type="button" data-i18n="refreshBtn">Yenile</button>
           </div>
-          <div class="lobby-list" id="lobbyList">
-            <div style="color:var(--muted);font-size:13.5px" data-tr="Lobiler yükleniyor…" data-en="Loading lobbies…">
-              Lobiler yükleniyor…</div>
-          </div>
+          <div class="lobby-list" id="lobbyList"></div>
         </div>
 
-        <div class="panel chat-card" id="livechat">
+        <div class="panel reveal" id="leaderboard">
           <div class="panel-head">
-            <h2><span class="dot-live"></span><span data-tr="Canlı Sohbet" data-en="Live Chat">Canlı Sohbet</span></h2>
-            <span class="chip" id="chatWhoChip" data-tr="Takma Ad Seç" data-en="Choose Nick">Takma Ad Seç</span>
+            <h2 data-i18n="lbTitle">Küresel Sıralama</h2>
+            <span class="chip" id="apiChip">...</span>
           </div>
-
-          <div class="nick-gate" id="nickGate">
-            <h3 data-tr="Sohbete Katılmak İçin İsim Seç" data-en="Pick a Nickname to Chat">Sohbete Katılmak İçin İsim
-              Seç</h3>
-            <p data-tr="Mesaj yazmadan önce kendine bir takma ad belirle veya sağ üstten hesabına giriş yap."
-              data-en="Choose your nickname before entering Live Chat, or sign into your account above.">
-              Mesaj yazmadan önce kendine bir takma ad belirle veya sağ üstten hesabına giriş yap.
-            </p>
-            <form class="nick-form" id="nickForm">
-              <input id="nickInput" type="text" maxlength="16" placeholder="Takma ad (A-Z, 0-9)" required>
-              <button class="btn-go" type="submit" data-tr="Gir" data-en="Enter">Gir</button>
-            </form>
-            <div class="chat-note" id="nickErr"></div>
-          </div>
-
-          <div class="chat-active" id="chatActive" hidden>
-            <div class="chat-bar">
-              <span><span data-tr="Sohbet adın:" data-en="Chatting as:">Sohbet adın:</span> <b id="chatSelfName"
-                  style="color:#fff"></b></span>
-              <span style="display:flex;align-items:center;gap:10px">
-                <span id="chatResetTimer" style="color:#7dd3fc;font-variant-numeric:tabular-nums">05:00</span>
-                <button class="link-sm" id="changeNickBtn" type="button" data-tr="Değiştir"
-                  data-en="Change">Değiştir</button>
-              </span>
-            </div>
-            <div class="chat-msgs" id="chatMsgs">
-              <div id="chatEmpty"
-                style="margin:auto 0;text-align:center;color:var(--muted);font-size:12.5px;padding:12px"
-                data-tr="Henüz mesaj yok. İlk mesajı sen yaz!" data-en="No messages yet. Say hello!">Henüz mesaj yok.
-                İlk mesajı sen yaz!</div>
-            </div>
-            <div class="chat-note" id="chatNote"></div>
-            <form class="chat-form" id="chatForm">
-              <input id="chatInput" type="text" maxlength="220" placeholder="Mesaj yaz..." autocomplete="off">
-              <button class="btn-go" type="submit" data-tr="Gönder" data-en="Send">Gönder</button>
-            </form>
-          </div>
+          <div class="lb-list" id="lbList"></div>
         </div>
       </section>
 
-      <section class="panel lb-panel" id="leaderboard">
-        <div class="panel-head">
-          <h2 data-tr="Canlı Küresel Sıralama" data-en="Live Global Leaderboard">Canlı Küresel Sıralama</h2>
-          <span class="chip" id="apiChip" data-tr="Bağlanıyor…" data-en="Connecting…">Bağlanıyor…</span>
+      <section class="faq-section reveal" id="faq">
+        <div class="sec-head">
+          <h2 data-i18n="faqTitle">Sıkça Sorulan Sorular</h2>
+          <span data-i18n="faqSub">Kurulum, eşleştirme ve kullanım</span>
         </div>
-        <div class="lb-list" id="lbList">
-          <div style="color:var(--muted);font-size:13.5px" data-tr="Sıralama yükleniyor…"
-            data-en="Loading leaderboard…">Sıralama yükleniyor…</div>
-        </div>
+        <div class="faq-list" id="faqList"></div>
       </section>
     </main>
 
     <footer>
-      <span
-        data-tr="BlupBlup, openVaim (open-aim) projesinin açık kaynaklı bir forkudur · Riot Games ile ilişkili değildir."
-        data-en="BlupBlup is an open-source fork of openVaim (open-aim) · Not affiliated with Riot Games.">
-        BlupBlup, openVaim (open-aim) projesinin açık kaynaklı bir forkudur · Riot Games ile ilişkili değildir.
-      </span>
+      <span data-i18n="footerCopy">BlupBlup, açık kaynaklı openVaim (open-aim) projesinin bağımsız bir forkudur · Riot Games ile ilişkili değildir.</span>
       <div class="foot-links">
-        <a href="privacy.html" data-tr="Gizlilik Politikası" data-en="Privacy Policy">Gizlilik Politikası</a>
-        <a href="https://github.com/papiniz/BlupBlup" target="_blank" rel="noopener">GitHub</a>
+        <a href="privacy.html" data-i18n="footPrivacy">Gizlilik Politikası</a>
+        <a id="footDiscord" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">Discord</a>
+        <a id="footGitHub" href="https://github.com/papiniz/BlupBlup" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/unkwsr/open-aim" target="_blank" rel="noopener">openVaim</a>
       </div>
     </footer>
@@ -999,19 +1090,17 @@
   <div class="modal-back" id="authModal" hidden>
     <div class="modal-card" role="dialog" aria-label="Account">
       <div class="panel-head" style="margin-bottom:12px">
-        <h2 id="authTitle" data-tr="BlupBlup Hesabı" data-en="BlupBlup Account">BlupBlup Hesabı</h2>
+        <h2 data-i18n="authTitle">BlupBlup Hesabı</h2>
         <button class="pill-btn" id="authClose" type="button">×</button>
       </div>
       <div class="auth-tabs">
-        <button class="auth-tab on" id="tabLogin" type="button" data-tr="Giriş Yap" data-en="Sign In">Giriş Yap</button>
-        <button class="auth-tab" id="tabReg" type="button" data-tr="Hesap Aç" data-en="Register">Hesap Aç</button>
+        <button class="auth-tab on" id="tabLogin" type="button" data-i18n="tabSignIn">Giriş Yap</button>
+        <button class="auth-tab" id="tabReg" type="button" data-i18n="tabRegister">Hesap Aç</button>
       </div>
       <form id="authForm" style="display:grid;gap:10px">
-        <input class="auth-inp" id="authUser" type="text" maxlength="16" placeholder="Kullanıcı Adı (A-Z, 0-9)"
-          required>
-        <input class="auth-inp" id="authPass" type="password" maxlength="128" placeholder="Şifre (en az 8 karakter)"
-          required>
-        <button class="btn-go" type="submit" id="authSubmit" data-tr="Devam Et" data-en="Continue">Devam Et</button>
+        <input class="auth-inp" id="authUser" type="text" maxlength="16" required>
+        <input class="auth-inp" id="authPass" type="password" maxlength="128" required>
+        <button class="btn-go" type="submit" id="authSubmit" data-i18n="authContinue">Devam Et</button>
       </form>
       <div class="auth-err" id="authErr"></div>
     </div>
@@ -1020,62 +1109,452 @@
   <script>
     (() => {
       const API = "https://blupblup-api.papinizbilir.workers.dev";
-      let lang = (navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en";
+      const REPO_LINKS_URL = "https://raw.githubusercontent.com/papiniz/BlupBlup/main/links.json";
       const $ = (id) => document.getElementById(id);
 
+      const FLAGS = {
+        tr: '<svg class="flag-svg" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" fill="#E30A17"/><circle cx="10" cy="8" r="4.2" fill="#fff"/><circle cx="11.1" cy="8" r="3.35" fill="#E30A17"/><polygon points="15.2,8 16.5,8.45 15.7,7.3 15.7,8.7 16.5,7.55" fill="#fff"/></svg>',
+        en: '<svg class="flag-svg" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" fill="#012169"/><path d="M0 0L24 16M24 0L0 16" stroke="#fff" stroke-width="3"/><path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" stroke-width="1.6"/><path d="M12 0V16M0 8H24" stroke="#fff" stroke-width="4.5"/><path d="M12 0V16M0 8H24" stroke="#C8102E" stroke-width="2.6"/></svg>',
+        de: '<svg class="flag-svg" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="5.34" y="0" fill="#111111"/><rect width="24" height="5.34" y="5.33" fill="#DD0000"/><rect width="24" height="5.34" y="10.66" fill="#FFCE00"/></svg>',
+        ru: '<svg class="flag-svg" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="5.34" y="0" fill="#FFFFFF"/><rect width="24" height="5.34" y="5.33" fill="#0039A6"/><rect width="24" height="5.34" y="10.66" fill="#D52B1E"/></svg>'
+      };
+
+      const LANG_NAMES = {
+        tr: "Türkçe",
+        en: "English",
+        de: "Deutsch",
+        ru: "Русский"
+      };
+
+      const I18N = {
+        tr: {
+          navFeatures: "Özellikler",
+          navLobbies: "Lobiler",
+          navRank: "Sıralama",
+          navFaq: "SSS",
+          navPrivacy: "Gizlilik",
+          signIn: "Giriş Yap",
+          logout: "Çıkış",
+          heroDesc: "Gerçek haritalarda aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, 1v1 HvH eşleştirme ve port açmadan kurabileceğin özel oyun lobileri.",
+          dlBtn: "Windows için İndir — v1.1.1",
+          cheatBtn: "Hilen yok mu?",
+          discordBtn: "Discord Sunucusu",
+          releasesBtn: "Tüm Sürümler",
+          featHeading: "Platform Özellikleri",
+          featSub: "v1.1.1 Native Motor · Sunucusuz Altyapı",
+          f1Title: "Tek Tıkla Lobi & 1v1 HvH",
+          f1Desc: "Port açmadan veya sunucu kiralamadan oda koduyla (BLUP-XXXX) lobi aç ya da 1v1 HvH sırasına gir; kalabalık gruplar otomatik tek ortak arenada buluşur.",
+          f2Title: "5v5 Bot Maçları & Infinite DM",
+          f2Desc: "ESC menüsünden bot sayısı ve rank seviyesini seçip Spike moduna gir ya da 10 kişilik online Infinite Deathmatch lobisinde gerçek rakiplerle kapış.",
+          f3Title: "Gerçek Haritalarda Aim & Peek",
+          f3Desc: "Ascent, Haven, Split ve 12 gerçek haritada nişan, clutch, retake ve spray kontrolünü özel senaryolarda geliştir.",
+          f4Title: "Skinler, Sesli Sohbet & Modüler Yapı",
+          f4Desc: "Orijinal kill banner efektleri, animasyonlu skinler, T tuşuyla Spray Wheel ve HvH modlarında harici DLL eklenti desteği tek istemcide gelir.",
+          lobbiesTitle: "Aktif Lobiler",
+          refreshBtn: "Yenile",
+          lobbyEmpty: "Şu anda açık lobi yok. Oyun içindeki Lobiler sekmesinden tek tıkla kurabilirsin.",
+          lobbyErr: "Lobiler yüklenemedi.",
+          joinBtn: "Katıl",
+          lbTitle: "Küresel Sıralama",
+          online: "Çevrimiçi",
+          offline: "Çevrimdışı",
+          unreachable: "Bağlantı Yok",
+          lbEmpty: "Henüz sıralamaya giren oyuncu yok.",
+          faqTitle: "Sıkça Sorulan Sorular",
+          faqSub: "Kurulum, eşleştirme ve kullanım",
+          faqs: [
+            {
+              q: "Kurulum nasıl yapılır, SmartScreen uyarısı çıkarsa ne yapmalıyım?",
+              a: "Windows için İndir butonundan BlupBlup-Setup.exe dosyasını indirip çalıştır. Kurulum eksik oyun dosyalarını otomatik tamamlar ve masaüstü kısayolu oluşturur. SmartScreen uyarısı görürsen 'Ek bilgi -> Yine de çalıştır' seçmen yeterlidir."
+            },
+            {
+              q: "Arkadaşlarımla oynamak için port açmam veya server kiralamam gerekir mi?",
+              a: "Hayır. Oyun içindeki Lobiler sekmesinden tek tıkla BLUP-XXXX kodlu oda kurabilir, kodunu paylaşabilir veya 1v1 HvH eşleştirme kuyruğuna girebilirsin. Hiçbir ek sunucu ya da port ayarı gerekmez."
+            },
+            {
+              q: "Hilen yok mu butonu nedir ve eklentiler hangi modlarda çalışır?",
+              a: "HvH (DLL Açık) olarak kurulan lobilerde ve 1v1 HvH eşleştirmede Client üzerinden blup_internal_cheat.dll veya kendi eklentini seçebilirsin. Anti-Cheat Temiz olarak açılan odalarda harici DLL yükleme otomatik kilitlenir."
+            },
+            {
+              q: "Açılışta siyah ekran veya 0xC0000005 çökmesi alırsam ne olur?",
+              a: "v1.1.1 itibarıyla motor beklenmedik şekilde kapanırsa çökme modülü günlüğe yazılır ve bir sonraki denemede oyun otomatik Güvenli Grafik Modunda (Reflex ve ek yakalama kapalı) başlatılır."
+            },
+            {
+              q: "Hesap açmak zorunlu mu, veriler nasıl saklanıyor?",
+              a: "Tek oyunculu antrenman ve bot maçları için hesap zorunlu değildir. Hesap açarsan kullanıcı adın, şifren ve küresel rank istatistiklerin Cloudflare D1 üzerinde şifrelenmiş olarak tutulur."
+            }
+          ],
+          footerCopy: "BlupBlup, açık kaynaklı openVaim (open-aim) projesinin bağımsız bir forkudur · Riot Games ile ilişkili değildir.",
+          footPrivacy: "Gizlilik Politikası",
+          authTitle: "BlupBlup Hesabı",
+          tabSignIn: "Giriş Yap",
+          tabRegister: "Hesap Aç",
+          authContinue: "Devam Et",
+          userPh: "Kullanıcı Adı (3-16 karakter, A-Z / 0-9)",
+          passPh: "Şifre (en az 8 karakter)",
+          connErr: "Bağlantı kurulamadı."
+        },
+        en: {
+          navFeatures: "Features",
+          navLobbies: "Lobbies",
+          navRank: "Leaderboard",
+          navFaq: "FAQ",
+          navPrivacy: "Privacy",
+          signIn: "Sign In",
+          logout: "Logout",
+          heroDesc: "Real-map aim and peek training, 5v5 Spike bot matches, 1v1 HvH matchmaking, and instant player lobbies with zero port forwarding.",
+          dlBtn: "Download for Windows — v1.1.1",
+          cheatBtn: "Need a Cheat?",
+          discordBtn: "Discord Server",
+          releasesBtn: "All Releases",
+          featHeading: "Platform Features",
+          featSub: "v1.1.1 Native Engine · Zero-Server Relay",
+          f1Title: "One-Click Lobbies & 1v1 HvH",
+          f1Desc: "Host instant lobbies by room code (BLUP-XXXX) with zero port forwarding, or queue for 1v1 HvH where concurrent players merge into one shared arena.",
+          f2Title: "5v5 Bot Matches & Infinite DM",
+          f2Desc: "Pick bot count and rank inside ESC for instant Spike rounds, or warm up in the 10-player online Infinite Deathmatch arena.",
+          f3Title: "Real-Map Aim & Peek",
+          f3Desc: "Practice real angles across Ascent, Haven, Split, and 12 maps with clutch, retake, and spray scenarios.",
+          f4Title: "Skins, Voice & Modular Plugins",
+          f4Desc: "Original kill banners, animated skins, Spray Wheel on T, and optional DLL loading inside unlocked HvH matches.",
+          lobbiesTitle: "Active Lobbies",
+          refreshBtn: "Refresh",
+          lobbyEmpty: "No open lobbies right now. Create one in 1 click from the Lobbies tab in-game.",
+          lobbyErr: "Could not load lobbies.",
+          joinBtn: "Join",
+          lbTitle: "Global Leaderboard",
+          online: "Online",
+          offline: "Offline",
+          unreachable: "Unreachable",
+          lbEmpty: "No ranked players recorded yet.",
+          faqTitle: "Frequently Asked Questions",
+          faqSub: "Setup, matchmaking, and usage",
+          faqs: [
+            {
+              q: "How do I install BlupBlup and bypass Windows SmartScreen?",
+              a: "Download and run BlupBlup-Setup.exe. The installer automatically fetches game assets and creates your Desktop shortcut. If SmartScreen appears, click 'More info -> Run anyway'."
+            },
+            {
+              q: "Do I need port forwarding or a dedicated VPS to play with friends?",
+              a: "No. Open a lobby in 1 click from the in-game Lobbies tab, share your BLUP-XXXX code, or join the 1v1 HvH matchmaking queue directly."
+            },
+            {
+              q: "What is the 'Need a Cheat?' button and where can DLLs be loaded?",
+              a: "In lobbies created with HvH (DLL Unlocked) rules and 1v1 HvH matchmaking, you can attach blup_internal_cheat.dll or your own plugin via the Client. Anti-Cheat rooms automatically lock DLL injection."
+            },
+            {
+              q: "What if the game fails to launch or hits a 0xC0000005 error?",
+              a: "Since v1.1.1, crashes log the exact faulting module and automatically retry in Safe Graphics Mode (disabling Reflex and capture hooks)."
+            },
+            {
+              q: "Is an account required and how is data stored?",
+              a: "Offline training and bot matches require no account. When you register, credentials and rank stats are stored encrypted on Cloudflare D1."
+            }
+          ],
+          footerCopy: "BlupBlup is an independent open-source fork of openVaim (open-aim) · Not affiliated with Riot Games.",
+          footPrivacy: "Privacy Policy",
+          authTitle: "BlupBlup Account",
+          tabSignIn: "Sign In",
+          tabRegister: "Register",
+          authContinue: "Continue",
+          userPh: "Username (3-16 chars, A-Z / 0-9)",
+          passPh: "Password (min 8 chars)",
+          connErr: "Connection failed."
+        },
+        de: {
+          navFeatures: "Funktionen",
+          navLobbies: "Lobbys",
+          navRank: "Rangliste",
+          navFaq: "FAQ",
+          navPrivacy: "Datenschutz",
+          signIn: "Anmelden",
+          logout: "Abmelden",
+          heroDesc: "Aim- und Peek-Training auf echten Maps, 5v5-Spike-Botmatches, 1v1-HvH-Matchmaking und sofortige Lobbys ohne Portweiterleitung.",
+          dlBtn: "Für Windows laden — v1.1.1",
+          cheatBtn: "Kein Cheat?",
+          discordBtn: "Discord-Server",
+          releasesBtn: "Alle Versionen",
+          featHeading: "Plattform-Funktionen",
+          featSub: "v1.1.1 Native Engine · Serverloser Relay",
+          f1Title: "1-Klick-Lobby & 1v1 HvH",
+          f1Desc: "Erstelle Lobbys per Raumcode (BLUP-XXXX) ohne Port-Forwarding oder starte 1v1 HvH; größere Gruppen landen automatisch in einer gemeinsamen Arena.",
+          f2Title: "5v5-Bots & Infinite DM",
+          f2Desc: "Wähle Bot-Anzahl und Rang direkt im ESC-Menü für Spike-Runden oder wärme dich im 10-Spieler Infinite Deathmatch auf.",
+          f3Title: "Aim & Peek auf echten Maps",
+          f3Desc: "Trainiere echte Winkel auf Ascent, Haven, Split und 12 Maps mit Clutch-, Retake- und Spray-Szenarien.",
+          f4Title: "Skins, Voice & Modulare Plugins",
+          f4Desc: "Originale Kill-Banner, animierte Skins, Spray-Rad auf T und optionale DLL-Unterstützung in HvH-Matches.",
+          lobbiesTitle: "Aktive Lobbys",
+          refreshBtn: "Aktualisieren",
+          lobbyEmpty: "Derzeit keine offenen Lobbys. Erstelle im Spiel mit einem Klick eine neue Lobby.",
+          lobbyErr: "Lobbys konnten nicht geladen werden.",
+          joinBtn: "Beitreten",
+          lbTitle: "Globale Rangliste",
+          online: "Online",
+          offline: "Offline",
+          unreachable: "Nicht erreichbar",
+          lbEmpty: "Noch keine Ranglistenspieler vorhanden.",
+          faqTitle: "Häufig gestellte Fragen",
+          faqSub: "Installation, Matchmaking und Nutzung",
+          faqs: [
+            {
+              q: "Wie installiere ich BlupBlup und was tun bei SmartScreen?",
+              a: "Lade BlupBlup-Setup.exe herunter und starte die Datei. Das Setup lädt fehlende Spieldaten automatisch nach. Falls Windows SmartScreen erscheint, klicke auf 'Weitere Informationen -> Trotzdem ausführen'."
+            },
+            {
+              q: "Muss ich Ports freigeben, um mit Freunden zu spielen?",
+              a: "Nein. Du kannst im Spiel direkt eine BLUP-XXXX Lobby öffnen, den Code teilen oder die 1v1-HvH-Warteschlange ohne Server oder Portweiterleitung nutzen."
+            },
+            {
+              q: "Wofür ist der Button 'Kein Cheat?' gedacht?",
+              a: "In HvH-Lobbys (DLL offen) und im 1v1-HvH-Matchmaking kannst du blup_internal_cheat.dll oder eigene Plugins über den Client laden. In Anti-Cheat-Räumen bleibt DLL-Injektion gesperrt."
+            },
+            {
+              q: "Was passiert bei Startproblemen oder Fehler 0xC0000005?",
+              a: "Ab v1.1.1 protokolliert die Engine das abstürzende Modul automatisch und startet beim nächsten Versuch im sicheren Grafikmodus neu."
+            },
+            {
+              q: "Ist ein Konto erforderlich?",
+              a: "Für Einzelspieler und Bot-Matches wird kein Konto benötigt. Registrierte Konten und Rangdaten werden verschlüsselt auf Cloudflare D1 gespeichert."
+            }
+          ],
+          footerCopy: "BlupBlup ist ein unabhängiger Open-Source-Fork von openVaim (open-aim) · Nicht verbunden mit Riot Games.",
+          footPrivacy: "Datenschutz",
+          authTitle: "BlupBlup-Konto",
+          tabSignIn: "Anmelden",
+          tabRegister: "Registrieren",
+          authContinue: "Weiter",
+          userPh: "Benutzername (3-16 Zeichen, A-Z / 0-9)",
+          passPh: "Passwort (mind. 8 Zeichen)",
+          connErr: "Verbindung fehlgeschlagen."
+        },
+        ru: {
+          navFeatures: "Функции",
+          navLobbies: "Лобби",
+          navRank: "Рейтинг",
+          navFaq: "FAQ",
+          navPrivacy: "Приватность",
+          signIn: "Войти",
+          logout: "Выйти",
+          heroDesc: "Тренировка аима и пиков на реальных картах, матчи 5v5 со Spike против ботов, подбор 1v1 HvH и приватные лобби без проброса портов.",
+          dlBtn: "Скачать для Windows — v1.1.1",
+          cheatBtn: "Нет чита?",
+          discordBtn: "Сервер Discord",
+          releasesBtn: "Все релизы",
+          featHeading: "Возможности платформы",
+          featSub: "v1.1.1 Native Движок · Без выделенных серверов",
+          f1Title: "Лобби в 1 клик и 1v1 HvH",
+          f1Desc: "Создавайте комнаты по коду (BLUP-XXXX) без настройки портов или вставайте в очередь 1v1 HvH — при большом онлайне игроки объединяются в одну общую арену.",
+          f2Title: "5v5 с ботами и Infinite DM",
+          f2Desc: "Выбирайте количество и ранг ботов прямо в меню ESC для игры со Spike или заходите в онлайн Infinite Deathmatch на 10 игроков.",
+          f3Title: "Аим и пики на 12 картах",
+          f3Desc: "Отрабатывайте углы, клатчи, ретейки и контроль спрея на Ascent, Haven, Split и других картах.",
+          f4Title: "Скины, голос и DLL-модули",
+          f4Desc: "Оригинальные kill-баннеры, анимированные скины, колесо граффити на T и поддержка сторонних DLL в режимах HvH.",
+          lobbiesTitle: "Активные лобби",
+          refreshBtn: "Обновить",
+          lobbyEmpty: "Сейчас нет открытых лобби. Создайте комнату в один клик прямо в игре.",
+          lobbyErr: "Не удалось загрузить лобби.",
+          joinBtn: "Войти",
+          lbTitle: "Глобальный рейтинг",
+          online: "В сети",
+          offline: "Оффлайн",
+          unreachable: "Нет связи",
+          lbEmpty: "В рейтинге пока нет игроков.",
+          faqTitle: "Часто задаваемые вопросы",
+          faqSub: "Установка, подбор матчей и запуск",
+          faqs: [
+            {
+              q: "Как установить игру и что делать при окне Windows SmartScreen?",
+              a: "Скачайте и запустите BlupBlup-Setup.exe — установщик сам докачает ресурсы и создаст ярлык. При появлении SmartScreen нажмите «Подробнее -> Выполнить в любом случае»."
+            },
+            {
+              q: "Нужно ли открывать порты или арендовать сервер для игры с друзьями?",
+              a: "Нет. Создайте лобби в 1 клик во вкладке лобби, передайте код BLUP-XXXX другу или запустите поиск 1v1 HvH — всё работает через ретранслятор автоматически."
+            },
+            {
+              q: "Для чего нужна кнопка «Нет чита?» и где работают DLL?",
+              a: "В лобби с правилом HvH (DLL открыт) и в 1v1 HvH можно загрузить blup_internal_cheat.dll или свой плагин через клиент. В комнатах с Anti-Cheat загрузка DLL заблокирована."
+            },
+            {
+              q: "Что делать при ошибке 0xC0000005 или зависании запуска?",
+              a: "Начиная с v1.1.1 движок записывает проблемный модуль в лог и при следующем запуске автоматически включает безопасный графический режим."
+            },
+            {
+              q: "Обязателен ли аккаунт?",
+              a: "Для одиночных тренировок и матчей с ботами аккаунт не нужен. При регистрации данные и статистика хранятся в зашифрованном виде на Cloudflare D1."
+            }
+          ],
+          footerCopy: "BlupBlup — независимый форк проекта openVaim (open-aim) с открытым исходным кодом · Не связан с Riot Games.",
+          footPrivacy: "Политика конфиденциальности",
+          authTitle: "Аккаунт BlupBlup",
+          tabSignIn: "Вход",
+          tabRegister: "Регистрация",
+          authContinue: "Продолжить",
+          userPh: "Логин (3-16 символов, A-Z / 0-9)",
+          passPh: "Пароль (минимум 8 символов)",
+          connErr: "Ошибка подключения."
+        }
+      };
+
+      const detectLang = () => {
+        const saved = localStorage.getItem("blup-site-lang");
+        if (saved && I18N[saved]) return saved;
+        const nav = (navigator.language || "").toLowerCase();
+        if (nav.startsWith("tr")) return "tr";
+        if (nav.startsWith("de")) return "de";
+        if (nav.startsWith("ru")) return "ru";
+        return "en";
+      };
+
+      let lang = detectLang();
       let token = localStorage.getItem("blup-site-token") || "";
       let user = null;
       try { user = JSON.parse(localStorage.getItem("blup-site-user") || "null"); } catch { }
-      let customNick = localStorage.getItem("blup-site-nick") || "";
       let authMode = "login";
 
-      function activeNick() {
-        if (user?.username) return user.username;
-        return /^[A-Za-z0-9_-]{3,16}$/.test(customNick) ? customNick : "";
+      function buildLangListbox() {
+        const menu = $("langMenu");
+        menu.replaceChildren();
+        for (const code of ["tr", "en", "de", "ru"]) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `lang-opt${code === lang ? " active" : ""}`;
+          btn.setAttribute("role", "option");
+          btn.setAttribute("aria-selected", String(code === lang));
+          btn.dataset.lang = code;
+          btn.innerHTML = `<span class="lang-opt-left">${FLAGS[code]}<span>${LANG_NAMES[code]}</span></span><span class="lang-check"></span>`;
+          btn.addEventListener("click", () => {
+            if (code !== lang) {
+              lang = code;
+              localStorage.setItem("blup-site-lang", lang);
+              apply();
+              loadLobbies();
+              loadLeaderboard();
+            }
+            closeLangMenu();
+          });
+          menu.append(btn);
+        }
+        $("langActiveFlag").innerHTML = FLAGS[lang];
+        $("langActiveCode").textContent = lang.toUpperCase();
+      }
+
+      function closeLangMenu() {
+        $("langWrap").classList.remove("open");
+        $("langTrigger").setAttribute("aria-expanded", "false");
+      }
+
+      $("langTrigger").addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = $("langWrap").classList.toggle("open");
+        $("langTrigger").setAttribute("aria-expanded", String(open));
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!$("langWrap").contains(e.target)) closeLangMenu();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeLangMenu();
+          $("authModal").hidden = true;
+        }
+      });
+
+      let openFaqIdx = 0;
+      function renderFaq() {
+        const box = $("faqList");
+        const items = I18N[lang].faqs;
+        box.replaceChildren();
+        items.forEach((item, idx) => {
+          const wrap = document.createElement("div");
+          wrap.className = "faq-item";
+          wrap.dataset.open = String(idx === openFaqIdx);
+          const qBtn = document.createElement("button");
+          qBtn.type = "button";
+          qBtn.className = "faq-q";
+          qBtn.setAttribute("aria-expanded", String(idx === openFaqIdx));
+          qBtn.innerHTML = `<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+          qBtn.querySelector("span").textContent = item.q;
+          qBtn.addEventListener("click", () => {
+            openFaqIdx = openFaqIdx === idx ? -1 : idx;
+            for (const el of box.children) {
+              const isMe = el === wrap && openFaqIdx === idx;
+              el.dataset.open = String(isMe);
+              el.querySelector(".faq-q")?.setAttribute("aria-expanded", String(isMe));
+            }
+          });
+          const aWrap = document.createElement("div");
+          aWrap.className = "faq-a-wrap";
+          const aInner = document.createElement("div");
+          aInner.className = "faq-a-inner";
+          const p = document.createElement("p");
+          p.className = "faq-a";
+          p.textContent = item.a;
+          aInner.append(p);
+          aWrap.append(aInner);
+          wrap.append(qBtn, aWrap);
+          box.append(wrap);
+        });
+      }
+
+      function syncAuthBtn() {
+        const t = I18N[lang];
+        const ab = $("authNavBtn");
+        if (user?.username && token) {
+          ab.textContent = `${user.username} (${user.tierName || "Gold"}) · ${t.logout}`;
+        } else {
+          ab.textContent = t.signIn;
+        }
       }
 
       function apply() {
+        const t = I18N[lang];
         document.documentElement.lang = lang;
-        for (const el of document.querySelectorAll("[data-tr]")) {
-          el.innerHTML = el.getAttribute(lang === "tr" ? "data-tr" : "data-en");
+        for (const el of document.querySelectorAll("[data-i18n]")) {
+          const k = el.getAttribute("data-i18n");
+          if (t[k] !== undefined) el.textContent = t[k];
         }
-        $("langBtn").textContent = lang === "tr" ? "EN" : "TR";
-        $("chatInput").placeholder = lang === "tr" ? "Mesaj yaz..." : "Type a message...";
-        $("nickInput").placeholder = lang === "tr" ? "Takma ad (3-16 karakter)" : "Nickname (3-16 chars)";
-        $("authUser").placeholder = lang === "tr" ? "Kullanıcı Adı (A-Z, 0-9)" : "Username (A-Z, 0-9)";
-        $("authPass").placeholder = lang === "tr" ? "Şifre (min 8 karakter)" : "Password (min 8 chars)";
-        syncAccountAndChatGate();
-      }
-      $("langBtn").addEventListener("click", () => {
-        lang = lang === "tr" ? "en" : "tr";
-        apply();
-        loadLeaderboard();
-        loadLobbies();
-      });
-
-      function syncAccountAndChatGate() {
-        const ab = $("authNavBtn");
-        if (user?.username && token) {
-          ab.textContent = `${user.username} (${user.tierName || "Gold"}) · ${lang === "tr" ? "Çıkış" : "Logout"}`;
-        } else {
-          ab.textContent = lang === "tr" ? "Giriş Yap" : "Sign In";
-        }
-        const nick = activeNick();
-        $("nickGate").hidden = !!nick;
-        $("chatActive").hidden = !nick;
-        $("changeNickBtn").hidden = !!(user?.username && token);
-        $("chatWhoChip").textContent = nick || (lang === "tr" ? "Takma Ad Seç" : "Choose Nick");
-        $("chatSelfName").textContent = nick || "";
-        if (nick) connectChat();
+        $("authUser").placeholder = t.userPh;
+        $("authPass").placeholder = t.passPh;
+        buildLangListbox();
+        syncAuthBtn();
+        renderFaq();
       }
 
-      // Account login / register on site
+      async function syncLinksFromRepo() {
+        try {
+          const res = await fetch(`${REPO_LINKS_URL}?t=${Math.floor(Date.now() / 60000)}`, { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (typeof data?.discord === "string" && /^https:\/\//i.test(data.discord)) {
+            $("navDiscordBtn").href = data.discord;
+            $("heroDiscordBtn").href = data.discord;
+            $("footDiscord").href = data.discord;
+          }
+          if (typeof data?.download === "string" && /^https:\/\//i.test(data.download)) {
+            $("dlBtn").href = data.download;
+          }
+          if (typeof data?.cheat === "string" && data.cheat.trim()) {
+            $("cheatDlBtn").href = data.cheat.trim();
+          }
+          if (typeof data?.releases === "string" && /^https:\/\//i.test(data.releases)) {
+            $("releasesBtn").href = data.releases;
+          }
+          if (typeof data?.github === "string" && /^https:\/\//i.test(data.github)) {
+            $("footGitHub").href = data.github;
+          }
+        } catch { }
+      }
+
       $("authNavBtn").addEventListener("click", () => {
         if (user?.username && token) {
-          token = ""; user = null;
+          token = "";
+          user = null;
           localStorage.removeItem("blup-site-token");
           localStorage.removeItem("blup-site-user");
-          syncAccountAndChatGate();
+          syncAuthBtn();
           return;
         }
         $("authErr").textContent = "";
@@ -1109,7 +1588,7 @@
           });
           const data = await res.json();
           if (!res.ok || !data?.ok) {
-            $("authErr").textContent = data?.error || "Hata";
+            $("authErr").textContent = data?.error || "Error";
             return;
           }
           token = data.token;
@@ -1117,10 +1596,10 @@
           localStorage.setItem("blup-site-token", token);
           localStorage.setItem("blup-site-user", JSON.stringify(user));
           $("authModal").hidden = true;
-          syncAccountAndChatGate();
+          syncAuthBtn();
           loadLeaderboard();
         } catch {
-          $("authErr").textContent = lang === "tr" ? "Bağlantı kurulamadı." : "Connection failed.";
+          $("authErr").textContent = I18N[lang].connErr;
         }
       });
 
@@ -1132,51 +1611,27 @@
               user = { id: d.profile.id, username: d.profile.username, tierName: d.profile.tierName || "Gold" };
               localStorage.setItem("blup-site-user", JSON.stringify(user));
             } else {
-              token = ""; user = null;
+              token = "";
+              user = null;
               localStorage.removeItem("blup-site-token");
               localStorage.removeItem("blup-site-user");
             }
-            syncAccountAndChatGate();
+            syncAuthBtn();
           })
           .catch(() => { });
       }
 
-      // Mandatory Nick Screen before Live Chat
-      $("nickForm").addEventListener("submit", (e) => {
-        e.preventDefault();
-        $("nickErr").textContent = "";
-        const val = $("nickInput").value.trim().replace(/[^A-Za-z0-9_-]/g, "");
-        if (val.length < 3 || val.length > 16) {
-          $("nickErr").textContent = lang === "tr"
-            ? "Takma ad 3–16 İngilizce harf veya rakam olmalı (A-Z, 0-9)."
-            : "Nickname must be 3–16 English letters/digits (A-Z, 0-9).";
-          return;
-        }
-        customNick = val;
-        localStorage.setItem("blup-site-nick", customNick);
-        syncAccountAndChatGate();
-        $("chatInput").focus();
-      });
-      $("changeNickBtn").addEventListener("click", () => {
-        customNick = "";
-        localStorage.removeItem("blup-site-nick");
-        syncAccountAndChatGate();
-        $("nickInput").focus();
-      });
-
-      // Active Lobbies loader
       async function loadLobbies() {
         const box = $("lobbyList");
+        const t = I18N[lang];
         try {
           const data = await fetch(`${API}/v1/rooms`).then((r) => r.json());
           const rooms = data?.rooms || [];
           box.replaceChildren();
           if (!rooms.length) {
             const empty = document.createElement("div");
-            empty.style.cssText = "color:var(--muted);font-size:13.5px;padding:12px 0";
-            empty.textContent = lang === "tr"
-              ? "Şu anda açık lobi yok. Oyun içindeki Lobiler sekmesinden tek tıkla kurabilirsin!"
-              : "No open lobbies right now. Create one in 1 click from the Lobbies tab in-game!";
+            empty.style.cssText = "color:var(--muted);font-size:13.5px;padding:8px 0";
+            empty.textContent = t.lobbyEmpty;
             box.append(empty);
             return;
           }
@@ -1192,223 +1647,87 @@
             const btnEl = document.createElement("button");
             btnEl.className = "join-btn";
             btnEl.type = "button";
-            btnEl.textContent = lang === "tr" ? "Katıl" : "Join";
+            btnEl.textContent = t.joinBtn;
             btnEl.addEventListener("click", () => {
               navigator.clipboard?.writeText?.(r.code).catch(() => { });
-              btnEl.textContent = `${r.code}`;
+              btnEl.textContent = r.code;
               window.location.href = `blupblup://join/${r.code}`;
-              setTimeout(() => { btnEl.textContent = lang === "tr" ? "Katıl" : "Join"; }, 2000);
+              setTimeout(() => { btnEl.textContent = I18N[lang].joinBtn; }, 2000);
             });
             row.append(info, btnEl);
             box.append(row);
           }
         } catch {
-          box.textContent = lang === "tr" ? "Lobiler yüklenemedi." : "Could not load lobbies.";
+          box.textContent = t.lobbyErr;
         }
       }
       $("refreshLobbies").addEventListener("click", loadLobbies);
-      loadLobbies();
-      setInterval(loadLobbies, 15000);
 
-      // Leaderboard loader
       async function loadLeaderboard() {
         const chip = $("apiChip");
         const list = $("lbList");
+        const t = I18N[lang];
         try {
           const [hRes, lbRes] = await Promise.all([
             fetch(`${API}/health`).then((r) => r.json()).catch(() => null),
             fetch(`${API}/v1/leaderboard`).then((r) => r.json()).catch(() => null),
           ]);
-          chip.textContent = hRes?.ok ? (lang === "tr" ? "Çevrimiçi" : "Online") : (lang === "tr" ? "Çevrimdışı" : "Offline");
+          chip.textContent = hRes?.ok ? t.online : t.offline;
           const rows = lbRes?.players || [];
           list.replaceChildren();
           if (!rows.length) {
             const p = document.createElement("div");
             p.style.cssText = "color:var(--muted);font-size:13.5px";
-            p.textContent = lang === "tr" ? "Henüz sıralamaya giren oyuncu yok." : "No ranked players recorded yet.";
+            p.textContent = t.lbEmpty;
             list.append(p);
             return;
           }
           for (const [i, pl] of rows.slice(0, 8).entries()) {
             const row = document.createElement("div");
             row.className = "lb-row";
-            const rk = document.createElement("b"); rk.textContent = "#" + (i + 1); rk.style.color = i < 3 ? "#fde047" : "#94a3b8";
-            const nm = document.createElement("b"); nm.textContent = pl.username || "Player";
-            const tier = document.createElement("span"); tier.textContent = pl.tier_name || "Gold"; tier.style.color = "#7dd3fc";
-            const elo = document.createElement("span"); elo.textContent = (pl.elo || 1000) + " ELO";
+            const rk = document.createElement("b");
+            rk.textContent = `#${i + 1}`;
+            rk.style.color = i < 3 ? "#fde047" : "#94a3b8";
+            const nm = document.createElement("b");
+            nm.textContent = pl.username || "Player";
+            const tier = document.createElement("span");
+            tier.textContent = pl.tier_name || "Gold";
+            tier.style.color = "#7dd3fc";
+            const elo = document.createElement("span");
+            elo.textContent = `${pl.elo || 1000} ELO`;
             const kd = document.createElement("span");
-            kd.textContent = (pl.deaths ? (Number(pl.kills || 0) / Number(pl.deaths)).toFixed(2) : (pl.kills || 0)) + " K/D";
+            kd.textContent = `${pl.deaths ? (Number(pl.kills || 0) / Number(pl.deaths)).toFixed(2) : (pl.kills || 0)} K/D`;
             row.append(rk, nm, tier, elo, kd);
             list.append(row);
           }
         } catch {
-          chip.textContent = lang === "tr" ? "Bağlantı Yok" : "Unreachable";
-        }
-      }
-      loadLeaderboard();
-
-      // Live Chat stream (5-minute auto-reset + 3s cooldown + pre-send safety moderation)
-      const chatMsgs = $("chatMsgs");
-      const seenIds = new Set();
-      let curResetAt = 0, lastSendAt = 0;
-
-      function clearChatDom() {
-        seenIds.clear();
-        chatMsgs.replaceChildren();
-        const emp = document.createElement("div");
-        emp.id = "chatEmpty";
-        emp.style.cssText = "margin:auto 0;text-align:center;color:var(--muted);font-size:12.5px;padding:12px";
-        emp.textContent = lang === "tr" ? "Sohbet 5 dakikada bir sıfırlanır. İlk mesajı sen yaz!" : "Chat resets every 5 minutes. Say hello!";
-        chatMsgs.append(emp);
-      }
-
-      setInterval(() => {
-        const now = Date.now();
-        const nextBucket = Math.floor(now / 300000) * 300000;
-        if (curResetAt && nextBucket > curResetAt) {
-          curResetAt = nextBucket;
-          clearChatDom();
-        }
-        const rem = Math.max(0, (nextBucket + 300000) - now);
-        const mm = String(Math.floor(rem / 60000)).padStart(2, "0");
-        const ss = String(Math.floor((rem % 60000) / 1000)).padStart(2, "0");
-        const el = $("chatResetTimer");
-        if (el) el.textContent = `${mm}:${ss}`;
-      }, 1000);
-
-      function appendMsg(m) {
-        if (!m || !m.id || seenIds.has(m.id)) return;
-        seenIds.add(m.id);
-        $("chatEmpty")?.remove();
-        const item = document.createElement("div");
-        item.className = "chat-msg";
-        const tm = document.createElement("small");
-        try { tm.textContent = new Date(m.created_at || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { }
-        const b = document.createElement("b");
-        b.textContent = m.sender || "Guest";
-        const tx = document.createElement("span");
-        tx.textContent = m.text || "";
-        item.append(tm, b, tx);
-        chatMsgs.append(item);
-        while (chatMsgs.children.length > 35) chatMsgs.firstChild.remove();
-        chatMsgs.scrollTop = chatMsgs.scrollHeight;
-      }
-
-      async function loadChat() {
-        try {
-          const data = await fetch(`${API}/v1/chat`).then((r) => r.json());
-          if (data?.ok) {
-            if (data.resetAt && curResetAt && data.resetAt !== curResetAt) clearChatDom();
-            if (data.resetAt) curResetAt = data.resetAt;
-            if (Array.isArray(data.messages)) {
-              for (const m of data.messages) appendMsg(m);
-            }
-          }
-        } catch { }
-      }
-
-      let ws = null, pollTimer = null;
-      function connectChat() {
-        loadChat();
-        if (ws && ws.readyState < 2) return;
-        try {
-          ws = new WebSocket(`${API.replace(/^https:/, "wss:")}/v1/chat/ws`);
-          ws.addEventListener("message", (ev) => {
-            try {
-              const p = JSON.parse(ev.data);
-              if (p?.type === "chat-reset") { curResetAt = p.resetAt || Date.now(); clearChatDom(); return; }
-              if (p?.resetAt && curResetAt && p.resetAt !== curResetAt) { curResetAt = p.resetAt; clearChatDom(); }
-              if (p?.type === "chat" && p.message) appendMsg(p.message);
-            } catch { }
-          });
-          ws.addEventListener("close", () => {
-            if (!pollTimer) pollTimer = setInterval(loadChat, 4000);
-          });
-        } catch {
-          if (!pollTimer) pollTimer = setInterval(loadChat, 4000);
+          chip.textContent = t.unreachable;
         }
       }
 
-      $("chatForm").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const nick = activeNick();
-        if (!nick) { syncAccountAndChatGate(); return; }
-        const now = Date.now();
-        if (now - lastSendAt < 3000) {
-          const rem = Math.max(1, Math.ceil((3000 - (now - lastSendAt)) / 1000));
-          $("chatNote").textContent = lang === "tr" ? `Bekleme süresi (${rem} sn).` : `Cooldown (${rem}s).`;
-          return;
-        }
-        const text = $("chatInput").value.trim();
-        if (!text) return;
-        $("chatNote").textContent = "";
-        $("chatInput").value = "";
-        try {
-          const res = await fetch(`${API}/v1/chat`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sender: nick, text }),
-          });
-          const data = await res.json();
-          if (!res.ok || !data?.ok) {
-            $("chatNote").textContent = data?.error || (lang === "tr" ? "Mesaj engellendi." : "Message blocked.");
-          } else {
-            lastSendAt = Date.now();
-            if (data.resetAt) curResetAt = data.resetAt;
-            if (data.message) appendMsg(data.message);
-          }
-        } catch {
-          $("chatNote").textContent = lang === "tr" ? "Bağlantı hatası." : "Network error.";
-        }
-      });
-
-      const boxes = document.querySelectorAll(".box");
+      const reveals = document.querySelectorAll(".reveal");
       if ("IntersectionObserver" in window) {
         const io = new IntersectionObserver((entries) => {
-          for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-        }, { threshold: 0.12 });
-        boxes.forEach((b, idx) => { b.style.transitionDelay = (idx * 65) + "ms"; io.observe(b); });
+          for (const e of entries) {
+            if (e.isIntersecting) {
+              e.target.classList.add("in");
+              io.unobserve(e.target);
+            }
+          }
+        }, { threshold: 0.08 });
+        reveals.forEach((el, idx) => {
+          el.style.transitionDelay = `${Math.min(idx * 55, 220)}ms`;
+          io.observe(el);
+        });
       } else {
-        boxes.forEach((b) => b.classList.add("in"));
+        reveals.forEach((el) => el.classList.add("in"));
       }
-
-      // Ocean background animation
-      const canvas = $("ocean");
-      const ctx = canvas.getContext("2d");
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      let w = 0, h = 0;
-      const bubbles = Array.from({ length: 28 }, (_, i) => ({
-        x: Math.random(), y: Math.random(), r: 1.5 + (i % 5) * 1.4,
-        s: 0.00018 + (i % 6) * 0.00007, drift: 0.4 + Math.random() * 0.8, phase: Math.random() * Math.PI * 2
-      }));
-      function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        w = window.innerWidth; h = window.innerHeight;
-        canvas.width = w * dpr; canvas.height = h * dpr;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-      window.addEventListener("resize", resize); resize();
-      function drawWave(yBase, amp, freq, speed, t, fill) {
-        ctx.beginPath(); ctx.moveTo(0, h);
-        for (let x = 0; x <= w + 24; x += 24) ctx.lineTo(x, yBase + Math.sin(x * freq + t * speed) * amp);
-        ctx.lineTo(w, h); ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
-      }
-      const start = performance.now();
-      (function frame(now) {
-        const t = (now - start) * 0.001;
-        ctx.clearRect(0, 0, w, h);
-        drawWave(h * 0.78, 16, 0.0045, 0.8, t, "rgba(14, 116, 180, 0.18)");
-        drawWave(h * 0.85, 20, 0.006, -1.0, t, "rgba(56, 189, 248, 0.14)");
-        for (const b of bubbles) {
-          if (!reduced) { b.y -= b.s * 16; if (b.y < -0.05) { b.y = 1.05; b.x = Math.random(); } }
-          ctx.beginPath();
-          ctx.arc(b.x * w + Math.sin(t * b.drift + b.phase) * 12, b.y * h, b.r, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(186, 230, 253, 0.15)"; ctx.fill();
-        }
-        if (!reduced) requestAnimationFrame(frame);
-      })(start);
 
       apply();
+      syncLinksFromRepo();
+      loadLobbies();
+      loadLeaderboard();
+      setInterval(loadLobbies, 15000);
     })();
   </script>
 </body>
