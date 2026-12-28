@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BlupBlup</title>
-  <meta name="description" content="BlupBlup — Tactical aim arena, 5v5 Spike bot matches, 1v1 HvH matchmaking, and instant zero-port lobbies.">
+  <meta name="description" content="BlupBlup — Tactical aim arena, 5v5 Spike bot matches, 1v1 HvH matchmaking, and instant player lobbies.">
   <link rel="icon" type="image/png" href="images/favicon-round.png">
   <style>
     @font-face {
@@ -37,21 +37,68 @@
 
     :root {
       --bg: #030912;
-      --surface: rgba(8, 17, 30, 0.72);
+      --surface: rgba(8, 17, 30, 0.7);
       --surface-2: rgba(12, 24, 42, 0.84);
-      --border: rgba(125, 211, 252, 0.14);
-      --border-hi: rgba(125, 211, 252, 0.34);
+      --border: rgba(148, 179, 209, 0.14);
+      --border-hi: rgba(148, 198, 235, 0.3);
       --text: #f1f7fd;
-      --muted: #93adc6;
+      --muted: #8ea6bf;
       --coral: #ff4655;
       --coral-hi: #ff5b69;
       --accent: #38bdf8;
-      --discord: #5865f2;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     * {
       box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(125, 211, 252, 0.24) transparent;
+    }
+
+    *::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+
+    *::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    *::-webkit-scrollbar-thumb {
+      background: rgba(125, 211, 252, 0.22);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.48);
+      border: 1px solid transparent;
+      background-clip: padding-box;
+    }
+
+    *::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    ::selection {
+      background: #e8f3ff;
+      color: #030912;
+      text-shadow: none;
+    }
+
+    ::-moz-selection {
+      background: #e8f3ff;
+      color: #030912;
+      text-shadow: none;
+    }
+
+    .dl-btn::selection,
+    .dl-btn *::selection {
+      background: #030912;
+      color: #ffdce0;
     }
 
     [hidden] {
@@ -72,6 +119,17 @@
       -webkit-font-smoothing: antialiased;
     }
 
+    @media (pointer: fine) {
+      html.custom-cursor,
+      html.custom-cursor body,
+      html.custom-cursor a,
+      html.custom-cursor button,
+      html.custom-cursor input,
+      html.custom-cursor select {
+        cursor: none !important;
+      }
+    }
+
     #bgCanvas {
       position: fixed;
       inset: 0;
@@ -89,15 +147,25 @@
       pointer-events: none;
       background:
         radial-gradient(ellipse 110% 80% at 50% 10%, transparent 32%, rgba(2, 6, 12, 0.72) 100%),
-        linear-gradient(180deg, rgba(3, 9, 18, 0.18) 0%, rgba(3, 9, 18, 0.52) 100%);
+        linear-gradient(180deg, rgba(3, 9, 18, 0.16) 0%, rgba(3, 9, 18, 0.54) 100%);
+    }
+
+    #cursorCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 9999;
+      pointer-events: none;
+      display: block;
     }
 
     .page {
       position: relative;
       z-index: 1;
-      max-width: 1100px;
+      max-width: 1060px;
       margin: 0 auto;
-      padding: 0 24px;
+      padding: 16px 24px 0;
     }
 
     a {
@@ -105,43 +173,44 @@
       text-decoration: none;
     }
 
-    header {
+    .nav-island {
       position: sticky;
-      top: 0;
-      z-index: 30;
+      top: 14px;
+      z-index: 40;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding: 16px 0;
-      backdrop-filter: blur(14px);
-      background: linear-gradient(180deg, rgba(3, 9, 18, 0.82) 0%, rgba(3, 9, 18, 0.35) 100%);
-      border-bottom: 1px solid rgba(125, 211, 252, 0.08);
-      margin-bottom: 12px;
+      gap: 14px;
+      padding: 8px 10px 8px 16px;
+      border-radius: 999px;
+      background: rgba(6, 13, 24, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 198, 235, 0.14);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.44);
+      margin-bottom: 18px;
     }
 
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       flex-shrink: 0;
     }
 
     .brand-icon {
-      width: 40px;
-      height: 40px;
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
       overflow: hidden;
       flex-shrink: 0;
-      -webkit-mask-image: radial-gradient(circle, #000 54%, rgba(0, 0, 0, 0.7) 72%, transparent 94%);
-      mask-image: radial-gradient(circle, #000 54%, rgba(0, 0, 0, 0.7) 72%, transparent 94%);
-      transition: transform 0.28s var(--ease), filter 0.28s ease;
-      filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.24));
+      -webkit-mask-image: radial-gradient(circle, #000 50%, rgba(0, 0, 0, 0.55) 72%, transparent 94%);
+      mask-image: radial-gradient(circle, #000 50%, rgba(0, 0, 0, 0.55) 72%, transparent 94%);
+      transition: transform 0.25s var(--ease);
     }
 
     .brand:hover .brand-icon {
-      transform: scale(1.07);
-      filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.42));
+      transform: scale(1.06);
     }
 
     .brand-icon img {
@@ -153,8 +222,8 @@
 
     .brand span {
       font-family: "Valorant", "Space Grotesk", sans-serif;
-      font-size: 22px;
-      letter-spacing: 0.07em;
+      font-size: 19px;
+      letter-spacing: 0.08em;
       color: #fff;
       line-height: 1;
       padding-top: 3px;
@@ -163,8 +232,8 @@
     .nav {
       display: flex;
       align-items: center;
-      gap: 12px;
-      font-size: 13.5px;
+      gap: 8px;
+      font-size: 13px;
       font-weight: 600;
       color: var(--muted);
     }
@@ -172,60 +241,51 @@
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 4px;
       margin-right: 4px;
     }
 
     .nav-links a {
-      transition: color 0.16s ease;
+      padding: 7px 11px;
+      border-radius: 999px;
+      transition: color 0.16s ease, background 0.16s ease;
       white-space: nowrap;
     }
 
     .nav-links a:hover {
       color: #fff;
+      background: rgba(255, 255, 255, 0.06);
     }
 
     .pill-btn {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 13px;
+      height: 34px;
+      padding: 0 13px;
       border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      color: var(--text);
       font: 600 12.5px/1 "Inter", sans-serif;
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s var(--ease);
+      transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
     }
 
     .pill-btn:hover {
-      border-color: var(--border-hi);
-      background: var(--surface-2);
-      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.1);
     }
 
-    .pill-btn.discord-pill {
-      background: rgba(88, 101, 242, 0.14);
-      border-color: rgba(88, 101, 242, 0.42);
-      color: #dbe2ff;
+    .pill-btn.discord-pill svg {
+      color: #9ba5ff;
     }
 
     .pill-btn.discord-pill:hover {
-      background: rgba(88, 101, 242, 0.24);
-      border-color: rgba(129, 140, 248, 0.72);
+      background: rgba(88, 101, 242, 0.2);
+      border-color: rgba(129, 140, 248, 0.45);
       color: #fff;
-    }
-
-    .pill-btn.accent {
-      background: rgba(56, 189, 248, 0.12);
-      border-color: rgba(56, 189, 248, 0.36);
-      color: #e0f2fe;
-    }
-
-    .pill-btn.accent:hover {
-      border-color: rgba(56, 189, 248, 0.65);
     }
 
     .lang-wrap {
@@ -235,12 +295,12 @@
     .lang-trigger {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       height: 34px;
-      padding: 0 12px 0 9px;
+      padding: 0 11px 0 9px;
       border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.11);
       color: #fff;
       font: 700 12px/1 "Space Grotesk", "Inter", sans-serif;
       letter-spacing: 0.04em;
@@ -250,8 +310,8 @@
 
     .lang-trigger:hover,
     .lang-wrap.open .lang-trigger {
-      border-color: var(--border-hi);
-      background: var(--surface-2);
+      border-color: rgba(255, 255, 255, 0.26);
+      background: rgba(255, 255, 255, 0.1);
     }
 
     .lang-caret {
@@ -267,14 +327,15 @@
 
     .lang-menu {
       position: absolute;
-      top: calc(100% + 8px);
+      top: calc(100% + 10px);
       right: 0;
       width: 172px;
       padding: 6px;
       border-radius: 16px;
-      background: #0d131d;
+      background: rgba(9, 18, 32, 0.96);
+      backdrop-filter: blur(18px);
       border: 1px solid var(--border-hi);
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
       opacity: 0;
       visibility: hidden;
       transform: translateY(-8px) scale(0.96);
@@ -315,7 +376,7 @@
     }
 
     .lang-opt:hover {
-      background: rgba(148, 163, 184, 0.1);
+      background: rgba(255, 255, 255, 0.08);
       color: #f8fafc;
     }
 
@@ -331,7 +392,7 @@
       overflow: hidden;
       flex-shrink: 0;
       box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
-      transition: filter 0.24s var(--ease), opacity 0.24s var(--ease), transform 0.24s var(--ease);
+      transition: filter 0.24s var(--ease), opacity 0.24s var(--ease);
     }
 
     .lang-opt:not(.active) .flag-svg {
@@ -366,10 +427,12 @@
     }
 
     .hero {
-      padding: 48px 0 34px;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 46px 0 34px;
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
-      gap: 32px;
+      gap: 30px;
       align-items: center;
     }
 
@@ -387,59 +450,34 @@
     @keyframes orbFloat {
       0%,
       100% {
-        transform: translateY(0px) scale(1);
+        transform: translateY(0px);
       }
       50% {
-        transform: translateY(-6px) scale(1.015);
+        transform: translateY(-5px);
       }
     }
 
     .hero-mark {
-      position: relative;
-      width: 158px;
-      height: 158px;
+      width: 146px;
+      height: 146px;
       display: grid;
       place-items: center;
       flex-shrink: 0;
       animation: heroEnter 0.6s var(--ease) both;
     }
 
-    .hero-mark::before {
-      content: "";
-      position: absolute;
-      inset: -14px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(14, 165, 233, 0.06) 48%, transparent 72%);
-      filter: blur(14px);
-      pointer-events: none;
-    }
-
     .hero-mark img {
-      position: relative;
-      width: 154px;
-      height: 154px;
+      width: 146px;
+      height: 146px;
       object-fit: cover;
       display: block;
-      -webkit-mask-image: radial-gradient(circle, #000 50%, rgba(0, 0, 0, 0.65) 72%, transparent 94%);
-      mask-image: radial-gradient(circle, #000 50%, rgba(0, 0, 0, 0.65) 72%, transparent 94%);
-      filter: drop-shadow(0 12px 28px rgba(14, 165, 233, 0.28));
+      -webkit-mask-image: radial-gradient(circle closest-side, #000 44%, rgba(0, 0, 0, 0.48) 70%, transparent 94%);
+      mask-image: radial-gradient(circle closest-side, #000 44%, rgba(0, 0, 0, 0.48) 70%, transparent 94%);
       animation: orbFloat 6s ease-in-out infinite;
     }
 
     .hero-copy {
       min-width: 0;
-    }
-
-    .hero-copy h1 {
-      animation: heroEnter 0.52s var(--ease) 0.05s both;
-    }
-
-    .hero-copy p {
-      animation: heroEnter 0.52s var(--ease) 0.12s both;
-    }
-
-    .hero-copy .actions {
-      animation: heroEnter 0.52s var(--ease) 0.18s both;
     }
 
     .hero h1 {
@@ -449,13 +487,15 @@
       letter-spacing: 0.06em;
       line-height: 1.02;
       color: #fff;
+      animation: heroEnter 0.52s var(--ease) 0.05s both;
     }
 
     .hero p {
       margin: 0 0 22px;
       font-size: 16px;
       color: var(--muted);
-      max-width: 56ch;
+      max-width: 54ch;
+      animation: heroEnter 0.52s var(--ease) 0.12s both;
     }
 
     .actions {
@@ -463,6 +503,7 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
+      animation: heroEnter 0.52s var(--ease) 0.18s both;
     }
 
     .dl-btn {
@@ -472,84 +513,89 @@
       background: var(--coral);
       color: #fff;
       font: 700 14.5px/1 "Space Grotesk", "Inter", sans-serif;
-      padding: 14px 22px;
-      border-radius: 12px;
-      box-shadow: 0 10px 26px rgba(255, 70, 85, 0.28);
-      transition: transform 0.18s var(--ease), background 0.18s ease, box-shadow 0.18s ease;
+      padding: 13px 22px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: transform 0.16s var(--ease), background 0.16s ease;
     }
 
     .dl-btn:hover {
       background: var(--coral-hi);
-      transform: translateY(-2px);
-      box-shadow: 0 14px 30px rgba(255, 70, 85, 0.36);
+      transform: translateY(-1.5px);
     }
 
     .cheat-btn {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 14px 18px;
-      border-radius: 12px;
-      background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.34);
-      font: 700 13.5px/1 "Space Grotesk", "Inter", sans-serif;
-      color: #e0f2fe;
-      transition: transform 0.18s var(--ease), border-color 0.18s ease, background 0.18s ease;
+      padding: 13px 17px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.065);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font: 600 13.5px/1 "Inter", sans-serif;
+      color: #f1f5f9;
+      transition: transform 0.16s var(--ease), border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .cheat-btn svg {
+      color: var(--accent);
     }
 
     .cheat-btn:hover {
-      background: rgba(56, 189, 248, 0.18);
-      border-color: rgba(56, 189, 248, 0.65);
-      color: #fff;
-      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.28);
+      transform: translateY(-1.5px);
     }
 
     .discord-btn {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 14px 18px;
-      border-radius: 12px;
-      background: rgba(88, 101, 242, 0.16);
-      border: 1px solid rgba(88, 101, 242, 0.44);
-      font: 700 13.5px/1 "Space Grotesk", "Inter", sans-serif;
-      color: #e0e7ff;
-      transition: transform 0.18s var(--ease), border-color 0.18s ease, background 0.18s ease;
+      padding: 13px 16px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font: 600 13.5px/1 "Inter", sans-serif;
+      color: #cbd5e1;
+      transition: transform 0.16s var(--ease), border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+    }
+
+    .discord-btn svg {
+      color: #9ba5ff;
+      transition: color 0.16s ease;
     }
 
     .discord-btn:hover {
-      background: rgba(88, 101, 242, 0.28);
-      border-color: rgba(129, 140, 248, 0.78);
+      background: rgba(88, 101, 242, 0.18);
+      border-color: rgba(129, 140, 248, 0.45);
       color: #fff;
-      transform: translateY(-2px);
+      transform: translateY(-1.5px);
     }
 
     .sub-btn {
       display: inline-flex;
       align-items: center;
-      padding: 14px 16px;
-      border-radius: 12px;
-      background: var(--surface);
-      border: 1px solid var(--border);
+      padding: 13px 12px;
+      border-radius: 10px;
+      background: transparent;
+      border: 1px solid transparent;
       font: 600 13.5px/1 "Inter", sans-serif;
       color: var(--muted);
-      transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s var(--ease);
+      transition: color 0.16s ease, background 0.16s ease;
     }
 
     .sub-btn:hover {
-      border-color: var(--border-hi);
       color: #fff;
-      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.05);
     }
 
     .screen {
-      margin: 10px 0 38px;
-      border-radius: 18px;
+      margin: 6px 0 38px;
+      border-radius: 16px;
       overflow: hidden;
-      border: 1px solid var(--border);
+      border: 1px solid rgba(148, 179, 209, 0.16);
       background: var(--surface);
-      backdrop-filter: blur(12px);
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.56);
     }
 
     .screen img {
@@ -573,11 +619,6 @@
       font-size: 20px;
       font-weight: 700;
       color: #fff;
-    }
-
-    .sec-head span {
-      font-size: 13px;
-      color: var(--muted);
     }
 
     .highlights {
@@ -664,23 +705,24 @@
       gap: 8px;
     }
 
-    .chip {
-      font-size: 11.5px;
-      font-weight: 700;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      color: #7dd3fc;
+    .status-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
     }
 
-    .dot-live {
-      width: 7px;
-      height: 7px;
+    .status-dot {
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
+      background: #64748b;
+    }
+
+    .status-dot.on {
       background: #4ade80;
-      box-shadow: 0 0 8px rgba(74, 222, 128, 0.75);
-      display: inline-block;
     }
 
     .lobby-list,
@@ -688,8 +730,9 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 336px;
+      max-height: 360px;
       overflow-y: auto;
+      padding-right: 4px;
     }
 
     .lobby-row {
@@ -700,7 +743,7 @@
       padding: 10px 12px;
       border-radius: 10px;
       background: var(--surface-2);
-      border: 1px solid rgba(148, 163, 184, 0.12);
+      border: 1px solid rgba(148, 179, 209, 0.12);
     }
 
     .lobby-row b {
@@ -739,7 +782,7 @@
       padding: 9px 12px;
       border-radius: 10px;
       background: var(--surface-2);
-      border: 1px solid rgba(148, 163, 184, 0.12);
+      border: 1px solid rgba(148, 179, 209, 0.12);
       font-size: 13px;
       font-variant-numeric: tabular-nums;
     }
@@ -755,6 +798,7 @@
 
     .faq-item {
       background: var(--surface);
+      backdrop-filter: blur(14px);
       border: 1px solid var(--border);
       border-radius: 14px;
       overflow: hidden;
@@ -930,7 +974,7 @@
       }
     }
 
-    @media (max-width: 860px) {
+    @media (max-width: 900px) {
       .nav-links {
         display: none;
       }
@@ -941,32 +985,33 @@
 
     @media (max-width: 720px) {
       .page {
-        padding: 0 16px;
+        padding: 12px 14px 0;
       }
-      header {
-        padding: 12px 0;
+      .nav-island {
+        border-radius: 18px;
+        padding: 8px 10px 8px 12px;
       }
       .brand-icon {
-        width: 34px;
-        height: 34px;
+        width: 28px;
+        height: 28px;
       }
       .brand span {
-        font-size: 18px;
+        font-size: 16px;
       }
       .hero {
         grid-template-columns: minmax(0, 1fr);
         text-align: center;
         justify-items: center;
-        padding-top: 22px;
-        gap: 18px;
+        padding-top: 24px;
+        gap: 16px;
       }
       .hero-mark {
-        width: 122px;
-        height: 122px;
+        width: 112px;
+        height: 112px;
       }
       .hero-mark img {
-        width: 118px;
-        height: 118px;
+        width: 112px;
+        height: 112px;
       }
       .hero p {
         font-size: 14.5px;
@@ -996,8 +1041,10 @@
 <body>
   <canvas id="bgCanvas" aria-hidden="true"></canvas>
   <div class="bg-vignette" aria-hidden="true"></div>
+  <canvas id="cursorCanvas" aria-hidden="true"></canvas>
+
   <div class="page">
-    <header>
+    <header class="nav-island">
       <a class="brand" href="#top">
         <div class="brand-icon"><img src="images/logo-smooth.png" alt="BlupBlup"></div>
         <span>BLUPBLUP</span>
@@ -1011,12 +1058,12 @@
           <a href="privacy.html" data-i18n="navPrivacy">Gizlilik</a>
         </div>
         <a class="pill-btn discord-pill" id="navDiscordBtn" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M19.3 5.6A16.6 16.6 0 0 0 15.2 4.3l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1A16.6 16.6 0 0 0 4.7 5.6C2.1 9.5 1.4 13.3 1.8 17a16.8 16.8 0 0 0 5 2.6l1.1-1.7c-.6-.2-1.2-.5-1.8-.9l.4-.3a11.9 11.9 0 0 0 11 0l.4.3c-.6.4-1.2.7-1.8.9l1.1 1.7a16.8 16.8 0 0 0 5-2.6c.5-4.3-.7-8.1-2.9-11.4ZM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
           </svg>
           <span>Discord</span>
         </a>
-        <button class="pill-btn accent" id="authNavBtn" type="button">Giriş Yap</button>
+        <button class="pill-btn" id="authNavBtn" type="button">Giriş Yap</button>
         <div class="lang-wrap" id="langWrap">
           <button class="lang-trigger" id="langTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
             <span id="langActiveFlag"></span>
@@ -1040,12 +1087,12 @@
           <p data-i18n="heroDesc">Gerçek haritalarda aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, 1v1 HvH eşleştirme ve port açmadan kurabileceğin özel oyun lobileri.</p>
           <div class="actions">
             <a class="dl-btn" id="dlBtn" href="https://github.com/papiniz/BlupBlup/releases/latest/download/BlupBlup-Setup.exe">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 3v12" />
                 <path d="m7 10 5 5 5-5" />
                 <path d="M5 20h14" />
               </svg>
-              <span data-i18n="dlBtn">Windows için İndir — v1.1.1</span>
+              <span data-i18n="dlBtn">Windows için İndir</span>
             </a>
             <a class="cheat-btn" id="cheatDlBtn" href="downloads/blup_internal_cheat.dll" download="blup_internal_cheat.dll">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1056,12 +1103,12 @@
               <span data-i18n="cheatBtn">Hilen yok mu?</span>
             </a>
             <a class="discord-btn" id="heroDiscordBtn" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M19.3 5.6A16.6 16.6 0 0 0 15.2 4.3l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1A16.6 16.6 0 0 0 4.7 5.6C2.1 9.5 1.4 13.3 1.8 17a16.8 16.8 0 0 0 5 2.6l1.1-1.7c-.6-.2-1.2-.5-1.8-.9l.4-.3a11.9 11.9 0 0 0 11 0l.4.3c-.6.4-1.2.7-1.8.9l1.1 1.7a16.8 16.8 0 0 0 5-2.6c.5-4.3-.7-8.1-2.9-11.4ZM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
               </svg>
-              <span data-i18n="discordBtn">Discord Sunucusu</span>
+              <span data-i18n="discordBtn">Discord</span>
             </a>
-            <a class="sub-btn" id="releasesBtn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener" data-i18n="releasesBtn">Tüm Sürümler</a>
+            <a class="sub-btn" id="releasesBtn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener" data-i18n="releasesBtn">Sürümler</a>
           </div>
         </div>
       </section>
@@ -1072,8 +1119,7 @@
 
       <section id="features">
         <div class="sec-head">
-          <h2 data-i18n="featHeading">Platform Özellikleri</h2>
-          <span data-i18n="featSub">v1.1.1 Native Motor · Sunucusuz Altyapı</span>
+          <h2 data-i18n="featHeading">Öne Çıkan Özellikler</h2>
         </div>
         <div class="highlights">
           <div class="box reveal">
@@ -1098,7 +1144,7 @@
       <section class="community-grid">
         <div class="panel reveal" id="lobbies">
           <div class="panel-head">
-            <h2><span class="dot-live"></span><span data-i18n="lobbiesTitle">Aktif Lobiler</span></h2>
+            <h2><span class="status-dot on"></span><span data-i18n="lobbiesTitle">Aktif Lobiler</span></h2>
             <button class="pill-btn" id="refreshLobbies" type="button" data-i18n="refreshBtn">Yenile</button>
           </div>
           <div class="lobby-list" id="lobbyList"></div>
@@ -1107,7 +1153,7 @@
         <div class="panel reveal" id="leaderboard">
           <div class="panel-head">
             <h2 data-i18n="lbTitle">Küresel Sıralama</h2>
-            <span class="chip" id="apiChip">...</span>
+            <span class="status-inline"><span class="status-dot" id="apiDot"></span><span id="apiChip">...</span></span>
           </div>
           <div class="lb-list" id="lbList"></div>
         </div>
@@ -1116,7 +1162,6 @@
       <section class="faq-section reveal" id="faq">
         <div class="sec-head">
           <h2 data-i18n="faqTitle">Sıkça Sorulan Sorular</h2>
-          <span data-i18n="faqSub">Kurulum, eşleştirme ve kullanım</span>
         </div>
         <div class="faq-list" id="faqList"></div>
       </section>
@@ -1182,12 +1227,11 @@
           signIn: "Giriş Yap",
           logout: "Çıkış",
           heroDesc: "Gerçek haritalarda aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, 1v1 HvH eşleştirme ve port açmadan kurabileceğin özel oyun lobileri.",
-          dlBtn: "Windows için İndir — v1.1.1",
+          dlBtn: "Windows için İndir",
           cheatBtn: "Hilen yok mu?",
           discordBtn: "Discord Sunucusu",
           releasesBtn: "Tüm Sürümler",
-          featHeading: "Platform Özellikleri",
-          featSub: "v1.1.1 Native Motor · Sunucusuz Altyapı",
+          featHeading: "Öne Çıkan Özellikler",
           f1Title: "Tek Tıkla Lobi & 1v1 HvH",
           f1Desc: "Port açmadan veya sunucu kiralamadan oda koduyla (BLUP-XXXX) lobi aç ya da 1v1 HvH sırasına gir; kalabalık gruplar otomatik tek ortak arenada buluşur.",
           f2Title: "5v5 Bot Maçları & Infinite DM",
@@ -1207,7 +1251,6 @@
           unreachable: "Bağlantı Yok",
           lbEmpty: "Henüz sıralamaya giren oyuncu yok.",
           faqTitle: "Sıkça Sorulan Sorular",
-          faqSub: "Kurulum, eşleştirme ve kullanım",
           faqs: [
             {
               q: "Kurulum nasıl yapılır, SmartScreen uyarısı çıkarsa ne yapmalıyım?",
@@ -1223,11 +1266,11 @@
             },
             {
               q: "Açılışta siyah ekran veya 0xC0000005 çökmesi alırsam ne olur?",
-              a: "v1.1.1 itibarıyla motor beklenmedik şekilde kapanırsa çökme modülü günlüğe yazılır ve bir sonraki denemede oyun otomatik Güvenli Grafik Modunda (Reflex ve ek yakalama kapalı) başlatılır."
+              a: "Motor beklenmedik şekilde kapanırsa çökme modülü günlüğe yazılır ve bir sonraki denemede oyun otomatik Güvenli Grafik Modunda (Reflex ve ek yakalama kapalı) başlatılır."
             },
             {
               q: "Hesap açmak zorunlu mu, veriler nasıl saklanıyor?",
-              a: "Tek oyunculu antrenman ve bot maçları için hesap zorunlu değildir. Hesap açarsan kullanıcı adın, şifren ve küresel rank istatistiklerin Cloudflare D1 üzerinde şifrelenmiş olarak tutulur."
+              a: "Tek oyunculu antrenman ve bot maçları için hesap zorunlu değildir. Hesap açarsan kullanıcı adın, şifren ve küresel rank istatistiklerin şifrelenmiş olarak tutulur."
             }
           ],
           footerCopy: "BlupBlup, açık kaynaklı openVaim (open-aim) projesinin bağımsız bir forkudur · Riot Games ile ilişkili değildir.",
@@ -1249,12 +1292,11 @@
           signIn: "Sign In",
           logout: "Logout",
           heroDesc: "Real-map aim and peek training, 5v5 Spike bot matches, 1v1 HvH matchmaking, and instant player lobbies with zero port forwarding.",
-          dlBtn: "Download for Windows — v1.1.1",
+          dlBtn: "Download for Windows",
           cheatBtn: "Need a Cheat?",
           discordBtn: "Discord Server",
           releasesBtn: "All Releases",
-          featHeading: "Platform Features",
-          featSub: "v1.1.1 Native Engine · Zero-Server Relay",
+          featHeading: "Features",
           f1Title: "One-Click Lobbies & 1v1 HvH",
           f1Desc: "Host instant lobbies by room code (BLUP-XXXX) with zero port forwarding, or queue for 1v1 HvH where concurrent players merge into one shared arena.",
           f2Title: "5v5 Bot Matches & Infinite DM",
@@ -1274,10 +1316,9 @@
           unreachable: "Unreachable",
           lbEmpty: "No ranked players recorded yet.",
           faqTitle: "Frequently Asked Questions",
-          faqSub: "Setup, matchmaking, and usage",
           faqs: [
             {
-              q: "How do I install BlupBlup and bypass Windows SmartScreen?",
+              q: "How do I install BlupBlup and handle Windows SmartScreen?",
               a: "Download and run BlupBlup-Setup.exe. The installer automatically fetches game assets and creates your Desktop shortcut. If SmartScreen appears, click 'More info -> Run anyway'."
             },
             {
@@ -1290,11 +1331,11 @@
             },
             {
               q: "What if the game fails to launch or hits a 0xC0000005 error?",
-              a: "Since v1.1.1, crashes log the exact faulting module and automatically retry in Safe Graphics Mode (disabling Reflex and capture hooks)."
+              a: "Crashes log the exact faulting module and automatically retry in Safe Graphics Mode (disabling Reflex and capture hooks)."
             },
             {
               q: "Is an account required and how is data stored?",
-              a: "Offline training and bot matches require no account. When you register, credentials and rank stats are stored encrypted on Cloudflare D1."
+              a: "Offline training and bot matches require no account. Registered credentials and rank stats are stored encrypted."
             }
           ],
           footerCopy: "BlupBlup is an independent open-source fork of openVaim (open-aim) · Not affiliated with Riot Games.",
@@ -1316,12 +1357,11 @@
           signIn: "Anmelden",
           logout: "Abmelden",
           heroDesc: "Aim- und Peek-Training auf echten Maps, 5v5-Spike-Botmatches, 1v1-HvH-Matchmaking und sofortige Lobbys ohne Portweiterleitung.",
-          dlBtn: "Für Windows laden — v1.1.1",
+          dlBtn: "Für Windows laden",
           cheatBtn: "Kein Cheat?",
           discordBtn: "Discord-Server",
           releasesBtn: "Alle Versionen",
-          featHeading: "Plattform-Funktionen",
-          featSub: "v1.1.1 Native Engine · Serverloser Relay",
+          featHeading: "Funktionen",
           f1Title: "1-Klick-Lobby & 1v1 HvH",
           f1Desc: "Erstelle Lobbys per Raumcode (BLUP-XXXX) ohne Port-Forwarding oder starte 1v1 HvH; größere Gruppen landen automatisch in einer gemeinsamen Arena.",
           f2Title: "5v5-Bots & Infinite DM",
@@ -1341,7 +1381,6 @@
           unreachable: "Nicht erreichbar",
           lbEmpty: "Noch keine Ranglistenspieler vorhanden.",
           faqTitle: "Häufig gestellte Fragen",
-          faqSub: "Installation, Matchmaking und Nutzung",
           faqs: [
             {
               q: "Wie installiere ich BlupBlup und was tun bei SmartScreen?",
@@ -1357,11 +1396,11 @@
             },
             {
               q: "Was passiert bei Startproblemen oder Fehler 0xC0000005?",
-              a: "Ab v1.1.1 protokolliert die Engine das abstürzende Modul automatisch und startet beim nächsten Versuch im sicheren Grafikmodus neu."
+              a: "Die Engine protokolliert das abstürzende Modul automatisch und startet beim nächsten Versuch im sicheren Grafikmodus neu."
             },
             {
               q: "Ist ein Konto erforderlich?",
-              a: "Für Einzelspieler und Bot-Matches wird kein Konto benötigt. Registrierte Konten und Rangdaten werden verschlüsselt auf Cloudflare D1 gespeichert."
+              a: "Für Einzelspieler und Bot-Matches wird kein Konto benötigt. Registrierte Konten und Rangdaten werden verschlüsselt gespeichert."
             }
           ],
           footerCopy: "BlupBlup ist ein unabhängiger Open-Source-Fork von openVaim (open-aim) · Nicht verbunden mit Riot Games.",
@@ -1383,12 +1422,11 @@
           signIn: "Войти",
           logout: "Выйти",
           heroDesc: "Тренировка аима и пиков на реальных картах, матчи 5v5 со Spike против ботов, подбор 1v1 HvH и приватные лобби без проброса портов.",
-          dlBtn: "Скачать для Windows — v1.1.1",
+          dlBtn: "Скачать для Windows",
           cheatBtn: "Нет чита?",
           discordBtn: "Сервер Discord",
           releasesBtn: "Все релизы",
-          featHeading: "Возможности платформы",
-          featSub: "v1.1.1 Native Движок · Без выделенных серверов",
+          featHeading: "Возможности",
           f1Title: "Лобби в 1 клик и 1v1 HvH",
           f1Desc: "Создавайте комнаты по коду (BLUP-XXXX) без настройки портов или вставайте в очередь 1v1 HvH — при большом онлайне игроки объединяются в одну общую арену.",
           f2Title: "5v5 с ботами и Infinite DM",
@@ -1408,7 +1446,6 @@
           unreachable: "Нет связи",
           lbEmpty: "В рейтинге пока нет игроков.",
           faqTitle: "Часто задаваемые вопросы",
-          faqSub: "Установка, подбор матчей и запуск",
           faqs: [
             {
               q: "Как установить игру и что делать при окне Windows SmartScreen?",
@@ -1424,11 +1461,11 @@
             },
             {
               q: "Что делать при ошибке 0xC0000005 или зависании запуска?",
-              a: "Начиная с v1.1.1 движок записывает проблемный модуль в лог и при следующем запуске автоматически включает безопасный графический режим."
+              a: "Движок записывает проблемный модуль в лог и при следующем запуске автоматически включает безопасный графический режим."
             },
             {
               q: "Обязателен ли аккаунт?",
-              a: "Для одиночных тренировок и матчей с ботами аккаунт не нужен. При регистрации данные и статистика хранятся в зашифрованном виде на Cloudflare D1."
+              a: "Для одиночных тренировок и матчей с ботами аккаунт не нужен. При регистрации данные и статистика хранятся в зашифрованном виде."
             }
           ],
           footerCopy: "BlupBlup — независимый форк проекта openVaim (open-aim) с открытым исходным кодом · Не связан с Riot Games.",
@@ -1711,6 +1748,7 @@
 
       async function loadLeaderboard() {
         const chip = $("apiChip");
+        const dot = $("apiDot");
         const list = $("lbList");
         const t = I18N[lang];
         try {
@@ -1718,7 +1756,9 @@
             fetch(`${API}/health`).then((r) => r.json()).catch(() => null),
             fetch(`${API}/v1/leaderboard`).then((r) => r.json()).catch(() => null),
           ]);
-          chip.textContent = hRes?.ok ? t.online : t.offline;
+          const ok = !!hRes?.ok;
+          chip.textContent = ok ? t.online : t.offline;
+          dot.classList.toggle("on", ok);
           const rows = lbRes?.players || [];
           list.replaceChildren();
           if (!rows.length) {
@@ -1748,6 +1788,7 @@
           }
         } catch {
           chip.textContent = t.unreachable;
+          dot.classList.remove("on");
         }
       }
 
@@ -1771,6 +1812,87 @@
       } else {
         reveals.forEach((el) => el.classList.add("in"));
       }
+
+      (() => {
+        const cCanvas = $("cursorCanvas");
+        if (!cCanvas) return;
+        const fine = window.matchMedia("(pointer: fine)").matches;
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!fine || reduced) return;
+        document.documentElement.classList.add("custom-cursor");
+
+        const ctx = cCanvas.getContext("2d");
+        let w = 0, h = 0, dpr = 1;
+        let px = -100, py = -100, visible = false, hoverScale = 1, clickPulse = 0;
+        const trail = [];
+
+        const resizeC = () => {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          w = window.innerWidth;
+          h = window.innerHeight;
+          cCanvas.width = Math.floor(w * dpr);
+          cCanvas.height = Math.floor(h * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        };
+        window.addEventListener("resize", resizeC);
+        resizeC();
+
+        window.addEventListener("pointermove", (e) => {
+          px = e.clientX;
+          py = e.clientY;
+          visible = true;
+          const t = e.target;
+          const interactive = t && t.closest ? !!t.closest("a, button, input, select, [role='option']") : false;
+          hoverScale = interactive ? 1.32 : 1.0;
+          const last = trail[trail.length - 1];
+          if (!last || Math.hypot(px - last.x, py - last.y) >= 3.5) {
+            trail.push({ x: px, y: py, life: 1.0 });
+            if (trail.length > 14) trail.shift();
+          }
+        }, { passive: true });
+
+        window.addEventListener("pointerdown", () => { clickPulse = 1.0; }, { passive: true });
+        document.addEventListener("mouseleave", () => { visible = false; });
+
+        const drawPlus = (x, y, arm, lw, alpha, glow) => {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.strokeStyle = "#e0f6ff";
+          ctx.lineWidth = lw;
+          ctx.lineCap = "round";
+          if (glow > 0) {
+            ctx.shadowColor = "rgba(56, 189, 248, 0.95)";
+            ctx.shadowBlur = glow;
+          }
+          ctx.beginPath();
+          ctx.moveTo(x - arm, y);
+          ctx.lineTo(x + arm, y);
+          ctx.moveTo(x, y - arm);
+          ctx.lineTo(x, y + arm);
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        const loop = () => {
+          ctx.clearRect(0, 0, w, h);
+          clickPulse *= 0.84;
+          for (let i = trail.length - 1; i >= 0; i--) {
+            trail[i].life -= 0.075;
+            if (trail[i].life <= 0) {
+              trail.splice(i, 1);
+            } else {
+              const p = trail[i];
+              drawPlus(p.x, p.y, 3.2 * p.life + 1.2, 1.3, p.life * 0.48, 10 * p.life);
+            }
+          }
+          if (visible) {
+            const arm = 5.5 * hoverScale + clickPulse * 2.5;
+            drawPlus(px, py, arm, 1.75, 0.96, 14);
+          }
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      })();
 
       (() => {
         const canvas = $("bgCanvas");
