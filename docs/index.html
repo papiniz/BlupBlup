@@ -173,10 +173,15 @@
 
     .page {
       position: relative;
-      z-index: 1;
       max-width: 1060px;
       margin: 0 auto;
       padding: 16px 24px 0;
+    }
+
+    main,
+    footer {
+      position: relative;
+      z-index: 1;
     }
 
     a {
@@ -681,38 +686,6 @@
       background: linear-gradient(180deg, transparent 0%, rgba(5, 10, 18, 0.72) 100%);
     }
 
-    .sec-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      margin: 0 0 16px;
-    }
-
-    .sec-head h2 {
-      margin: 0;
-      font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 21px;
-      font-weight: 700;
-      color: #fff;
-      letter-spacing: -0.01em;
-    }
-
-    .bento {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 34px;
-    }
-
-    .span-7 {
-      grid-column: span 7;
-    }
-
-    .span-5 {
-      grid-column: span 5;
-    }
-
     .reveal {
       opacity: 0;
       transform: translateY(14px);
@@ -722,70 +695,6 @@
     .reveal.in {
       opacity: 1;
       transform: translateY(0);
-    }
-
-    .box {
-      background: var(--surface);
-      backdrop-filter: blur(14px);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px 24px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .box:hover {
-      border-color: var(--border-hi);
-      background: var(--surface-2);
-    }
-
-    .box-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      display: grid;
-      place-items: center;
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.18);
-      color: #7dd3fc;
-      margin-bottom: 12px;
-    }
-
-    .box h3 {
-      margin: 0 0 6px;
-      font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 17.5px;
-      font-weight: 700;
-      color: #fff;
-    }
-
-    .box p {
-      margin: 0;
-      font-size: 13.8px;
-      color: var(--muted);
-      line-height: 1.56;
-    }
-
-    .bento-meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      padding-top: 12px;
-      border-top: 1px solid rgba(148, 179, 209, 0.1);
-      font-size: 12px;
-      color: #b8cde2;
-      font-weight: 500;
-    }
-
-    .meta-item {
-      padding: 4px 10px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.045);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      font-variant-numeric: tabular-nums;
     }
 
     .steps-strip {
@@ -1307,10 +1216,6 @@
       .nav-links {
         display: none;
       }
-      .span-7,
-      .span-5 {
-        grid-column: span 12;
-      }
       .community-grid,
       .faq-section {
         grid-template-columns: minmax(0, 1fr);
@@ -1397,7 +1302,6 @@
       </a>
       <nav class="nav">
         <div class="nav-links">
-          <a href="#features" data-i18n="navFeatures">Özellikler</a>
           <a href="#lobbies" data-i18n="navLobbies">Lobiler</a>
           <a href="#leaderboard" data-i18n="navRank">Sıralama</a>
           <a href="#faq" data-i18n="navFaq">SSS</a>
@@ -1475,78 +1379,6 @@
         </div>
       </section>
 
-      <section id="features">
-        <div class="sec-head">
-          <h2 data-i18n="featHeading">Öne Çıkan Özellikler</h2>
-        </div>
-        <div class="bento">
-          <div class="box span-7 reveal">
-            <div>
-              <div class="box-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
-              </div>
-              <h3 data-i18n="f1Title">Tek Tıkla Lobi &amp; 1v1 HvH</h3>
-              <p data-i18n="f1Desc">Port açmadan veya sunucu kiralamadan oda koduyla lobi aç ya da 1v1 HvH sırasına gir; kalabalık gruplar otomatik tek ortak arenada buluşur.</p>
-            </div>
-            <div class="bento-meta">
-              <span class="meta-item">BLUP-XXXX</span>
-              <span class="meta-item">1v1 HvH</span>
-              <span class="meta-item" data-i18n="mMax">16 Oyuncuya Kadar</span>
-            </div>
-          </div>
-
-          <div class="box span-5 reveal">
-            <div>
-              <div class="box-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                </svg>
-              </div>
-              <h3 data-i18n="f2Title">5v5 Bot Maçları &amp; Infinite DM</h3>
-              <p data-i18n="f2Desc">ESC menüsünden bot sayısı ve rank seviyesini seçip Spike moduna gir ya da 10 kişilik online Infinite Deathmatch lobisinde gerçek rakiplerle kapış.</p>
-            </div>
-          </div>
-
-          <div class="box span-5 reveal">
-            <div>
-              <div class="box-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" />
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
-                </svg>
-              </div>
-              <h3 data-i18n="f3Title">Gerçek Haritalarda Aim &amp; Peek</h3>
-              <p data-i18n="f3Desc">Ascent, Haven, Split ve 12 gerçek haritada nişan, clutch, retake ve spray kontrolünü özel senaryolarda geliştir.</p>
-            </div>
-          </div>
-
-          <div class="box span-7 reveal">
-            <div>
-              <div class="box-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 2L2 7l10 5 10-5-10-5Z" />
-                  <path d="m2 17 10 5 10-5" />
-                  <path d="m2 12 10 5 10-5" />
-                </svg>
-              </div>
-              <h3 data-i18n="f4Title">Skinler, Sesli Sohbet &amp; Modüler Yapı</h3>
-              <p data-i18n="f4Desc">Orijinal kill banner efektleri, animasyonlu skinler, T tuşuyla Spray Wheel ve HvH modlarında harici DLL eklenti desteği tek istemcide gelir.</p>
-            </div>
-            <div class="bento-meta">
-              <span class="meta-item">Kill Banner</span>
-              <span class="meta-item">Spray Wheel</span>
-              <span class="meta-item">DLL Plugin</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <section class="steps-strip" id="steps">
         <div class="step-card reveal">
           <span class="step-num">01</span>
@@ -1614,7 +1446,6 @@
       <div class="foot-col">
         <h4 data-i18n="footNavTitle">Platform</h4>
         <div class="foot-col-links">
-          <a href="#features" data-i18n="navFeatures">Özellikler</a>
           <a href="#lobbies" data-i18n="navLobbies">Lobiler</a>
           <a href="#leaderboard" data-i18n="navRank">Sıralama</a>
           <a href="#faq" data-i18n="navFaq">SSS</a>
@@ -1673,7 +1504,6 @@
 
       const I18N = {
         tr: {
-          navFeatures: "Özellikler",
           navLobbies: "Lobiler",
           navRank: "Sıralama",
           navFaq: "SSS",
@@ -1687,16 +1517,6 @@
           scGame: "Oyun İçi",
           scStudio: "Stüdyo 3D",
           scSettings: "Ayarlar",
-          featHeading: "Öne Çıkan Özellikler",
-          f1Title: "Tek Tıkla Lobi & 1v1 HvH",
-          f1Desc: "Port açmadan veya sunucu kiralamadan oda koduyla lobi aç ya da 1v1 HvH sırasına gir; kalabalık gruplar otomatik tek ortak arenada buluşur.",
-          mMax: "16 Oyuncuya Kadar",
-          f2Title: "5v5 Bot Maçları & Infinite DM",
-          f2Desc: "ESC menüsünden bot sayısı ve rank seviyesini seçip Spike moduna gir ya da 10 kişilik online Infinite Deathmatch lobisinde gerçek rakiplerle kapış.",
-          f3Title: "Gerçek Haritalarda Aim & Peek",
-          f3Desc: "Ascent, Haven, Split ve 12 gerçek haritada nişan, clutch, retake ve spray kontrolünü özel senaryolarda geliştir.",
-          f4Title: "Skinler, Sesli Sohbet & Modüler Yapı",
-          f4Desc: "Orijinal kill banner efektleri, animasyonlu skinler, T tuşuyla Spray Wheel ve HvH modlarında harici DLL eklenti desteği tek istemcide gelir.",
           s1Title: "İndir",
           s1Desc: "BlupBlup-Setup.exe dosyasını tek tıkla indir ve başlat.",
           s2Title: "Otomatik Kurulum",
@@ -1753,7 +1573,6 @@
           connErr: "Bağlantı kurulamadı."
         },
         en: {
-          navFeatures: "Features",
           navLobbies: "Lobbies",
           navRank: "Leaderboard",
           navFaq: "FAQ",
@@ -1767,16 +1586,6 @@
           scGame: "In-Game",
           scStudio: "Studio 3D",
           scSettings: "Settings",
-          featHeading: "Features",
-          f1Title: "One-Click Lobbies & 1v1 HvH",
-          f1Desc: "Host instant lobbies by room code with zero port forwarding, or queue for 1v1 HvH where concurrent players merge into one shared arena.",
-          mMax: "Up to 16 Players",
-          f2Title: "5v5 Bot Matches & Infinite DM",
-          f2Desc: "Pick bot count and rank inside ESC for instant Spike rounds, or warm up in the 10-player online Infinite Deathmatch arena.",
-          f3Title: "Real-Map Aim & Peek",
-          f3Desc: "Practice real angles across Ascent, Haven, Split, and 12 maps with clutch, retake, and spray scenarios.",
-          f4Title: "Skins, Voice & Modular Plugins",
-          f4Desc: "Original kill banners, animated skins, Spray Wheel on T, and optional DLL loading inside unlocked HvH matches.",
           s1Title: "Download",
           s1Desc: "Grab BlupBlup-Setup.exe in one click and run it.",
           s2Title: "Automatic Setup",
@@ -1833,7 +1642,6 @@
           connErr: "Connection failed."
         },
         de: {
-          navFeatures: "Funktionen",
           navLobbies: "Lobbys",
           navRank: "Rangliste",
           navFaq: "FAQ",
@@ -1847,16 +1655,6 @@
           scGame: "Im Spiel",
           scStudio: "Studio 3D",
           scSettings: "Einstellungen",
-          featHeading: "Funktionen",
-          f1Title: "1-Klick-Lobby & 1v1 HvH",
-          f1Desc: "Erstelle Lobbys per Raumcode ohne Port-Forwarding oder starte 1v1 HvH; größere Gruppen landen automatisch in einer gemeinsamen Arena.",
-          mMax: "Bis zu 16 Spieler",
-          f2Title: "5v5-Bots & Infinite DM",
-          f2Desc: "Wähle Bot-Anzahl und Rang direkt im ESC-Menü für Spike-Runden oder wärme dich im 10-Spieler Infinite Deathmatch auf.",
-          f3Title: "Aim & Peek auf echten Maps",
-          f3Desc: "Trainiere echte Winkel auf Ascent, Haven, Split und 12 Maps mit Clutch-, Retake- und Spray-Szenarien.",
-          f4Title: "Skins, Voice & Modulare Plugins",
-          f4Desc: "Originale Kill-Banner, animierte Skins, Spray-Rad auf T und optionale DLL-Unterstützung in HvH-Matches.",
           s1Title: "Herunterladen",
           s1Desc: "Lade BlupBlup-Setup.exe mit einem Klick herunter.",
           s2Title: "Auto-Setup",
@@ -1913,7 +1711,6 @@
           connErr: "Verbindung fehlgeschlagen."
         },
         ru: {
-          navFeatures: "Функции",
           navLobbies: "Лобби",
           navRank: "Рейтинг",
           navFaq: "FAQ",
@@ -1927,16 +1724,6 @@
           scGame: "В игре",
           scStudio: "Студия 3D",
           scSettings: "Настройки",
-          featHeading: "Возможности",
-          f1Title: "Лобби в 1 клик и 1v1 HvH",
-          f1Desc: "Создавайте комнаты по коду без настройки портов или вставайте в очередь 1v1 HvH — при большом онлайне игроки объединяются в одну общую арену.",
-          mMax: "До 16 игроков",
-          f2Title: "5v5 с ботами и Infinite DM",
-          f2Desc: "Выбирайте количество и ранг ботов прямо в меню ESC для игры со Spike или заходите в онлайн Infinite Deathmatch на 10 игроков.",
-          f3Title: "Аим и пики на 12 картах",
-          f3Desc: "Отрабатывайте углы, клатчи, ретейки и контроль спрея на Ascent, Haven, Split и других картах.",
-          f4Title: "Скины, голос и DLL-модули",
-          f4Desc: "Оригинальные kill-баннеры, анимированные скины, колесо граффити на T и поддержка сторонних DLL в режимах HvH.",
           s1Title: "Скачай",
           s1Desc: "Загрузи BlupBlup-Setup.exe в один клик и запусти.",
           s2Title: "Автоустановка",
@@ -2048,7 +1835,7 @@
           fadeTargets.forEach((el) => el.classList.remove("lang-fade-out"));
           document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
           const bounceTargets = document.querySelectorAll(
-            ".nav-links a, #authNavBtn, .hero-mark, .hero-copy h1, .hero-copy p, .actions > a, .showcase-frame, .sec-head, .box, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
+            ".nav-links a, #authNavBtn, .hero-mark, .hero-copy h1, .hero-copy p, .actions > a, .showcase-frame, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
           );
           bounceTargets.forEach((el, idx) => {
             el.classList.remove("lang-bounce-in");
