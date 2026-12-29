@@ -37,8 +37,8 @@
 
     :root {
       --bg: #030912;
-      --surface: rgba(8, 17, 30, 0.7);
-      --surface-2: rgba(12, 24, 42, 0.84);
+      --surface: rgba(8, 17, 30, 0.72);
+      --surface-2: rgba(12, 24, 42, 0.86);
       --border: rgba(148, 179, 209, 0.14);
       --border-hi: rgba(148, 198, 235, 0.3);
       --text: #f1f7fd;
@@ -147,7 +147,18 @@
       pointer-events: none;
       background:
         radial-gradient(ellipse 110% 80% at 50% 10%, transparent 32%, rgba(2, 6, 12, 0.72) 100%),
-        linear-gradient(180deg, rgba(3, 9, 18, 0.16) 0%, rgba(3, 9, 18, 0.54) 100%);
+        linear-gradient(180deg, rgba(3, 9, 18, 0.16) 0%, rgba(3, 9, 18, 0.56) 100%);
+    }
+
+    .top-fade {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 86px;
+      z-index: 35;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(3, 9, 18, 0.94) 0%, rgba(3, 9, 18, 0.62) 48%, rgba(3, 9, 18, 0) 100%);
     }
 
     #cursorCanvas {
@@ -183,11 +194,11 @@
       gap: 14px;
       padding: 8px 10px 8px 16px;
       border-radius: 999px;
-      background: rgba(6, 13, 24, 0.78);
+      background: rgba(6, 13, 24, 0.82);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(148, 198, 235, 0.14);
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.44);
+      border: 1px solid rgba(148, 198, 235, 0.15);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.48);
       margin-bottom: 18px;
     }
 
@@ -427,12 +438,12 @@
     }
 
     .hero {
-      max-width: 860px;
+      max-width: 780px;
       margin: 0 auto;
-      padding: 46px 0 34px;
+      padding: 46px 0 32px;
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
-      gap: 30px;
+      gap: 28px;
       align-items: center;
     }
 
@@ -458,8 +469,8 @@
     }
 
     .hero-mark {
-      width: 146px;
-      height: 146px;
+      width: 158px;
+      height: 158px;
       display: grid;
       place-items: center;
       flex-shrink: 0;
@@ -467,8 +478,8 @@
     }
 
     .hero-mark img {
-      width: 146px;
-      height: 146px;
+      width: 158px;
+      height: 158px;
       object-fit: cover;
       display: block;
       -webkit-mask-image: radial-gradient(circle closest-side, #000 44%, rgba(0, 0, 0, 0.48) 70%, transparent 94%);
@@ -483,7 +494,7 @@
     .hero h1 {
       margin: 0 0 10px;
       font-family: "Valorant", "Space Grotesk", sans-serif;
-      font-size: clamp(44px, 6vw, 66px);
+      font-size: clamp(44px, 6vw, 64px);
       letter-spacing: 0.06em;
       line-height: 1.02;
       color: #fff;
@@ -494,7 +505,7 @@
       margin: 0 0 22px;
       font-size: 16px;
       color: var(--muted);
-      max-width: 54ch;
+      max-width: 48ch;
       animation: heroEnter 0.52s var(--ease) 0.12s both;
     }
 
@@ -528,7 +539,7 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 13px 17px;
+      padding: 13px 18px;
       border-radius: 10px;
       background: rgba(255, 255, 255, 0.065);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -542,67 +553,132 @@
     }
 
     .cheat-btn:hover {
-      background: rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.12);
       border-color: rgba(255, 255, 255, 0.28);
       transform: translateY(-1.5px);
     }
 
-    .discord-btn {
+    .sub-link {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 13px 16px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      gap: 4px;
+      padding: 12px 10px;
       font: 600 13.5px/1 "Inter", sans-serif;
-      color: #cbd5e1;
-      transition: transform 0.16s var(--ease), border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
-    }
-
-    .discord-btn svg {
-      color: #9ba5ff;
+      color: var(--muted);
       transition: color 0.16s ease;
     }
 
-    .discord-btn:hover {
-      background: rgba(88, 101, 242, 0.18);
-      border-color: rgba(129, 140, 248, 0.45);
+    .sub-link:hover {
       color: #fff;
-      transform: translateY(-1.5px);
     }
 
-    .sub-btn {
-      display: inline-flex;
-      align-items: center;
-      padding: 13px 12px;
-      border-radius: 10px;
-      background: transparent;
-      border: 1px solid transparent;
-      font: 600 13.5px/1 "Inter", sans-serif;
-      color: var(--muted);
-      transition: color 0.16s ease, background 0.16s ease;
+    .showcase-wrap {
+      margin: 8px 0 42px;
     }
 
-    .sub-btn:hover {
-      color: #fff;
-      background: rgba(255, 255, 255, 0.05);
-    }
-
-    .screen {
-      margin: 6px 0 38px;
+    .showcase-frame {
       border-radius: 16px;
       overflow: hidden;
-      border: 1px solid rgba(148, 179, 209, 0.16);
-      background: var(--surface);
+      border: 1px solid rgba(148, 179, 209, 0.18);
+      background: rgba(6, 12, 22, 0.85);
+      backdrop-filter: blur(14px);
       box-shadow: 0 28px 70px rgba(0, 0, 0, 0.56);
     }
 
-    .screen img {
-      width: 100%;
+    .showcase-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid rgba(148, 179, 209, 0.1);
+      background: rgba(4, 10, 18, 0.72);
+    }
+
+    .win-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .win-dots i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.28);
       display: block;
-      max-height: 460px;
+    }
+
+    .showcase-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(148, 179, 209, 0.1);
+    }
+
+    .sc-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font: 600 12px/1 "Inter", sans-serif;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .sc-tab:hover {
+      color: #fff;
+    }
+
+    .sc-tab.active {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    .showcase-label {
+      font-size: 11.5px;
+      color: #6b849e;
+      font-weight: 500;
+      min-width: 72px;
+      text-align: right;
+    }
+
+    .showcase-stage {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      max-height: 490px;
+      width: 100%;
+      overflow: hidden;
+      background: #050a12;
+    }
+
+    .showcase-stage img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       object-fit: cover;
+      opacity: 0;
+      transform: scale(1.018);
+      transition: opacity 0.36s var(--ease), transform 0.5s var(--ease);
+    }
+
+    .showcase-stage img.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .showcase-stage::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 86px;
+      pointer-events: none;
+      background: linear-gradient(180deg, transparent 0%, rgba(5, 10, 18, 0.72) 100%);
     }
 
     .sec-head {
@@ -610,22 +686,31 @@
       align-items: baseline;
       justify-content: space-between;
       gap: 12px;
-      margin: 0 0 14px;
+      margin: 0 0 16px;
     }
 
     .sec-head h2 {
       margin: 0;
       font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 20px;
+      font-size: 21px;
       font-weight: 700;
       color: #fff;
+      letter-spacing: -0.01em;
     }
 
-    .highlights {
+    .bento {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(12, minmax(0, 1fr));
       gap: 14px;
       margin-bottom: 34px;
+    }
+
+    .span-7 {
+      grid-column: span 7;
+    }
+
+    .span-5 {
+      grid-column: span 5;
     }
 
     .reveal {
@@ -643,8 +728,12 @@
       background: var(--surface);
       backdrop-filter: blur(14px);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px 22px;
+      border-radius: 16px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
     }
 
     .box:hover {
@@ -652,10 +741,22 @@
       background: var(--surface-2);
     }
 
+    .box-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+      margin-bottom: 12px;
+    }
+
     .box h3 {
-      margin: 0 0 7px;
+      margin: 0 0 6px;
       font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 17px;
+      font-size: 17.5px;
       font-weight: 700;
       color: #fff;
     }
@@ -667,23 +768,84 @@
       line-height: 1.56;
     }
 
+    .bento-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(148, 179, 209, 0.1);
+      font-size: 12px;
+      color: #b8cde2;
+      font-weight: 500;
+    }
+
+    .meta-item {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .steps-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 38px;
+    }
+
+    .step-card {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .step-num {
+      display: inline-block;
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .step-card h3 {
+      margin: 0 0 4px;
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 15.5px;
+      color: #fff;
+    }
+
+    .step-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
     .community-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr 1.15fr;
       gap: 16px;
-      margin-bottom: 36px;
-      align-items: start;
+      margin-bottom: 44px;
+      align-items: stretch;
     }
 
     .panel {
       background: var(--surface);
       backdrop-filter: blur(14px);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 20px 22px;
       display: flex;
       flex-direction: column;
       min-width: 0;
+      height: 100%;
     }
 
     .panel-head {
@@ -725,14 +887,54 @@
       background: #4ade80;
     }
 
-    .lobby-list,
-    .lb-list {
+    .lobby-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 360px;
-      overflow-y: auto;
-      padding-right: 4px;
+      flex: 1;
+    }
+
+    .lobby-empty-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px;
+      border-radius: 12px;
+      background: rgba(5, 11, 20, 0.55);
+      border: 1px dashed rgba(148, 179, 209, 0.2);
+    }
+
+    .lobby-empty-box p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .quick-code-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .quick-code-inp {
+      flex: 1;
+      min-width: 0;
+      height: 38px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(4, 9, 16, 0.85);
+      color: #fff;
+      padding: 0 12px;
+      font: 600 13px "Space Grotesk", "Inter", sans-serif;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .quick-code-inp:focus {
+      border-color: var(--accent);
     }
 
     .lobby-row {
@@ -760,8 +962,9 @@
 
     .join-btn {
       border: 0;
-      border-radius: 8px;
-      padding: 8px 13px;
+      border-radius: 9px;
+      padding: 0 14px;
+      height: 38px;
       cursor: pointer;
       flex-shrink: 0;
       background: #38bdf8;
@@ -775,20 +978,78 @@
       transform: translateY(-1px);
     }
 
+    .lb-head {
+      display: grid;
+      grid-template-columns: 38px 1fr 78px 78px 62px;
+      padding: 0 12px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #6b849e;
+      border-bottom: 1px solid rgba(148, 179, 209, 0.1);
+      margin-bottom: 8px;
+    }
+
+    .lb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
     .lb-row {
       display: grid;
-      grid-template-columns: 38px 1fr 86px 82px 68px;
+      grid-template-columns: 38px 1fr 78px 78px 62px;
       align-items: center;
       padding: 9px 12px;
       border-radius: 10px;
-      background: var(--surface-2);
-      border: 1px solid rgba(148, 179, 209, 0.12);
+      background: rgba(12, 24, 42, 0.62);
+      border: 1px solid rgba(148, 179, 209, 0.09);
       font-size: 13px;
       font-variant-numeric: tabular-nums;
     }
 
     .faq-section {
-      margin-bottom: 44px;
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+      margin-bottom: 56px;
+    }
+
+    .faq-side {
+      position: sticky;
+      top: 88px;
+    }
+
+    .faq-side h2 {
+      margin: 0 0 10px;
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 24px;
+      line-height: 1.18;
+      color: #fff;
+    }
+
+    .faq-side p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .faq-discord-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #7dd3fc;
+      font-weight: 600;
+      font-size: 13.5px;
+      transition: color 0.16s ease, gap 0.18s var(--ease);
+    }
+
+    .faq-discord-link:hover {
+      color: #fff;
+      gap: 9px;
     }
 
     .faq-list {
@@ -822,7 +1083,7 @@
       gap: 14px;
       text-align: left;
       cursor: pointer;
-      font: 600 15px/1.4 "Space Grotesk", "Inter", sans-serif;
+      font: 600 14.5px/1.4 "Space Grotesk", "Inter", sans-serif;
     }
 
     .faq-q svg {
@@ -941,23 +1202,56 @@
 
     footer {
       border-top: 1px solid var(--border);
-      padding: 22px 0 38px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      font-size: 12.5px;
+      padding: 30px 0 42px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) 1fr 1fr;
+      gap: 28px;
+      font-size: 13px;
       color: var(--muted);
     }
 
-    .foot-links {
+    .foot-brand {
       display: flex;
-      flex-wrap: wrap;
-      gap: 18px;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 10px;
     }
 
-    .foot-links a:hover {
+    .foot-brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      -webkit-mask-image: radial-gradient(circle, #000 48%, transparent 94%);
+      mask-image: radial-gradient(circle, #000 48%, transparent 94%);
+    }
+
+    .foot-brand span {
+      font-family: "Valorant", "Space Grotesk", sans-serif;
+      font-size: 17px;
+      letter-spacing: 0.08em;
+      color: #fff;
+      padding-top: 2px;
+    }
+
+    .foot-col h4 {
+      margin: 0 0 10px;
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .foot-col-links {
+      display: grid;
+      gap: 7px;
+    }
+
+    .foot-col-links a {
+      color: var(--muted);
+      transition: color 0.16s ease;
+    }
+
+    .foot-col-links a:hover {
       color: #fff;
     }
 
@@ -1013,8 +1307,22 @@
       .nav-links {
         display: none;
       }
-      .community-grid {
+      .span-7,
+      .span-5 {
+        grid-column: span 12;
+      }
+      .community-grid,
+      .faq-section {
         grid-template-columns: minmax(0, 1fr);
+      }
+      .faq-side {
+        position: static;
+      }
+      .steps-strip {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      footer {
+        grid-template-columns: minmax(0, 1fr) 1fr;
       }
     }
 
@@ -1040,13 +1348,10 @@
         padding-top: 24px;
         gap: 16px;
       }
-      .hero-mark {
-        width: 112px;
-        height: 112px;
-      }
+      .hero-mark,
       .hero-mark img {
-        width: 112px;
-        height: 112px;
+        width: 118px;
+        height: 118px;
       }
       .hero p {
         font-size: 14.5px;
@@ -1059,15 +1364,20 @@
         width: 100%;
         justify-content: center;
       }
-      .highlights {
-        grid-template-columns: minmax(0, 1fr);
+      .showcase-label {
+        display: none;
       }
+      .lb-head,
       .lb-row {
-        grid-template-columns: 32px 1fr 70px 62px;
+        grid-template-columns: 32px 1fr 68px 62px;
         font-size: 12px;
       }
+      .lb-head > :last-child,
       .lb-row > :last-child {
         display: none;
+      }
+      footer {
+        grid-template-columns: minmax(0, 1fr);
       }
     }
   </style>
@@ -1076,6 +1386,7 @@
 <body>
   <canvas id="bgCanvas" aria-hidden="true"></canvas>
   <div class="bg-vignette" aria-hidden="true"></div>
+  <div class="top-fade" aria-hidden="true"></div>
   <canvas id="cursorCanvas" aria-hidden="true"></canvas>
 
   <div class="page">
@@ -1137,42 +1448,120 @@
               </svg>
               <span data-i18n="cheatBtn">Hilen yok mu?</span>
             </a>
-            <a class="discord-btn" id="heroDiscordBtn" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M19.3 5.6A16.6 16.6 0 0 0 15.2 4.3l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1A16.6 16.6 0 0 0 4.7 5.6C2.1 9.5 1.4 13.3 1.8 17a16.8 16.8 0 0 0 5 2.6l1.1-1.7c-.6-.2-1.2-.5-1.8-.9l.4-.3a11.9 11.9 0 0 0 11 0l.4.3c-.6.4-1.2.7-1.8.9l1.1 1.7a16.8 16.8 0 0 0 5-2.6c.5-4.3-.7-8.1-2.9-11.4ZM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
-              </svg>
-              <span data-i18n="discordBtn">Discord</span>
+            <a class="sub-link" id="releasesBtn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener">
+              <span data-i18n="releasesBtn">Tüm Sürümler</span>
+              <span aria-hidden="true">↗</span>
             </a>
-            <a class="sub-btn" id="releasesBtn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener" data-i18n="releasesBtn">Sürümler</a>
           </div>
         </div>
       </section>
 
-      <div class="screen reveal">
-        <img src="images/hero.jpg" alt="BlupBlup in-game preview">
-      </div>
+      <section class="showcase-wrap reveal" id="showcase">
+        <div class="showcase-frame">
+          <div class="showcase-bar">
+            <div class="win-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="showcase-tabs" role="tablist" aria-label="Preview">
+              <button class="sc-tab active" type="button" data-sc="0" data-i18n="scGame">Oyun İçi</button>
+              <button class="sc-tab" type="button" data-sc="1" data-i18n="scStudio">Stüdyo 3D</button>
+              <button class="sc-tab" type="button" data-sc="2" data-i18n="scSettings">Ayarlar</button>
+            </div>
+            <div class="showcase-label">blupblup.wtf</div>
+          </div>
+          <div class="showcase-stage">
+            <img class="active" data-sc-img="0" src="images/hero.jpg" alt="BlupBlup in-game preview">
+            <img data-sc-img="1" src="images/studio-3d.png" alt="BlupBlup 3D Studio preview">
+            <img data-sc-img="2" src="images/settings-range.png" alt="BlupBlup settings preview">
+          </div>
+        </div>
+      </section>
 
       <section id="features">
         <div class="sec-head">
           <h2 data-i18n="featHeading">Öne Çıkan Özellikler</h2>
         </div>
-        <div class="highlights">
-          <div class="box reveal">
-            <h3 data-i18n="f1Title">Tek Tıkla Lobi &amp; 1v1 HvH</h3>
-            <p data-i18n="f1Desc">Port açmadan veya sunucu kiralamadan oda koduyla (BLUP-XXXX) lobi aç ya da 1v1 HvH sırasına gir; kalabalık gruplar otomatik tek ortak arenada buluşur.</p>
+        <div class="bento">
+          <div class="box span-7 reveal">
+            <div>
+              <div class="box-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </div>
+              <h3 data-i18n="f1Title">Tek Tıkla Lobi &amp; 1v1 HvH</h3>
+              <p data-i18n="f1Desc">Port açmadan veya sunucu kiralamadan oda koduyla lobi aç ya da 1v1 HvH sırasına gir; kalabalık gruplar otomatik tek ortak arenada buluşur.</p>
+            </div>
+            <div class="bento-meta">
+              <span class="meta-item">BLUP-XXXX</span>
+              <span class="meta-item">1v1 HvH</span>
+              <span class="meta-item" data-i18n="mMax">16 Oyuncuya Kadar</span>
+            </div>
           </div>
-          <div class="box reveal">
-            <h3 data-i18n="f2Title">5v5 Bot Maçları &amp; Infinite DM</h3>
-            <p data-i18n="f2Desc">ESC menüsünden bot sayısı ve rank seviyesini seçip Spike moduna gir ya da 10 kişilik online Infinite Deathmatch lobisinde gerçek rakiplerle kapış.</p>
+
+          <div class="box span-5 reveal">
+            <div>
+              <div class="box-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                </svg>
+              </div>
+              <h3 data-i18n="f2Title">5v5 Bot Maçları &amp; Infinite DM</h3>
+              <p data-i18n="f2Desc">ESC menüsünden bot sayısı ve rank seviyesini seçip Spike moduna gir ya da 10 kişilik online Infinite Deathmatch lobisinde gerçek rakiplerle kapış.</p>
+            </div>
           </div>
-          <div class="box reveal">
-            <h3 data-i18n="f3Title">Gerçek Haritalarda Aim &amp; Peek</h3>
-            <p data-i18n="f3Desc">Ascent, Haven, Split ve 12 gerçek haritada nişan, clutch, retake ve spray kontrolünü özel senaryolarda geliştir.</p>
+
+          <div class="box span-5 reveal">
+            <div>
+              <div class="box-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+                </svg>
+              </div>
+              <h3 data-i18n="f3Title">Gerçek Haritalarda Aim &amp; Peek</h3>
+              <p data-i18n="f3Desc">Ascent, Haven, Split ve 12 gerçek haritada nişan, clutch, retake ve spray kontrolünü özel senaryolarda geliştir.</p>
+            </div>
           </div>
-          <div class="box reveal">
-            <h3 data-i18n="f4Title">Skinler, Sesli Sohbet &amp; Modüler Yapı</h3>
-            <p data-i18n="f4Desc">Orijinal kill banner efektleri, animasyonlu skinler, T tuşuyla Spray Wheel ve HvH modlarında harici DLL eklenti desteği tek istemcide gelir.</p>
+
+          <div class="box span-7 reveal">
+            <div>
+              <div class="box-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2L2 7l10 5 10-5-10-5Z" />
+                  <path d="m2 17 10 5 10-5" />
+                  <path d="m2 12 10 5 10-5" />
+                </svg>
+              </div>
+              <h3 data-i18n="f4Title">Skinler, Sesli Sohbet &amp; Modüler Yapı</h3>
+              <p data-i18n="f4Desc">Orijinal kill banner efektleri, animasyonlu skinler, T tuşuyla Spray Wheel ve HvH modlarında harici DLL eklenti desteği tek istemcide gelir.</p>
+            </div>
+            <div class="bento-meta">
+              <span class="meta-item">Kill Banner</span>
+              <span class="meta-item">Spray Wheel</span>
+              <span class="meta-item">DLL Plugin</span>
+            </div>
           </div>
+        </div>
+      </section>
+
+      <section class="steps-strip" id="steps">
+        <div class="step-card reveal">
+          <span class="step-num">01</span>
+          <h3 data-i18n="s1Title">İndir</h3>
+          <p data-i18n="s1Desc">BlupBlup-Setup.exe dosyasını tek tıkla indir ve başlat.</p>
+        </div>
+        <div class="step-card reveal">
+          <span class="step-num">02</span>
+          <h3 data-i18n="s2Title">Otomatik Kurulum</h3>
+          <p data-i18n="s2Desc">Gerekli dosyalar otomatik tamamlanır ve masaüstü kısayolun oluşturulur.</p>
+        </div>
+        <div class="step-card reveal">
+          <span class="step-num">03</span>
+          <h3 data-i18n="s3Title">Oyna veya Eklenti Yükle</h3>
+          <p data-i18n="s3Desc">Lobi kur, 1v1 HvH sırasına gir ya da dilersen DLL eklentini seç.</p>
         </div>
       </section>
 
@@ -1190,25 +1579,55 @@
             <h2 data-i18n="lbTitle">Küresel Sıralama</h2>
             <span class="status-inline"><span class="status-dot" id="apiDot"></span><span id="apiChip">...</span></span>
           </div>
+          <div class="lb-head">
+            <span>#</span>
+            <span data-i18n="colPlayer">Oyuncu</span>
+            <span data-i18n="colRank">Rank</span>
+            <span>ELO</span>
+            <span>K/D</span>
+          </div>
           <div class="lb-list" id="lbList"></div>
         </div>
       </section>
 
       <section class="faq-section reveal" id="faq">
-        <div class="sec-head">
+        <div class="faq-side">
           <h2 data-i18n="faqTitle">Sıkça Sorulan Sorular</h2>
+          <p data-i18n="faqLead">Kurulum, eşleştirme veya eklenti kullanımıyla ilgili takıldığın bir yer varsa topluluğa sorabilirsin.</p>
+          <a class="faq-discord-link" id="faqDiscordLink" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">
+            <span data-i18n="faqCta">Discord'a katıl</span>
+            <span aria-hidden="true">→</span>
+          </a>
         </div>
         <div class="faq-list" id="faqList"></div>
       </section>
     </main>
 
     <footer>
-      <span data-i18n="footerCopy">BlupBlup, açık kaynaklı openVaim (open-aim) projesinin bağımsız bir forkudur · Riot Games ile ilişkili değildir.</span>
-      <div class="foot-links">
-        <a href="privacy.html" data-i18n="footPrivacy">Gizlilik Politikası</a>
-        <a id="footDiscord" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">Discord</a>
-        <a id="footGitHub" href="https://github.com/papiniz/BlupBlup" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/unkwsr/open-aim" target="_blank" rel="noopener">openVaim</a>
+      <div>
+        <div class="foot-brand">
+          <img src="images/logo-smooth.png" alt="BlupBlup">
+          <span>BLUPBLUP</span>
+        </div>
+        <div data-i18n="footerCopy">Açık kaynaklı openVaim (open-aim) projesinin bağımsız bir forkudur · Riot Games ile ilişkili değildir.</div>
+      </div>
+      <div class="foot-col">
+        <h4 data-i18n="footNavTitle">Platform</h4>
+        <div class="foot-col-links">
+          <a href="#features" data-i18n="navFeatures">Özellikler</a>
+          <a href="#lobbies" data-i18n="navLobbies">Lobiler</a>
+          <a href="#leaderboard" data-i18n="navRank">Sıralama</a>
+          <a href="#faq" data-i18n="navFaq">SSS</a>
+        </div>
+      </div>
+      <div class="foot-col">
+        <h4 data-i18n="footLinksTitle">Bağlantılar</h4>
+        <div class="foot-col-links">
+          <a id="footDiscord" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">Discord</a>
+          <a id="footGitHub" href="https://github.com/papiniz/BlupBlup" target="_blank" rel="noopener">GitHub</a>
+          <a href="privacy.html" data-i18n="footPrivacy">Gizlilik Politikası</a>
+          <a href="https://github.com/unkwsr/open-aim" target="_blank" rel="noopener">openVaim</a>
+        </div>
       </div>
     </footer>
   </div>
@@ -1264,28 +1683,41 @@
           heroDesc: "Gerçek haritalarda aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, 1v1 HvH eşleştirme ve port açmadan kurabileceğin özel oyun lobileri.",
           dlBtn: "Windows için İndir",
           cheatBtn: "Hilen yok mu?",
-          discordBtn: "Discord Sunucusu",
           releasesBtn: "Tüm Sürümler",
+          scGame: "Oyun İçi",
+          scStudio: "Stüdyo 3D",
+          scSettings: "Ayarlar",
           featHeading: "Öne Çıkan Özellikler",
           f1Title: "Tek Tıkla Lobi & 1v1 HvH",
-          f1Desc: "Port açmadan veya sunucu kiralamadan oda koduyla (BLUP-XXXX) lobi aç ya da 1v1 HvH sırasına gir; kalabalık gruplar otomatik tek ortak arenada buluşur.",
+          f1Desc: "Port açmadan veya sunucu kiralamadan oda koduyla lobi aç ya da 1v1 HvH sırasına gir; kalabalık gruplar otomatik tek ortak arenada buluşur.",
+          mMax: "16 Oyuncuya Kadar",
           f2Title: "5v5 Bot Maçları & Infinite DM",
           f2Desc: "ESC menüsünden bot sayısı ve rank seviyesini seçip Spike moduna gir ya da 10 kişilik online Infinite Deathmatch lobisinde gerçek rakiplerle kapış.",
           f3Title: "Gerçek Haritalarda Aim & Peek",
           f3Desc: "Ascent, Haven, Split ve 12 gerçek haritada nişan, clutch, retake ve spray kontrolünü özel senaryolarda geliştir.",
           f4Title: "Skinler, Sesli Sohbet & Modüler Yapı",
           f4Desc: "Orijinal kill banner efektleri, animasyonlu skinler, T tuşuyla Spray Wheel ve HvH modlarında harici DLL eklenti desteği tek istemcide gelir.",
+          s1Title: "İndir",
+          s1Desc: "BlupBlup-Setup.exe dosyasını tek tıkla indir ve başlat.",
+          s2Title: "Otomatik Kurulum",
+          s2Desc: "Gerekli dosyalar otomatik tamamlanır ve masaüstü kısayolun oluşturulur.",
+          s3Title: "Oyna veya Eklenti Yükle",
+          s3Desc: "Lobi kur, 1v1 HvH sırasına gir ya da dilersen DLL eklentini seç.",
           lobbiesTitle: "Aktif Lobiler",
           refreshBtn: "Yenile",
-          lobbyEmpty: "Şu anda açık lobi yok. Oyun içindeki Lobiler sekmesinden tek tıkla kurabilirsin.",
+          lobbyEmpty: "Şu anda açık lobi yok. Oyun içinden tek tıkla yeni oda kurabilir ya da arkadaşının oda kodunu aşağıya girip katılabilirsin.",
           lobbyErr: "Lobiler yüklenemedi.",
           joinBtn: "Katıl",
           lbTitle: "Küresel Sıralama",
+          colPlayer: "Oyuncu",
+          colRank: "Rank",
           online: "Çevrimiçi",
           offline: "Çevrimdışı",
           unreachable: "Bağlantı Yok",
           lbEmpty: "Henüz sıralamaya giren oyuncu yok.",
           faqTitle: "Sıkça Sorulan Sorular",
+          faqLead: "Kurulum, eşleştirme veya eklenti kullanımıyla ilgili takıldığın bir yer varsa topluluğa sorabilirsin.",
+          faqCta: "Discord'a katıl",
           faqs: [
             {
               q: "Kurulum nasıl yapılır, SmartScreen uyarısı çıkarsa ne yapmalıyım?",
@@ -1293,7 +1725,7 @@
             },
             {
               q: "Arkadaşlarımla oynamak için port açmam veya server kiralamam gerekir mi?",
-              a: "Hayır. Oyun içindeki Lobiler sekmesinden tek tıkla BLUP-XXXX kodlu oda kurabilir, kodunu paylaşabilir veya 1v1 HvH eşleştirme kuyruğuna girebilirsin. Hiçbir ek sunucu ya da port ayarı gerekmez."
+              a: "Hayır. Oyun içindeki Lobiler sekmesinden tek tıkla BLUP-XXXX kodlu oda kurabilir, kodunu paylaşabilir veya 1v1 HvH eşleştirme kuyruğuna girebilirsin."
             },
             {
               q: "Hilen yok mu butonu nedir ve eklentiler hangi modlarda çalışır?",
@@ -1308,7 +1740,9 @@
               a: "Tek oyunculu antrenman ve bot maçları için hesap zorunlu değildir. Hesap açarsan kullanıcı adın, şifren ve küresel rank istatistiklerin şifrelenmiş olarak tutulur."
             }
           ],
-          footerCopy: "BlupBlup, açık kaynaklı openVaim (open-aim) projesinin bağımsız bir forkudur · Riot Games ile ilişkili değildir.",
+          footerCopy: "Açık kaynaklı openVaim (open-aim) projesinin bağımsız bir forkudur · Riot Games ile ilişkili değildir.",
+          footNavTitle: "Platform",
+          footLinksTitle: "Bağlantılar",
           footPrivacy: "Gizlilik Politikası",
           authTitle: "BlupBlup Hesabı",
           tabSignIn: "Giriş Yap",
@@ -1329,28 +1763,41 @@
           heroDesc: "Real-map aim and peek training, 5v5 Spike bot matches, 1v1 HvH matchmaking, and instant player lobbies with zero port forwarding.",
           dlBtn: "Download for Windows",
           cheatBtn: "Need a Cheat?",
-          discordBtn: "Discord Server",
           releasesBtn: "All Releases",
+          scGame: "In-Game",
+          scStudio: "Studio 3D",
+          scSettings: "Settings",
           featHeading: "Features",
           f1Title: "One-Click Lobbies & 1v1 HvH",
-          f1Desc: "Host instant lobbies by room code (BLUP-XXXX) with zero port forwarding, or queue for 1v1 HvH where concurrent players merge into one shared arena.",
+          f1Desc: "Host instant lobbies by room code with zero port forwarding, or queue for 1v1 HvH where concurrent players merge into one shared arena.",
+          mMax: "Up to 16 Players",
           f2Title: "5v5 Bot Matches & Infinite DM",
           f2Desc: "Pick bot count and rank inside ESC for instant Spike rounds, or warm up in the 10-player online Infinite Deathmatch arena.",
           f3Title: "Real-Map Aim & Peek",
           f3Desc: "Practice real angles across Ascent, Haven, Split, and 12 maps with clutch, retake, and spray scenarios.",
           f4Title: "Skins, Voice & Modular Plugins",
           f4Desc: "Original kill banners, animated skins, Spray Wheel on T, and optional DLL loading inside unlocked HvH matches.",
+          s1Title: "Download",
+          s1Desc: "Grab BlupBlup-Setup.exe in one click and run it.",
+          s2Title: "Automatic Setup",
+          s2Desc: "Required game files download automatically with a Desktop shortcut.",
+          s3Title: "Play or Load Plugins",
+          s3Desc: "Open a lobby, queue 1v1 HvH, or attach your own DLL plugin.",
           lobbiesTitle: "Active Lobbies",
           refreshBtn: "Refresh",
-          lobbyEmpty: "No open lobbies right now. Create one in 1 click from the Lobbies tab in-game.",
+          lobbyEmpty: "No open lobbies right now. Host one in-game with a single click or paste a friend's room code below.",
           lobbyErr: "Could not load lobbies.",
           joinBtn: "Join",
           lbTitle: "Global Leaderboard",
+          colPlayer: "Player",
+          colRank: "Rank",
           online: "Online",
           offline: "Offline",
           unreachable: "Unreachable",
           lbEmpty: "No ranked players recorded yet.",
           faqTitle: "Frequently Asked Questions",
+          faqLead: "Need help with setup, matchmaking, or plugins? Jump into the community server.",
+          faqCta: "Join Discord",
           faqs: [
             {
               q: "How do I install BlupBlup and handle Windows SmartScreen?",
@@ -1373,7 +1820,9 @@
               a: "Offline training and bot matches require no account. Registered credentials and rank stats are stored encrypted."
             }
           ],
-          footerCopy: "BlupBlup is an independent open-source fork of openVaim (open-aim) · Not affiliated with Riot Games.",
+          footerCopy: "Independent open-source fork of openVaim (open-aim) · Not affiliated with Riot Games.",
+          footNavTitle: "Platform",
+          footLinksTitle: "Links",
           footPrivacy: "Privacy Policy",
           authTitle: "BlupBlup Account",
           tabSignIn: "Sign In",
@@ -1394,28 +1843,41 @@
           heroDesc: "Aim- und Peek-Training auf echten Maps, 5v5-Spike-Botmatches, 1v1-HvH-Matchmaking und sofortige Lobbys ohne Portweiterleitung.",
           dlBtn: "Für Windows laden",
           cheatBtn: "Kein Cheat?",
-          discordBtn: "Discord-Server",
           releasesBtn: "Alle Versionen",
+          scGame: "Im Spiel",
+          scStudio: "Studio 3D",
+          scSettings: "Einstellungen",
           featHeading: "Funktionen",
           f1Title: "1-Klick-Lobby & 1v1 HvH",
-          f1Desc: "Erstelle Lobbys per Raumcode (BLUP-XXXX) ohne Port-Forwarding oder starte 1v1 HvH; größere Gruppen landen automatisch in einer gemeinsamen Arena.",
+          f1Desc: "Erstelle Lobbys per Raumcode ohne Port-Forwarding oder starte 1v1 HvH; größere Gruppen landen automatisch in einer gemeinsamen Arena.",
+          mMax: "Bis zu 16 Spieler",
           f2Title: "5v5-Bots & Infinite DM",
           f2Desc: "Wähle Bot-Anzahl und Rang direkt im ESC-Menü für Spike-Runden oder wärme dich im 10-Spieler Infinite Deathmatch auf.",
           f3Title: "Aim & Peek auf echten Maps",
           f3Desc: "Trainiere echte Winkel auf Ascent, Haven, Split und 12 Maps mit Clutch-, Retake- und Spray-Szenarien.",
           f4Title: "Skins, Voice & Modulare Plugins",
           f4Desc: "Originale Kill-Banner, animierte Skins, Spray-Rad auf T und optionale DLL-Unterstützung in HvH-Matches.",
+          s1Title: "Herunterladen",
+          s1Desc: "Lade BlupBlup-Setup.exe mit einem Klick herunter.",
+          s2Title: "Auto-Setup",
+          s2Desc: "Spieldaten werden automatisch geladen und eine Verknüpfung erstellt.",
+          s3Title: "Spielen oder Plugin laden",
+          s3Desc: "Öffne eine Lobby, starte 1v1 HvH oder lade deine DLL.",
           lobbiesTitle: "Aktive Lobbys",
           refreshBtn: "Aktualisieren",
-          lobbyEmpty: "Derzeit keine offenen Lobbys. Erstelle im Spiel mit einem Klick eine neue Lobby.",
+          lobbyEmpty: "Derzeit keine offenen Lobbys. Erstelle im Spiel eine neue Lobby oder gib unten einen Raumcode ein.",
           lobbyErr: "Lobbys konnten nicht geladen werden.",
           joinBtn: "Beitreten",
           lbTitle: "Globale Rangliste",
+          colPlayer: "Spieler",
+          colRank: "Rang",
           online: "Online",
           offline: "Offline",
           unreachable: "Nicht erreichbar",
           lbEmpty: "Noch keine Ranglistenspieler vorhanden.",
           faqTitle: "Häufig gestellte Fragen",
+          faqLead: "Fragen zu Setup, Matchmaking oder Plugins? Frag einfach auf unserem Discord.",
+          faqCta: "Discord beitreten",
           faqs: [
             {
               q: "Wie installiere ich BlupBlup und was tun bei SmartScreen?",
@@ -1423,7 +1885,7 @@
             },
             {
               q: "Muss ich Ports freigeben, um mit Freunden zu spielen?",
-              a: "Nein. Du kannst im Spiel direkt eine BLUP-XXXX Lobby öffnen, den Code teilen oder die 1v1-HvH-Warteschlange ohne Server oder Portweiterleitung nutzen."
+              a: "Nein. Du kannst im Spiel direkt eine BLUP-XXXX Lobby öffnen, den Code teilen oder die 1v1-HvH-Warteschlange ohne Server nutzen."
             },
             {
               q: "Wofür ist der Button 'Kein Cheat?' gedacht?",
@@ -1438,7 +1900,9 @@
               a: "Für Einzelspieler und Bot-Matches wird kein Konto benötigt. Registrierte Konten und Rangdaten werden verschlüsselt gespeichert."
             }
           ],
-          footerCopy: "BlupBlup ist ein unabhängiger Open-Source-Fork von openVaim (open-aim) · Nicht verbunden mit Riot Games.",
+          footerCopy: "Unabhängiger Open-Source-Fork von openVaim (open-aim) · Nicht verbunden mit Riot Games.",
+          footNavTitle: "Plattform",
+          footLinksTitle: "Links",
           footPrivacy: "Datenschutz",
           authTitle: "BlupBlup-Konto",
           tabSignIn: "Anmelden",
@@ -1459,28 +1923,41 @@
           heroDesc: "Тренировка аима и пиков на реальных картах, матчи 5v5 со Spike против ботов, подбор 1v1 HvH и приватные лобби без проброса портов.",
           dlBtn: "Скачать для Windows",
           cheatBtn: "Нет чита?",
-          discordBtn: "Сервер Discord",
           releasesBtn: "Все релизы",
+          scGame: "В игре",
+          scStudio: "Студия 3D",
+          scSettings: "Настройки",
           featHeading: "Возможности",
           f1Title: "Лобби в 1 клик и 1v1 HvH",
-          f1Desc: "Создавайте комнаты по коду (BLUP-XXXX) без настройки портов или вставайте в очередь 1v1 HvH — при большом онлайне игроки объединяются в одну общую арену.",
+          f1Desc: "Создавайте комнаты по коду без настройки портов или вставайте в очередь 1v1 HvH — при большом онлайне игроки объединяются в одну общую арену.",
+          mMax: "До 16 игроков",
           f2Title: "5v5 с ботами и Infinite DM",
           f2Desc: "Выбирайте количество и ранг ботов прямо в меню ESC для игры со Spike или заходите в онлайн Infinite Deathmatch на 10 игроков.",
           f3Title: "Аим и пики на 12 картах",
           f3Desc: "Отрабатывайте углы, клатчи, ретейки и контроль спрея на Ascent, Haven, Split и других картах.",
           f4Title: "Скины, голос и DLL-модули",
           f4Desc: "Оригинальные kill-баннеры, анимированные скины, колесо граффити на T и поддержка сторонних DLL в режимах HvH.",
+          s1Title: "Скачай",
+          s1Desc: "Загрузи BlupBlup-Setup.exe в один клик и запусти.",
+          s2Title: "Автоустановка",
+          s2Desc: "Файлы игры докачаются автоматически, появится ярлык на рабочем столе.",
+          s3Title: "Играй или грузи DLL",
+          s3Desc: "Создай лобби, зайди в 1v1 HvH или подключи свой плагин.",
           lobbiesTitle: "Активные лобби",
           refreshBtn: "Обновить",
-          lobbyEmpty: "Сейчас нет открытых лобби. Создайте комнату в один клик прямо в игре.",
+          lobbyEmpty: "Сейчас нет открытых лобби. Создайте комнату в игре или введите код друга ниже.",
           lobbyErr: "Не удалось загрузить лобби.",
           joinBtn: "Войти",
           lbTitle: "Глобальный рейтинг",
+          colPlayer: "Игрок",
+          colRank: "Ранг",
           online: "В сети",
           offline: "Оффлайн",
           unreachable: "Нет связи",
           lbEmpty: "В рейтинге пока нет игроков.",
           faqTitle: "Часто задаваемые вопросы",
+          faqLead: "Нужна помощь с установкой или плагинами? Загляните в наш Discord.",
+          faqCta: "Открыть Discord",
           faqs: [
             {
               q: "Как установить игру и что делать при окне Windows SmartScreen?",
@@ -1488,7 +1965,7 @@
             },
             {
               q: "Нужно ли открывать порты или арендовать сервер для игры с друзьями?",
-              a: "Нет. Создайте лобби в 1 клик во вкладке лобби, передайте код BLUP-XXXX другу или запустите поиск 1v1 HvH — всё работает через ретранслятор автоматически."
+              a: "Нет. Создайте лобби в 1 клик во вкладке лобби, передайте код BLUP-XXXX другу или запустите поиск 1v1 HvH."
             },
             {
               q: "Для чего нужна кнопка «Нет чита?» и где работают DLL?",
@@ -1503,7 +1980,9 @@
               a: "Для одиночных тренировок и матчей с ботами аккаунт не нужен. При регистрации данные и статистика хранятся в зашифрованном виде."
             }
           ],
-          footerCopy: "BlupBlup — независимый форк проекта openVaim (open-aim) с открытым исходным кодом · Не связан с Riot Games.",
+          footerCopy: "Независимый форк проекта openVaim (open-aim) с открытым исходным кодом · Не связан с Riot Games.",
+          footNavTitle: "Платформа",
+          footLinksTitle: "Ссылки",
           footPrivacy: "Политика конфиденциальности",
           authTitle: "Аккаунт BlupBlup",
           tabSignIn: "Вход",
@@ -1530,6 +2009,14 @@
       let user = null;
       try { user = JSON.parse(localStorage.getItem("blup-site-user") || "null"); } catch { }
       let authMode = "login";
+
+      document.querySelectorAll(".sc-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const idx = tab.dataset.sc;
+          document.querySelectorAll(".sc-tab").forEach((b) => b.classList.toggle("active", b === tab));
+          document.querySelectorAll("[data-sc-img]").forEach((img) => img.classList.toggle("active", img.dataset.scImg === idx));
+        });
+      });
 
       let langSwitchTimer = 0;
       let langCleanupTimer = 0;
@@ -1561,11 +2048,11 @@
           fadeTargets.forEach((el) => el.classList.remove("lang-fade-out"));
           document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
           const bounceTargets = document.querySelectorAll(
-            ".nav-links a, #authNavBtn, .hero-mark, .hero-copy h1, .hero-copy p, .actions > a, .screen, .sec-head, .box, #lobbies, #leaderboard, .faq-item, footer"
+            ".nav-links a, #authNavBtn, .hero-mark, .hero-copy h1, .hero-copy p, .actions > a, .showcase-frame, .sec-head, .box, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
           );
           bounceTargets.forEach((el, idx) => {
             el.classList.remove("lang-bounce-in");
-            el.style.setProperty("--ld", `${Math.min(idx * 38, 680)}ms`);
+            el.style.setProperty("--ld", `${Math.min(idx * 34, 680)}ms`);
             void el.offsetWidth;
             el.classList.add("lang-bounce-in");
           });
@@ -1691,7 +2178,7 @@
           const data = await res.json();
           if (typeof data?.discord === "string" && /^https:\/\//i.test(data.discord)) {
             $("navDiscordBtn").href = data.discord;
-            $("heroDiscordBtn").href = data.discord;
+            $("faqDiscordLink").href = data.discord;
             $("footDiscord").href = data.discord;
           }
           if (typeof data?.download === "string" && /^https:\/\//i.test(data.download)) {
@@ -1790,13 +2277,35 @@
           const rooms = data?.rooms || [];
           box.replaceChildren();
           if (!rooms.length) {
-            const empty = document.createElement("div");
-            empty.style.cssText = "color:var(--muted);font-size:13.5px;padding:8px 0";
-            empty.textContent = t.lobbyEmpty;
-            box.append(empty);
+            const emptyBox = document.createElement("div");
+            emptyBox.className = "lobby-empty-box";
+            const msg = document.createElement("p");
+            msg.textContent = t.lobbyEmpty;
+            const form = document.createElement("form");
+            form.className = "quick-code-form";
+            const inp = document.createElement("input");
+            inp.className = "quick-code-inp";
+            inp.type = "text";
+            inp.maxLength = 9;
+            inp.placeholder = "BLUP-XXXX";
+            const go = document.createElement("button");
+            go.className = "join-btn";
+            go.type = "submit";
+            go.textContent = t.joinBtn;
+            form.append(inp, go);
+            form.addEventListener("submit", (e) => {
+              e.preventDefault();
+              let code = inp.value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+              if (code.length === 4) code = `BLUP-${code}`;
+              if (!/^BLUP-[A-Z0-9]{4}$/.test(code)) { inp.focus(); return; }
+              navigator.clipboard?.writeText?.(code).catch(() => { });
+              window.location.href = `blupblup://join/${code}`;
+            });
+            emptyBox.append(msg, form);
+            box.append(emptyBox);
             return;
           }
-          for (const r of rooms) {
+          for (const r of rooms.slice(0, 5)) {
             const row = document.createElement("div");
             row.className = "lobby-row";
             const info = document.createElement("div");
@@ -1846,21 +2355,22 @@
             list.append(p);
             return;
           }
-          for (const [i, pl] of rows.slice(0, 8).entries()) {
+          const rankColors = ["#f5d061", "#cbd5e1", "#d69a6c"];
+          for (const [i, pl] of rows.slice(0, 6).entries()) {
             const row = document.createElement("div");
             row.className = "lb-row";
             const rk = document.createElement("b");
             rk.textContent = `#${i + 1}`;
-            rk.style.color = i < 3 ? "#fde047" : "#94a3b8";
+            rk.style.color = rankColors[i] || "#7a90a8";
             const nm = document.createElement("b");
             nm.textContent = pl.username || "Player";
             const tier = document.createElement("span");
             tier.textContent = pl.tier_name || "Gold";
             tier.style.color = "#7dd3fc";
             const elo = document.createElement("span");
-            elo.textContent = `${pl.elo || 1000} ELO`;
+            elo.textContent = `${pl.elo || 1000}`;
             const kd = document.createElement("span");
-            kd.textContent = `${pl.deaths ? (Number(pl.kills || 0) / Number(pl.deaths)).toFixed(2) : (pl.kills || 0)} K/D`;
+            kd.textContent = `${pl.deaths ? (Number(pl.kills || 0) / Number(pl.deaths)).toFixed(2) : (pl.kills || 0)}`;
             row.append(rk, nm, tier, elo, kd);
             list.append(row);
           }
