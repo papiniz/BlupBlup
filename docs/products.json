@@ -2,8 +2,14 @@
   "currency": "USD",
   "paymentMethods": [
     "LTC",
+    "Card to LTC (On-Ramp)",
     "Gift Card (Discord)"
   ],
+  "payment": {
+    "ltcAddress": "",
+    "onrampMode": "both",
+    "customCheckoutUrl": ""
+  },
   "updatedAt": "2026-12-29T14:17:01.306Z",
   "products": []
 }

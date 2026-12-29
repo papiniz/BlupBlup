@@ -35,7 +35,8 @@ function ensureDirs() {
   if (!fs.existsSync(CATALOG_PATH)) {
     const initial = {
       currency: "USD",
-      paymentMethods: ["LTC", "Gift Card (Discord)"],
+      paymentMethods: ["LTC", "Card to LTC (On-Ramp)", "Gift Card (Discord)"],
+      payment: { ltcAddress: "", onrampMode: "both", customCheckoutUrl: "" },
       updatedAt: new Date().toISOString(),
       products: []
     };
@@ -117,13 +118,31 @@ function normalizeProduct(raw, index) {
   };
 }
 
+function sanitizeHttpsUrl(raw) {
+  const s = String(raw || "").trim().slice(0, 512);
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" ? u.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
 function normalizeCatalog(raw) {
   const currency = ["USD", "EUR", "TRY"].includes(raw?.currency) ? raw.currency : "USD";
   const camp = raw?.campaign || {};
+  const pay = raw?.payment || {};
+  const onrampMode = ["both", "guardarian", "changenow", "off"].includes(pay.onrampMode) ? pay.onrampMode : "both";
   const products = (Array.isArray(raw?.products) ? raw.products : []).map(normalizeProduct);
   return {
     currency,
-    paymentMethods: ["LTC", "Gift Card (Discord)"],
+    paymentMethods: ["LTC", "Card to LTC (On-Ramp)", "Gift Card (Discord)"],
+    payment: {
+      ltcAddress: String(pay.ltcAddress || "").trim().replace(/\s+/g, "").slice(0, 120),
+      onrampMode,
+      customCheckoutUrl: sanitizeHttpsUrl(pay.customCheckoutUrl)
+    },
     campaign: {
       active: Boolean(camp.active),
       title: String(camp.title || "").trim().slice(0, 80),

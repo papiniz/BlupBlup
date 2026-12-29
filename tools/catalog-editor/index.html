@@ -374,7 +374,7 @@
       </select>
       <a class="btn" href="/site/" target="_blank" rel="noopener">Yerel Önizleme</a>
       <a class="btn" href="https://blupblup.wtf/#products" target="_blank" rel="noopener">Canlı Site</a>
-      <button class="btn" id="campToggleBtn" type="button">Mağaza Kampanyası</button>
+      <button class="btn" id="campToggleBtn" type="button">Kampanya &amp; Ödeme</button>
       <button class="btn" id="newProdBtn" type="button">+ Yeni Ürün</button>
       <button class="btn" id="saveLocalBtn" type="button" title="Yalnızca yerel dosyaya kaydeder">Yerel Kaydet</button>
       <button class="btn btn-primary" id="saveBtn" type="button">Kaydet &amp; Yayınla</button>
@@ -422,7 +422,8 @@
 
       let catalog = {
         currency: "USD",
-        paymentMethods: ["LTC", "Gift Card (Discord)"],
+        paymentMethods: ["LTC", "Card to LTC (On-Ramp)", "Gift Card (Discord)"],
+        payment: { ltcAddress: "", onrampMode: "both", customCheckoutUrl: "" },
         campaign: { active: false, title: "", code: "", percent: 0, endsAt: "" },
         products: []
       };
@@ -618,7 +619,9 @@
 
       function renderCampaignEditor(pane) {
         if (!catalog.campaign) catalog.campaign = { active: false, title: "", code: "", percent: 0, endsAt: "" };
+        if (!catalog.payment) catalog.payment = { ltcAddress: "", onrampMode: "both", customCheckoutUrl: "" };
         const camp = catalog.campaign;
+        const pay = catalog.payment;
 
         const form = document.createElement("div");
         form.className = "form-grid";
@@ -667,7 +670,49 @@
 
         r2.append(makeField("Genel İndirim Oranı (%)", pInp), makeField("Bitiş Tarihi / Saati (Opsiyonel)", eInp));
         card.append(togLbl, r1, r2);
-        form.append(card);
+
+        const payCard = document.createElement("div");
+        payCard.className = "card";
+        payCard.innerHTML = `<div class="card-head"><h2>Anonim Kripto &amp; Kart &rarr; LTC Ayarları</h2></div>`;
+
+        const ltcInp = makeInput(pay.ltcAddress, (v) => { pay.ltcAddress = v.trim(); }, "Örn: ltc1q... veya L...");
+        ltcInp.style.fontFamily = "'JetBrains Mono', monospace";
+
+        const onrampSel = document.createElement("select");
+        onrampSel.className = "inp";
+        for (const [val, txt] of [
+          ["both", "Guardarian + ChangeNOW (Kayıt/API Key Gerekmez)"],
+          ["guardarian", "Yalnızca Guardarian"],
+          ["changenow", "Yalnızca ChangeNOW"],
+          ["off", "Kapalı (Sadece Direkt LTC & Discord)"]
+        ]) {
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = txt;
+          opt.selected = (pay.onrampMode || "both") === val;
+          onrampSel.append(opt);
+        }
+        onrampSel.addEventListener("change", () => {
+          pay.onrampMode = onrampSel.value;
+          markDirty();
+          renderPreview();
+        });
+
+        const customUrlInp = makeInput(pay.customCheckoutUrl, (v) => { pay.customCheckoutUrl = v.trim(); }, "Opsiyonel: https://btcpay... veya partner on-ramp linki");
+
+        const pGrid = document.createElement("div");
+        pGrid.className = "row-2";
+        pGrid.append(
+          makeField("Kart -> LTC On-Ramp Seçeneği", onrampSel),
+          makeField("Özel Checkout / BTCPay Linki (Opsiyonel)", customUrlInp)
+        );
+
+        const hint = document.createElement("div");
+        hint.style.cssText = "font-size:12.5px;color:var(--muted);line-height:1.55";
+        hint.textContent = "Not: Guardarian ve ChangeNOW satıcı kaydı/API key olmadan çalışır; müşteri yukarıdaki LTC adresini kopyalayıp kartla kendi LTC gönderir (min ~$15–20). MoonPay/Transak/Mercuryo widget linkleri ise satıcı API anahtarı ve imza gerektirir.";
+
+        payCard.append(makeField("Litecoin (LTC) Cüzdan Adresin", ltcInp), pGrid, hint);
+        form.append(card, payCard);
         pane.append(form);
       }
 

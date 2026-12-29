@@ -1399,6 +1399,141 @@
       color: #fff;
     }
 
+    .buy-ref {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      margin-bottom: 12px;
+      font-size: 12.5px;
+      color: #cde8ff;
+    }
+
+    .buy-ref code {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 600;
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .buy-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .buy-tab {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font: 600 12px/1.2 "Plus Jakarta Sans", "Inter", sans-serif;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .buy-tab:hover {
+      color: #fff;
+      border-color: rgba(148, 198, 235, 0.34);
+    }
+
+    .buy-tab.on {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #fff;
+    }
+
+    .buy-panel {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .buy-addr-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(4, 9, 17, 0.9);
+      border: 1px solid var(--border);
+    }
+
+    .buy-addr-text {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      color: #e2f2ff;
+      word-break: break-all;
+      line-height: 1.4;
+    }
+
+    .buy-copy-btn {
+      flex-shrink: 0;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: rgba(56, 189, 248, 0.14);
+      color: #e0f4ff;
+      border-radius: 8px;
+      height: 30px;
+      padding: 0 11px;
+      font: 600 11.5px/1 "Plus Jakarta Sans", "Inter", sans-serif;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+
+    .buy-copy-btn:hover {
+      background: rgba(56, 189, 248, 0.24);
+    }
+
+    .buy-copy-btn:active {
+      transform: scale(0.96);
+    }
+
+    .buy-steps {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 5px;
+      font-size: 12.5px;
+      color: #c5d6e6;
+      line-height: 1.48;
+    }
+
+    .buy-onramp-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .buy-onramp-btn {
+      flex: 1;
+      min-width: 135px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 198, 235, 0.26);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+      color: #fff;
+      font: 600 12.5px/1 "Plus Jakarta Sans", "Inter", sans-serif;
+      transition: border-color 0.16s ease, transform 0.16s var(--ease);
+    }
+
+    .buy-onramp-btn:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      transform: translateY(-1px);
+    }
+
     .steps-strip {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2220,7 +2355,16 @@
         </div>
         <div class="buy-summary-price" id="buyProdPrice">-</div>
       </div>
-      <p class="buy-note" data-i18n="buyPayNote">Ödeme yalnızca Litecoin (LTC) veya resmi Discord sunucusu üzerinden Gift Card ile alınır.</p>
+      <div class="buy-ref">
+        <span data-i18n="buyRefLabel">Sipariş Kodu</span>
+        <code id="buyRefCode">BLUP-0000</code>
+      </div>
+      <div class="buy-tabs" id="buyTabs">
+        <button class="buy-tab on" data-buy-tab="onramp" type="button" data-i18n="buyTabOnramp">Kart ile LTC</button>
+        <button class="buy-tab" data-buy-tab="ltc" type="button" data-i18n="buyTabLtc">Direkt LTC</button>
+        <button class="buy-tab" data-buy-tab="gift" type="button" data-i18n="buyTabGift">Gift Card</button>
+      </div>
+      <div class="buy-panel" id="buyMethodBody"></div>
       <p class="buy-note" data-i18n="buyPolicyNote">Satın alarak programın paylaşılmaması/cracklenmemesi şartlarını, Auth güvenliği için HWID ve IP adresinin yalnızca hash olarak saklanmasını ve 2 günlük çalışma güvencesi iade koşullarını kabul etmiş olursun.</p>
       <div class="buy-links">
         <a href="terms.html" data-i18n="footTerms">Şartlar &amp; İade</a>
@@ -2305,9 +2449,24 @@
           prodStatusOffline: "Bakımda",
           prodStatusSoon: "Yakında",
           buyModalTitle: "Sipariş Özeti",
+          buyRefLabel: "Sipariş Kodu",
+          buyTabOnramp: "Kart ile LTC",
+          buyTabLtc: "Direkt LTC",
+          buyTabGift: "Gift Card",
+          buyCopy: "Kopyala",
+          buyCopied: "Kopyalandı",
+          buyLtcNotSet: "LTC cüzdan adresi henüz tanımlanmadı — güncel adresi Discord ticket üzerinden alabilirsin.",
+          buyOnrampSteps: [
+            "Yukarıdaki LTC cüzdan adresini tek tıkla kopyala.",
+            "Aşağıdaki ödeme sağlayıcılarından birinde kartla Litecoin (LTC) alıp alıcı adrese kopyaladığın adresi yapıştır (min ~$15–20).",
+            "Ödeme tamamlanınca sipariş kodun ve TXID bilginle Discord ticket aç."
+          ],
+          buyDirectLtcNote: "Seçili tutar karşılığı Litecoin (LTC) gönderimini yukarıdaki adrese yap, ardından sipariş kodun ve TXID ile Discord üzerinden teslim al.",
+          buyGiftNote: "Kripto veya kart on-ramp yerine Discord Nitro / Gift Card veya E-Pin ile ödeme yapmak için aşağıdan Discord sunucumuza geçip sipariş kodunu ilet.",
+          buyOpenCustom: "Ödeme Sayfasını Aç",
           buyPayNote: "Ödeme yalnızca Litecoin (LTC) veya resmi Discord sunucusu üzerinden Gift Card ile alınır.",
           buyPolicyNote: "Satın alarak programın paylaşılmaması/cracklenmemesi şartlarını, Auth güvenliği için HWID ve IP adresinin yalnızca hash olarak saklanmasını ve 2 günlük çalışma güvencesi iade koşullarını kabul etmiş olursun.",
-          buyGoDiscord: "Discord Üzerinden Satın Al",
+          buyGoDiscord: "Discord Üzerinden Teslim Al",
           footTerms: "Şartlar & İade",
           s1Title: "İndir",
           s1Desc: "BlupBlup-Setup.exe dosyasını tek tıkla indir ve başlat.",
@@ -2397,6 +2556,21 @@
           prodStatusOffline: "Offline",
           prodStatusSoon: "Coming Soon",
           buyModalTitle: "Order Summary",
+          buyRefLabel: "Order Code",
+          buyTabOnramp: "Card to LTC",
+          buyTabLtc: "Direct LTC",
+          buyTabGift: "Gift Card",
+          buyCopy: "Copy",
+          buyCopied: "Copied",
+          buyLtcNotSet: "LTC wallet address is not configured yet — request the current wallet in a Discord ticket.",
+          buyOnrampSteps: [
+            "Copy the Litecoin (LTC) receiving address above in one click.",
+            "Open Guardarian or ChangeNOW below, buy LTC by card and paste the copied address as recipient (min ~$15–20).",
+            "Open a Discord ticket with your Order Code and TXID to receive delivery."
+          ],
+          buyDirectLtcNote: "Send the equivalent Litecoin (LTC) amount to the address above, then share your Order Code and TXID on Discord.",
+          buyGiftNote: "Prefer paying with a Discord Gift Card instead of crypto? Join Discord below and share your Order Code in a ticket.",
+          buyOpenCustom: "Open Checkout",
           buyPayNote: "Payments are currently accepted via Litecoin (LTC) or Gift Card through our official Discord server.",
           buyPolicyNote: "By purchasing, you agree not to redistribute or attempt to crack the software, acknowledge hashed HWID & IP checks for Auth bans, and agree to the 2-day non-working refund policy.",
           buyGoDiscord: "Complete on Discord",
@@ -2489,6 +2663,21 @@
           prodStatusOffline: "Offline",
           prodStatusSoon: "Bald",
           buyModalTitle: "Bestellübersicht",
+          buyRefLabel: "Bestellcode",
+          buyTabOnramp: "Karte zu LTC",
+          buyTabLtc: "Direkt LTC",
+          buyTabGift: "Gift Card",
+          buyCopy: "Kopieren",
+          buyCopied: "Kopiert",
+          buyLtcNotSet: "Keine LTC-Adresse hinterlegt — frage die aktuelle Wallet-Adresse im Discord-Ticket an.",
+          buyOnrampSteps: [
+            "Kopiere oben die Litecoin-(LTC)-Adresse mit einem Klick.",
+            "Kaufe über einen Anbieter unten LTC per Karte und füge die Adresse als Empfänger ein (ab ca. 15–20 $).",
+            "Öffne danach ein Discord-Ticket mit deinem Bestellcode und der TXID."
+          ],
+          buyDirectLtcNote: "Sende den entsprechenden Betrag in Litecoin (LTC) an die Adresse oben und melde Code + TXID im Discord.",
+          buyGiftNote: "Für Zahlung per Discord Gift Card trete unserem Discord unten bei und sende deinen Bestellcode im Ticket.",
+          buyOpenCustom: "Checkout öffnen",
           buyPayNote: "Zahlungen sind aktuell nur per Litecoin (LTC) oder Gift Card über unseren offiziellen Discord möglich.",
           buyPolicyNote: "Mit dem Kauf akzeptierst du das Verbot von Weitergabe/Cracking, gehashte HWID- & IP-Prüfungen für Auth-Banns sowie die 2-Tage-Rückgaberichtlinie bei Funktionsunfähigkeit.",
           buyGoDiscord: "Über Discord kaufen",
@@ -2581,6 +2770,21 @@
           prodStatusOffline: "Оффлайн",
           prodStatusSoon: "Скоро",
           buyModalTitle: "Детали заказа",
+          buyRefLabel: "Код заказа",
+          buyTabOnramp: "Карта -> LTC",
+          buyTabLtc: "Прямой LTC",
+          buyTabGift: "Gift Card",
+          buyCopy: "Копировать",
+          buyCopied: "Скопировано",
+          buyLtcNotSet: "LTC-кошелёк пока не указан — запросите актуальный адрес в тикете Discord.",
+          buyOnrampSteps: [
+            "Скопируйте указанный выше адрес Litecoin (LTC) в один клик.",
+            "Откройте Guardarian или ChangeNOW ниже, оплатите LTC картой и вставьте скопированный адрес получателя (от ~$15–20).",
+            "Откройте тикет в Discord, указав код заказа и TXID."
+          ],
+          buyDirectLtcNote: "Отправьте сумму в Litecoin (LTC) на адрес выше и передайте код заказа с TXID в Discord.",
+          buyGiftNote: "Для оплаты подарочной картой Discord перейдите в наш сервер ниже и укажите код заказа.",
+          buyOpenCustom: "Открыть оплату",
           buyPayNote: "Оплата принимается только в Litecoin (LTC) или подарочной картой (Gift Card) в нашем Discord.",
           buyPolicyNote: "Покупая, вы соглашаетесь не распространять и не взламывать ПО, принимаете хэширование HWID и IP для Auth-банов и правила возврата в первые 2 дня при неработоспособности.",
           buyGoDiscord: "Перейти в Discord",
@@ -2820,6 +3024,7 @@
         syncAuthBtn();
         renderFaq();
         renderProducts();
+        if (!$("buyModal").hidden) renderBuyMethodBody();
       }
 
       async function syncLinksFromRepo() {
@@ -2924,11 +3129,129 @@
         ].filter((x) => Number.isFinite(x.val) && x.val > 0);
       }
 
+      let activeBuyTab = "onramp";
+
+      function safeHttpsUrl(raw) {
+        if (!raw) return "";
+        try {
+          const u = new URL(String(raw).trim());
+          return u.protocol === "https:" ? u.toString() : "";
+        } catch {
+          return "";
+        }
+      }
+
+      function makeLtcAddrBox(addr) {
+        const t = I18N[lang];
+        if (!addr) {
+          const p = document.createElement("p");
+          p.className = "buy-note";
+          p.style.marginBottom = "0";
+          p.textContent = t.buyLtcNotSet;
+          return p;
+        }
+        const box = document.createElement("div");
+        box.className = "buy-addr-box";
+        const code = document.createElement("span");
+        code.className = "buy-addr-text";
+        code.textContent = addr;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "buy-copy-btn";
+        btn.textContent = t.buyCopy;
+        btn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(addr);
+            btn.textContent = t.buyCopied;
+            setTimeout(() => { btn.textContent = I18N[lang].buyCopy; }, 1600);
+          } catch { }
+        });
+        box.append(code, btn);
+        return box;
+      }
+
+      function renderBuyMethodBody() {
+        const t = I18N[lang];
+        const body = $("buyMethodBody");
+        if (!body) return;
+        body.replaceChildren();
+
+        const pay = catalogData?.payment || {};
+        const addr = String(pay.ltcAddress || "").trim();
+        const mode = pay.onrampMode || "both";
+        const customUrl = safeHttpsUrl(pay.customCheckoutUrl);
+        const onrampTabBtn = document.querySelector('[data-buy-tab="onramp"]');
+        const showOnrampTab = mode !== "off" || Boolean(customUrl);
+        if (onrampTabBtn) onrampTabBtn.hidden = !showOnrampTab;
+        if (!showOnrampTab && activeBuyTab === "onramp") activeBuyTab = "ltc";
+
+        document.querySelectorAll("[data-buy-tab]").forEach((btn) => {
+          btn.classList.toggle("on", btn.dataset.buyTab === activeBuyTab);
+        });
+
+        if (activeBuyTab === "onramp") {
+          body.append(makeLtcAddrBox(addr));
+          const ol = document.createElement("ol");
+          ol.className = "buy-steps";
+          for (const step of t.buyOnrampSteps) {
+            const li = document.createElement("li");
+            li.textContent = step;
+            ol.append(li);
+          }
+          body.append(ol);
+
+          const row = document.createElement("div");
+          row.className = "buy-onramp-row";
+          const addProvider = (label, href) => {
+            const a = document.createElement("a");
+            a.className = "buy-onramp-btn";
+            a.href = href;
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.textContent = label;
+            row.append(a);
+          };
+          if (customUrl) addProvider(t.buyOpenCustom, customUrl);
+          if (mode === "both" || mode === "guardarian") addProvider("Guardarian (LTC)", "https://guardarian.com/buy-ltc");
+          if (mode === "both" || mode === "changenow") addProvider("ChangeNOW (LTC)", "https://changenow.io/buy/litecoin");
+          if (row.children.length) body.append(row);
+          return;
+        }
+
+        if (activeBuyTab === "ltc") {
+          body.append(makeLtcAddrBox(addr));
+          const p = document.createElement("p");
+          p.className = "buy-note";
+          p.style.marginBottom = "0";
+          p.textContent = t.buyDirectLtcNote;
+          body.append(p);
+          return;
+        }
+
+        const p = document.createElement("p");
+        p.className = "buy-note";
+        p.style.marginBottom = "0";
+        p.textContent = t.buyGiftNote;
+        body.append(p);
+      }
+
+      document.querySelectorAll("[data-buy-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeBuyTab = btn.dataset.buyTab || "onramp";
+          renderBuyMethodBody();
+        });
+      });
+
       function openBuyModal(prod, tierLabel, priceText) {
         $("prodZoomModal").hidden = true;
         $("buyProdName").textContent = prod.name || "-";
         $("buyProdMeta").textContent = [prod.game, tierLabel].filter(Boolean).join(" · ") || "-";
         $("buyProdPrice").textContent = priceText;
+        $("buyRefCode").textContent = `BLUP-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        const pay = catalogData?.payment || {};
+        const hasOnramp = (pay.onrampMode || "both") !== "off" || Boolean(safeHttpsUrl(pay.customCheckoutUrl));
+        activeBuyTab = hasOnramp ? "onramp" : "ltc";
+        renderBuyMethodBody();
         $("buyModal").hidden = false;
       }
 
