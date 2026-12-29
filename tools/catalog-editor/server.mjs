@@ -182,6 +182,89 @@ function safeDocsResolve(urlPath) {
   return full;
 }
 
+function runCmd(cmd, args, cwd = REPO_ROOT) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, {
+      cwd,
+      shell: process.platform === "win32",
+      windowsHide: true
+    });
+    let out = "";
+    let err = "";
+    child.stdout?.on("data", (d) => { out += d.toString(); });
+    child.stderr?.on("data", (d) => { err += d.toString(); });
+    child.on("close", (code) => resolve({ code: code ?? 1, out, err }));
+    child.on("error", (e) => resolve({ code: 1, out, err: e.message }));
+  });
+}
+
+let publishPromise = null;
+
+async function publishLive(catalogPayload) {
+  ensureDirs();
+  if (catalogPayload) {
+    const normalized = normalizeCatalog(catalogPayload);
+    fs.writeFileSync(CATALOG_PATH, JSON.stringify(normalized, null, 2) + "\n", "utf8");
+  }
+
+  const start = Date.now();
+  const stageTargets = ["docs/products.json"];
+  if (fs.existsSync(MEDIA_DIR) && fs.readdirSync(MEDIA_DIR).length > 0) {
+    stageTargets.push("docs/media/products");
+  }
+
+  const addRes = await runCmd("git", ["add", ...stageTargets]);
+  if (addRes.code !== 0) {
+    throw new Error(addRes.err || addRes.out || "git add failed");
+  }
+
+  const diffRes = await runCmd("git", ["diff", "--cached", "--quiet"]);
+  if (diffRes.code !== 0) {
+    const commitRes = await runCmd("git", ["commit", "-m", "catalog: update products via local editor"]);
+    if (commitRes.code !== 0) {
+      throw new Error(commitRes.err || commitRes.out || "git commit failed");
+    }
+    const pushRes = await runCmd("git", ["push", "origin", "main"]);
+    if (pushRes.code !== 0) {
+      throw new Error(pushRes.err || pushRes.out || "git push failed");
+    }
+  }
+
+  const deployRes = await runCmd("npx", [
+    "--prefix",
+    "cloudflare",
+    "wrangler",
+    "pages",
+    "deploy",
+    "docs",
+    "--project-name",
+    "blupblup-site",
+    "--branch",
+    "main",
+    "--commit-dirty=true"
+  ]);
+
+  for (const stray of [".gitignore", "wrangler.jsonc"]) {
+    const p = path.join(DOCS_DIR, stray);
+    if (fs.existsSync(p)) {
+      try { fs.unlinkSync(p); } catch { }
+    }
+  }
+
+  if (deployRes.code !== 0) {
+    throw new Error(deployRes.err || deployRes.out || "Cloudflare Pages deploy failed");
+  }
+
+  const combined = `${deployRes.out}\n${deployRes.err}`;
+  const previewMatch = /https:\/\/[a-z0-9-]+\.blupblup-site\.pages\.dev/i.exec(combined);
+  return {
+    ok: true,
+    previewUrl: previewMatch ? previewMatch[0] : "https://blupblup.wtf/",
+    elapsedMs: Date.now() - start,
+    catalog: JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"))
+  };
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const reqUrl = new URL(req.url || "/", "http://127.0.0.1");
@@ -206,6 +289,23 @@ const server = http.createServer(async (req, res) => {
       const normalized = normalizeCatalog(parsed);
       fs.writeFileSync(CATALOG_PATH, JSON.stringify(normalized, null, 2) + "\n", "utf8");
       sendJson(res, 200, { ok: true, catalog: normalized });
+      return;
+    }
+
+    if (req.method === "POST" && pathname === "/api/publish") {
+      if (publishPromise) {
+        sendJson(res, 409, { ok: false, error: "Yayınlama zaten devam ediyor..." });
+        return;
+      }
+      const buf = await readRequestBuffer(req, 5 * 1024 * 1024);
+      const parsed = buf.length ? JSON.parse(buf.toString("utf8")) : null;
+      publishPromise = publishLive(parsed);
+      try {
+        const result = await publishPromise;
+        sendJson(res, 200, result);
+      } finally {
+        publishPromise = null;
+      }
       return;
     }
 
@@ -250,6 +350,18 @@ const server = http.createServer(async (req, res) => {
       }
       if (fs.existsSync(full)) fs.unlinkSync(full);
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === "GET" && (pathname === "/site" || pathname.startsWith("/site/"))) {
+      const sub = pathname === "/site" || pathname === "/site/" ? "index.html" : pathname.slice(6);
+      const full = safeDocsResolve(sub);
+      if (!full) {
+        res.writeHead(403);
+        res.end("Forbidden");
+        return;
+      }
+      serveStaticFile(req, res, full);
       return;
     }
 

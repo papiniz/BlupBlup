@@ -3420,7 +3420,7 @@
 
       async function loadProducts() {
         try {
-          const res = await fetch(`products.json?t=${Math.floor(Date.now() / 30000)}`, { cache: "no-store" });
+          const res = await fetch(`products.json?_=${Date.now()}`, { cache: "no-store" });
           if (res.ok) {
             const data = await res.json();
             if (data && Array.isArray(data.products)) catalogData = data;

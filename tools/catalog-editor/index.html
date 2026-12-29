@@ -372,9 +372,12 @@
         <option value="EUR">EUR (€)</option>
         <option value="TRY">TRY (₺)</option>
       </select>
+      <a class="btn" href="/site/" target="_blank" rel="noopener">Yerel Önizleme</a>
+      <a class="btn" href="https://blupblup.wtf/#products" target="_blank" rel="noopener">Canlı Site</a>
       <button class="btn" id="campToggleBtn" type="button">Mağaza Kampanyası</button>
       <button class="btn" id="newProdBtn" type="button">+ Yeni Ürün</button>
-      <button class="btn btn-primary" id="saveBtn" type="button">Kaydet</button>
+      <button class="btn" id="saveLocalBtn" type="button" title="Yalnızca yerel dosyaya kaydeder">Yerel Kaydet</button>
+      <button class="btn btn-primary" id="saveBtn" type="button">Kaydet &amp; Yayınla</button>
     </div>
   </header>
 
@@ -500,8 +503,19 @@
 
         if (!visible.length) {
           const empty = document.createElement("div");
-          empty.style.cssText = "padding:18px;text-align:center;color:var(--muted);font-size:13px";
-          empty.textContent = catalog.products.length ? "Filtreye uyan ürün yok." : "Henüz ürün yok. Üstten '+ Yeni Ürün' ekle.";
+          empty.style.cssText = "padding:18px;text-align:center;color:var(--muted);font-size:13px;display:grid;gap:10px";
+          const txt = document.createElement("div");
+          txt.textContent = catalog.products.length ? "Filtreye uyan ürün yok." : "Henüz ürün yok. Üstten '+ Yeni Ürün' veya örnek ekle.";
+          empty.append(txt);
+          if (!catalog.products.length) {
+            const sampleBtn = document.createElement("button");
+            sampleBtn.type = "button";
+            sampleBtn.className = "btn";
+            sampleBtn.style.justifyContent = "center";
+            sampleBtn.textContent = "+ Örnek BlupBlup Paketi Ekle";
+            sampleBtn.addEventListener("click", loadSampleProducts);
+            empty.append(sampleBtn);
+          }
           list.append(empty);
           return;
         }
@@ -1098,7 +1112,58 @@
         renderAll();
       }
 
-      async function saveCatalog() {
+      function loadSampleProducts() {
+        catalog.campaign = {
+          active: true,
+          title: "Açılış Kampanyası",
+          code: "BLUP15",
+          percent: 15,
+          endsAt: "2027-01-15T23:59"
+        };
+        catalog.products.push(
+          {
+            id: "blupblup-pro-suite",
+            name: "BlupBlup Pro Suite",
+            game: "BlupBlup",
+            status: "active",
+            statusLabel: "",
+            currency: "USD",
+            summary: "Özel 1v1 HvH öncelikli oda erişimi, bulut profil senkronizasyonu ve stüdyo senaryo paketi.",
+            videoUrl: "",
+            imageUrl: "images/hero.jpg",
+            prices: { daily: 1.99, weekly: 4.99, monthly: 12.99, season: 29.99, lifetime: 59.99 },
+            discount: { percent: 25, label: "Flaş İndirim", endsAt: "2027-01-15T23:59" },
+            features: [
+              "Günlük, haftalık veya aylık esnek lisans",
+              "Öncelikli özel oda barındırma",
+              "12 harita tam senaryo ve profil yedeği"
+            ]
+          },
+          {
+            id: "blupblup-studio-3d",
+            name: "BlupBlup Stüdyo 3D",
+            game: "BlupBlup Stüdyo",
+            status: "active",
+            statusLabel: "",
+            currency: "USD",
+            summary: "Özel 3D sahne önizleme araçları ve hızlı dışa aktarım modülleri.",
+            videoUrl: "",
+            imageUrl: "images/studio-3d.png",
+            prices: { daily: 1.49, weekly: 3.99, monthly: 9.99, season: null, lifetime: 39.99 },
+            discount: { percent: 0, label: "", endsAt: "" },
+            features: [
+              "Sürükle-bırak 3D sahne düzenleyici",
+              "Özel nişangah ve kamera profili dışa aktarımı"
+            ]
+          }
+        );
+        showCampaignView = false;
+        selectedIdx = 0;
+        markDirty();
+        renderAll();
+      }
+
+      async function saveCatalogLocal() {
         const res = await fetch("/api/catalog", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1113,6 +1178,46 @@
         if (selectedIdx >= catalog.products.length) selectedIdx = catalog.products.length - 1;
         markDirty(false);
         renderAll();
+      }
+
+      let isPublishing = false;
+      async function saveAndPublish() {
+        if (isPublishing) return;
+        isPublishing = true;
+        const badge = $("saveBadge");
+        const saveBtn = $("saveBtn");
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Yayınlanıyor...";
+        badge.classList.remove("dirty", "saved");
+        badge.classList.add("dirty");
+        badge.textContent = "GitHub & blupblup.wtf güncelleniyor...";
+        try {
+          const res = await fetch("/api/publish", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(catalog)
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.ok) {
+            alert(data?.error || "Yayınlama başarısız oldu");
+            markDirty(true);
+            return;
+          }
+          catalog = data.catalog || catalog;
+          if (selectedIdx >= catalog.products.length) selectedIdx = catalog.products.length - 1;
+          dirty = false;
+          badge.classList.remove("dirty");
+          badge.classList.add("saved");
+          const secs = ((data.elapsedMs || 0) / 1000).toFixed(1);
+          badge.textContent = `blupblup.wtf Güncellendi (${catalog.products.length} ürün · ${secs}s)`;
+          renderAll();
+        } catch (err) {
+          alert(err?.message || "Yayınlama hatası");
+        } finally {
+          isPublishing = false;
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Kaydet & Yayınla";
+        }
       }
 
       async function loadCatalog() {
@@ -1132,7 +1237,8 @@
         renderAll();
       });
       $("newProdBtn").addEventListener("click", addNewProduct);
-      $("saveBtn").addEventListener("click", saveCatalog);
+      $("saveLocalBtn").addEventListener("click", saveCatalogLocal);
+      $("saveBtn").addEventListener("click", saveAndPublish);
       $("globalCurrency").addEventListener("change", () => {
         catalog.currency = $("globalCurrency").value;
         markDirty();
@@ -1146,7 +1252,7 @@
       document.addEventListener("keydown", (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
           e.preventDefault();
-          saveCatalog();
+          saveAndPublish();
         }
       });
 
