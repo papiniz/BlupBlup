@@ -697,6 +697,414 @@
       transform: translateY(0);
     }
 
+    .products-sec {
+      margin: 0 0 42px;
+    }
+
+    .prod-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .prod-head h2 {
+      margin: 0 0 4px;
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.015em;
+    }
+
+    .prod-head-sub {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--muted);
+    }
+
+    .prod-pay-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #b8cde2;
+    }
+
+    .prod-pay-pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(148, 179, 209, 0.16);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .prod-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .prod-chip {
+      border: 1px solid var(--border);
+      background: rgba(8, 17, 30, 0.65);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font: 600 12.5px/1 "Inter", sans-serif;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+    }
+
+    .prod-chip:hover {
+      color: #fff;
+      border-color: var(--border-hi);
+    }
+
+    .prod-chip.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #fff;
+    }
+
+    .prod-empty {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px dashed rgba(148, 179, 209, 0.22);
+      border-radius: 16px;
+      padding: 26px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .prod-empty h3 {
+      margin: 0 0 6px;
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 17px;
+      color: #fff;
+    }
+
+    .prod-empty p {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--muted);
+      max-width: 58ch;
+      line-height: 1.55;
+    }
+
+    .prod-policy-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .prod-policy-links a {
+      font-size: 13px;
+      font-weight: 600;
+      color: #7dd3fc;
+      transition: color 0.15s ease;
+    }
+
+    .prod-policy-links a:hover {
+      color: #fff;
+    }
+
+    .prod-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(305px, 100%), 1fr));
+      gap: 16px;
+    }
+
+    .prod-card {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s var(--ease);
+    }
+
+    .prod-card:hover {
+      border-color: var(--border-hi);
+      background: var(--surface-2);
+      transform: translateY(-2px);
+    }
+
+    .prod-media {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      width: 100%;
+      background: radial-gradient(circle at 30% 25%, rgba(56, 189, 248, 0.16), rgba(4, 10, 18, 0.96));
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .prod-media video,
+    .prod-media img,
+    .prod-media iframe {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border: 0;
+      display: block;
+    }
+
+    .prod-media-placeholder {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      text-align: center;
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(186, 214, 242, 0.55);
+    }
+
+    .prod-body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 14px;
+    }
+
+    .prod-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .prod-game {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #7dd3fc;
+    }
+
+    .prod-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #dbeafe;
+    }
+
+    .prod-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+
+    .prod-status[data-status="updating"] .prod-status-dot {
+      background: #fbbf24;
+    }
+
+    .prod-status[data-status="offline"] .prod-status-dot {
+      background: #f87171;
+    }
+
+    .prod-status[data-status="coming_soon"] .prod-status-dot {
+      background: #38bdf8;
+    }
+
+    .prod-title {
+      margin: 0 0 4px;
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .prod-sum {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .prod-tiers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .prod-tier-btn {
+      border: 1px solid var(--border);
+      background: rgba(4, 9, 16, 0.65);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font: 600 12px/1 "Inter", sans-serif;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .prod-tier-btn:hover {
+      color: #fff;
+      border-color: var(--border-hi);
+    }
+
+    .prod-tier-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #fff;
+    }
+
+    .prod-feats {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      color: #cbd8e6;
+      flex: 1;
+    }
+
+    .prod-feats li {
+      position: relative;
+      padding-left: 14px;
+    }
+
+    .prod-feats li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.62em;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0.85;
+    }
+
+    .prod-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(148, 179, 209, 0.11);
+    }
+
+    .prod-price {
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 21px;
+      font-weight: 700;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .prod-price small {
+      display: block;
+      font: 500 11.5px/1.2 "Inter", sans-serif;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .prod-buy-btn {
+      border: 0;
+      border-radius: 9px;
+      height: 38px;
+      padding: 0 16px;
+      cursor: pointer;
+      background: var(--coral);
+      color: #fff;
+      font: 700 13px/1 "Space Grotesk", "Inter", sans-serif;
+      transition: background 0.16s ease, transform 0.16s var(--ease);
+      white-space: nowrap;
+    }
+
+    .prod-buy-btn:hover:not(:disabled) {
+      background: var(--coral-hi);
+      transform: translateY(-1px);
+    }
+
+    .prod-buy-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      background: rgba(148, 163, 184, 0.25);
+    }
+
+    .buy-summary {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(6, 12, 22, 0.85);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .buy-summary b {
+      display: block;
+      font-size: 14.5px;
+      color: #fff;
+    }
+
+    .buy-summary span {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .buy-summary-price {
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 19px;
+      font-weight: 700;
+      color: #7dd3fc;
+      white-space: nowrap;
+    }
+
+    .buy-note {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin: 0 0 12px;
+    }
+
+    .buy-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      font-size: 12.5px;
+    }
+
+    .buy-links a {
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    .buy-links a:hover {
+      color: #fff;
+    }
+
     .steps-strip {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1302,6 +1710,7 @@
       </a>
       <nav class="nav">
         <div class="nav-links">
+          <a href="#products" data-i18n="navProducts">Ürünler</a>
           <a href="#lobbies" data-i18n="navLobbies">Lobiler</a>
           <a href="#leaderboard" data-i18n="navRank">Sıralama</a>
           <a href="#faq" data-i18n="navFaq">SSS</a>
@@ -1379,6 +1788,21 @@
         </div>
       </section>
 
+      <section class="products-sec reveal" id="products">
+        <div class="prod-head">
+          <div>
+            <h2 data-i18n="prodTitle">Ürünler</h2>
+            <p class="prod-head-sub" data-i18n="prodSubtitle">Lisanslı dijital paketler — yalnızca Litecoin (LTC) ve Discord üzerinden Gift Card ile ödeme.</p>
+          </div>
+          <div class="prod-pay-strip">
+            <span class="prod-pay-pill">Litecoin (LTC)</span>
+            <span class="prod-pay-pill">Gift Card (Discord)</span>
+          </div>
+        </div>
+        <div class="prod-filters" id="prodFilters" hidden></div>
+        <div id="prodBody"></div>
+      </section>
+
       <section class="steps-strip" id="steps">
         <div class="step-card reveal">
           <span class="step-num">01</span>
@@ -1446,6 +1870,7 @@
       <div class="foot-col">
         <h4 data-i18n="footNavTitle">Platform</h4>
         <div class="foot-col-links">
+          <a href="#products" data-i18n="navProducts">Ürünler</a>
           <a href="#lobbies" data-i18n="navLobbies">Lobiler</a>
           <a href="#leaderboard" data-i18n="navRank">Sıralama</a>
           <a href="#faq" data-i18n="navFaq">SSS</a>
@@ -1456,11 +1881,37 @@
         <div class="foot-col-links">
           <a id="footDiscord" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">Discord</a>
           <a id="footGitHub" href="https://github.com/papiniz/BlupBlup" target="_blank" rel="noopener">GitHub</a>
+          <a href="terms.html" data-i18n="footTerms">Şartlar &amp; İade</a>
           <a href="privacy.html" data-i18n="footPrivacy">Gizlilik Politikası</a>
           <a href="https://github.com/unkwsr/open-aim" target="_blank" rel="noopener">openVaim</a>
         </div>
       </div>
     </footer>
+  </div>
+
+  <div class="modal-back" id="buyModal" hidden>
+    <div class="modal-card" role="dialog" aria-label="Purchase">
+      <div class="panel-head" style="margin-bottom:12px">
+        <h2 data-i18n="buyModalTitle">Sipariş Özeti</h2>
+        <button class="pill-btn" id="buyClose" type="button">×</button>
+      </div>
+      <div class="buy-summary">
+        <div>
+          <b id="buyProdName">-</b>
+          <span id="buyProdMeta">-</span>
+        </div>
+        <div class="buy-summary-price" id="buyProdPrice">-</div>
+      </div>
+      <p class="buy-note" data-i18n="buyPayNote">Ödeme yalnızca Litecoin (LTC) veya resmi Discord sunucusu üzerinden Gift Card ile alınır.</p>
+      <p class="buy-note" data-i18n="buyPolicyNote">Satın alarak programın paylaşılmaması/cracklenmemesi şartlarını, Auth güvenliği için HWID ve IP adresinin yalnızca hash olarak saklanmasını ve 2 günlük çalışma güvencesi iade koşullarını kabul etmiş olursun.</p>
+      <div class="buy-links">
+        <a href="terms.html" data-i18n="footTerms">Şartlar &amp; İade</a>
+        <a href="privacy.html" data-i18n="footPrivacy">Gizlilik Politikası</a>
+      </div>
+      <a class="dl-btn" id="buyDiscordBtn" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener" style="width:100%;justify-content:center">
+        <span data-i18n="buyGoDiscord">Discord Üzerinden Satın Al</span>
+      </a>
+    </div>
   </div>
 
   <div class="modal-back" id="authModal" hidden>
@@ -1504,6 +1955,7 @@
 
       const I18N = {
         tr: {
+          navProducts: "Ürünler",
           navLobbies: "Lobiler",
           navRank: "Sıralama",
           navFaq: "SSS",
@@ -1517,6 +1969,25 @@
           scGame: "Oyun İçi",
           scStudio: "Stüdyo 3D",
           scSettings: "Ayarlar",
+          prodTitle: "Ürünler",
+          prodSubtitle: "Lisanslı dijital paketler — yalnızca Litecoin (LTC) ve Discord üzerinden Gift Card ile ödeme.",
+          prodEmptyTitle: "Henüz listelenen ürün yok",
+          prodEmptyDesc: "Yeni dijital yazılım ve araç paketleri eklendikçe burada yayınlanır. Ödemeler Litecoin (LTC) ve Discord üzerinden Gift Card ile alınır.",
+          prodFilterAll: "Tümü",
+          prodWeekly: "Haftalık",
+          prodMonthly: "Aylık",
+          prodSeason: "3 Aylık",
+          prodLifetime: "Ömür Boyu",
+          prodBuy: "Satın Al",
+          prodStatusActive: "Aktif",
+          prodStatusUpdating: "Güncelleniyor",
+          prodStatusOffline: "Bakımda",
+          prodStatusSoon: "Yakında",
+          buyModalTitle: "Sipariş Özeti",
+          buyPayNote: "Ödeme yalnızca Litecoin (LTC) veya resmi Discord sunucusu üzerinden Gift Card ile alınır.",
+          buyPolicyNote: "Satın alarak programın paylaşılmaması/cracklenmemesi şartlarını, Auth güvenliği için HWID ve IP adresinin yalnızca hash olarak saklanmasını ve 2 günlük çalışma güvencesi iade koşullarını kabul etmiş olursun.",
+          buyGoDiscord: "Discord Üzerinden Satın Al",
+          footTerms: "Şartlar & İade",
           s1Title: "İndir",
           s1Desc: "BlupBlup-Setup.exe dosyasını tek tıkla indir ve başlat.",
           s2Title: "Otomatik Kurulum",
@@ -1573,6 +2044,7 @@
           connErr: "Bağlantı kurulamadı."
         },
         en: {
+          navProducts: "Products",
           navLobbies: "Lobbies",
           navRank: "Leaderboard",
           navFaq: "FAQ",
@@ -1586,6 +2058,25 @@
           scGame: "In-Game",
           scStudio: "Studio 3D",
           scSettings: "Settings",
+          prodTitle: "Products",
+          prodSubtitle: "Licensed digital software packages — Litecoin (LTC) & Gift Card via Discord only.",
+          prodEmptyTitle: "No products listed yet",
+          prodEmptyDesc: "New software packages will appear here once published. Payments are currently handled via Litecoin (LTC) and Gift Cards on Discord.",
+          prodFilterAll: "All",
+          prodWeekly: "Weekly",
+          prodMonthly: "Monthly",
+          prodSeason: "Quarterly",
+          prodLifetime: "Lifetime",
+          prodBuy: "Purchase",
+          prodStatusActive: "Active",
+          prodStatusUpdating: "Updating",
+          prodStatusOffline: "Offline",
+          prodStatusSoon: "Coming Soon",
+          buyModalTitle: "Order Summary",
+          buyPayNote: "Payments are currently accepted via Litecoin (LTC) or Gift Card through our official Discord server.",
+          buyPolicyNote: "By purchasing, you agree not to redistribute or attempt to crack the software, acknowledge hashed HWID & IP checks for Auth bans, and agree to the 2-day non-working refund policy.",
+          buyGoDiscord: "Complete on Discord",
+          footTerms: "Terms & Refund",
           s1Title: "Download",
           s1Desc: "Grab BlupBlup-Setup.exe in one click and run it.",
           s2Title: "Automatic Setup",
@@ -1642,6 +2133,7 @@
           connErr: "Connection failed."
         },
         de: {
+          navProducts: "Produkte",
           navLobbies: "Lobbys",
           navRank: "Rangliste",
           navFaq: "FAQ",
@@ -1655,6 +2147,25 @@
           scGame: "Im Spiel",
           scStudio: "Studio 3D",
           scSettings: "Einstellungen",
+          prodTitle: "Produkte",
+          prodSubtitle: "Lizenzierte Softwarepakete — Zahlung derzeit nur per Litecoin (LTC) und Gift Card über Discord.",
+          prodEmptyTitle: "Noch keine Produkte gelistet",
+          prodEmptyDesc: "Neue Softwarepakete erscheinen hier, sobald sie veröffentlicht werden. Zahlungen laufen über Litecoin (LTC) und Gift Cards im Discord.",
+          prodFilterAll: "Alle",
+          prodWeekly: "Wöchentlich",
+          prodMonthly: "Monatlich",
+          prodSeason: "3 Monate",
+          prodLifetime: "Lifetime",
+          prodBuy: "Kaufen",
+          prodStatusActive: "Aktiv",
+          prodStatusUpdating: "Update",
+          prodStatusOffline: "Offline",
+          prodStatusSoon: "Bald",
+          buyModalTitle: "Bestellübersicht",
+          buyPayNote: "Zahlungen sind aktuell nur per Litecoin (LTC) oder Gift Card über unseren offiziellen Discord möglich.",
+          buyPolicyNote: "Mit dem Kauf akzeptierst du das Verbot von Weitergabe/Cracking, gehashte HWID- & IP-Prüfungen für Auth-Banns sowie die 2-Tage-Rückgaberichtlinie bei Funktionsunfähigkeit.",
+          buyGoDiscord: "Über Discord kaufen",
+          footTerms: "AGB & Rückgabe",
           s1Title: "Herunterladen",
           s1Desc: "Lade BlupBlup-Setup.exe mit einem Klick herunter.",
           s2Title: "Auto-Setup",
@@ -1711,6 +2222,7 @@
           connErr: "Verbindung fehlgeschlagen."
         },
         ru: {
+          navProducts: "Продукты",
           navLobbies: "Лобби",
           navRank: "Рейтинг",
           navFaq: "FAQ",
@@ -1724,6 +2236,25 @@
           scGame: "В игре",
           scStudio: "Студия 3D",
           scSettings: "Настройки",
+          prodTitle: "Продукты",
+          prodSubtitle: "Цифровые программные пакеты — оплата только Litecoin (LTC) и Gift Card через Discord.",
+          prodEmptyTitle: "Товары пока не добавлены",
+          prodEmptyDesc: "Новые программные пакеты появятся здесь сразу после публикации. Оплата принимается через Litecoin (LTC) и Gift Card в Discord.",
+          prodFilterAll: "Все",
+          prodWeekly: "Неделя",
+          prodMonthly: "Месяц",
+          prodSeason: "3 месяца",
+          prodLifetime: "Навсегда",
+          prodBuy: "Купить",
+          prodStatusActive: "Активен",
+          prodStatusUpdating: "Обновление",
+          prodStatusOffline: "Оффлайн",
+          prodStatusSoon: "Скоро",
+          buyModalTitle: "Детали заказа",
+          buyPayNote: "Оплата принимается только в Litecoin (LTC) или подарочной картой (Gift Card) в нашем Discord.",
+          buyPolicyNote: "Покупая, вы соглашаетесь не распространять и не взламывать ПО, принимаете хэширование HWID и IP для Auth-банов и правила возврата в первые 2 дня при неработоспособности.",
+          buyGoDiscord: "Перейти в Discord",
+          footTerms: "Условия и возврат",
           s1Title: "Скачай",
           s1Desc: "Загрузи BlupBlup-Setup.exe в один клик и запусти.",
           s2Title: "Автоустановка",
@@ -1835,7 +2366,7 @@
           fadeTargets.forEach((el) => el.classList.remove("lang-fade-out"));
           document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
           const bounceTargets = document.querySelectorAll(
-            ".nav-links a, #authNavBtn, .hero-mark, .hero-copy h1, .hero-copy p, .actions > a, .showcase-frame, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
+            ".nav-links a, #authNavBtn, .hero-mark, .hero-copy h1, .hero-copy p, .actions > a, .showcase-frame, .prod-head, .prod-empty, .prod-card, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
           );
           bounceTargets.forEach((el, idx) => {
             el.classList.remove("lang-bounce-in");
@@ -1894,6 +2425,7 @@
         if (e.key === "Escape") {
           closeLangMenu();
           $("authModal").hidden = true;
+          $("buyModal").hidden = true;
         }
       });
 
@@ -1956,6 +2488,7 @@
         buildLangListbox();
         syncAuthBtn();
         renderFaq();
+        renderProducts();
       }
 
       async function syncLinksFromRepo() {
@@ -1967,6 +2500,7 @@
             $("navDiscordBtn").href = data.discord;
             $("faqDiscordLink").href = data.discord;
             $("footDiscord").href = data.discord;
+            $("buyDiscordBtn").href = data.discord;
           }
           if (typeof data?.download === "string" && /^https:\/\//i.test(data.download)) {
             $("dlBtn").href = data.download;
@@ -1981,6 +2515,273 @@
             $("footGitHub").href = data.github;
           }
         } catch { }
+      }
+
+      let catalogData = { currency: "USD", products: [] };
+      let activeGameFilter = "all";
+      const CURRENCY_SYM = { USD: "$", EUR: "€", TRY: "₺" };
+
+      function safeMediaUrl(raw) {
+        if (typeof raw !== "string") return "";
+        const s = raw.trim();
+        if (!s) return "";
+        if (/^https?:\/\//i.test(s) || /^media\/[A-Za-z0-9_.\-/]+$/i.test(s) || /^images\/[A-Za-z0-9_.\-/]+$/i.test(s)) {
+          return s;
+        }
+        return "";
+      }
+
+      function youtubeEmbedUrl(raw) {
+        try {
+          const u = new URL(raw);
+          const host = u.hostname.replace(/^www\./, "").toLowerCase();
+          if (host === "youtu.be") {
+            const id = u.pathname.slice(1).split("/")[0];
+            return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? `https://www.youtube.com/embed/${id}` : "";
+          }
+          if (host === "youtube.com" || host === "m.youtube.com") {
+            const id = u.searchParams.get("v") || (u.pathname.startsWith("/embed/") ? u.pathname.slice(7).split("/")[0] : "");
+            return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? `https://www.youtube.com/embed/${id}` : "";
+          }
+        } catch { }
+        return "";
+      }
+
+      function openBuyModal(prod, tierLabel, priceText) {
+        $("buyProdName").textContent = prod.name || "-";
+        $("buyProdMeta").textContent = [prod.game, tierLabel].filter(Boolean).join(" · ") || "-";
+        $("buyProdPrice").textContent = priceText;
+        $("buyModal").hidden = false;
+      }
+
+      $("buyClose").addEventListener("click", () => { $("buyModal").hidden = true; });
+      $("buyModal").addEventListener("click", (e) => { if (e.target === $("buyModal")) $("buyModal").hidden = true; });
+
+      function buildProductCard(prod, defaultCurr) {
+        const t = I18N[lang];
+        const card = document.createElement("article");
+        card.className = "prod-card";
+
+        const media = document.createElement("div");
+        media.className = "prod-media";
+        const vUrl = safeMediaUrl(prod.videoUrl);
+        const iUrl = safeMediaUrl(prod.imageUrl);
+        const ytUrl = vUrl ? youtubeEmbedUrl(vUrl) : "";
+        if (ytUrl) {
+          const ifr = document.createElement("iframe");
+          ifr.src = ytUrl;
+          ifr.title = prod.name || "Product preview";
+          ifr.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+          ifr.allowFullscreen = true;
+          media.append(ifr);
+        } else if (vUrl) {
+          const vid = document.createElement("video");
+          vid.src = vUrl;
+          if (iUrl) vid.poster = iUrl;
+          vid.controls = true;
+          vid.playsInline = true;
+          vid.preload = "metadata";
+          media.append(vid);
+        } else if (iUrl) {
+          const img = document.createElement("img");
+          img.src = iUrl;
+          img.alt = prod.name || "Product preview";
+          media.append(img);
+        } else {
+          const ph = document.createElement("div");
+          ph.className = "prod-media-placeholder";
+          ph.textContent = prod.game || prod.name || "BLUPBLUP";
+          media.append(ph);
+        }
+
+        const body = document.createElement("div");
+        body.className = "prod-body";
+
+        const top = document.createElement("div");
+        top.className = "prod-top";
+        const game = document.createElement("span");
+        game.className = "prod-game";
+        game.textContent = prod.game || "Digital";
+
+        const statusVal = ["active", "updating", "offline", "coming_soon"].includes(prod.status) ? prod.status : "active";
+        const statusMap = {
+          active: t.prodStatusActive,
+          updating: t.prodStatusUpdating,
+          offline: t.prodStatusOffline,
+          coming_soon: t.prodStatusSoon
+        };
+        const st = document.createElement("span");
+        st.className = "prod-status";
+        st.dataset.status = statusVal;
+        const stDot = document.createElement("i");
+        stDot.className = "prod-status-dot";
+        const stText = document.createElement("span");
+        stText.textContent = (prod.statusLabel && prod.statusLabel.trim()) || statusMap[statusVal];
+        st.append(stDot, stText);
+        top.append(game, st);
+
+        const titleWrap = document.createElement("div");
+        const h3 = document.createElement("h3");
+        h3.className = "prod-title";
+        h3.textContent = prod.name || "Package";
+        titleWrap.append(h3);
+        if (prod.summary) {
+          const sum = document.createElement("p");
+          sum.className = "prod-sum";
+          sum.textContent = prod.summary;
+          titleWrap.append(sum);
+        }
+
+        const sym = CURRENCY_SYM[prod.currency || defaultCurr] || "$";
+        const prices = prod.prices || {};
+        const tierDefs = [
+          { key: "weekly", label: t.prodWeekly, val: Number(prices.weekly) },
+          { key: "monthly", label: t.prodMonthly, val: Number(prices.monthly) },
+          { key: "season", label: t.prodSeason, val: Number(prices.season) },
+          { key: "lifetime", label: t.prodLifetime, val: Number(prices.lifetime) }
+        ].filter((x) => Number.isFinite(x.val) && x.val > 0);
+
+        let selectedTier = tierDefs[0] || null;
+        const tiersRow = document.createElement("div");
+        tiersRow.className = "prod-tiers";
+
+        const feats = document.createElement("ul");
+        feats.className = "prod-feats";
+        for (const f of (Array.isArray(prod.features) ? prod.features : []).filter(Boolean)) {
+          const li = document.createElement("li");
+          li.textContent = String(f);
+          feats.append(li);
+        }
+
+        const foot = document.createElement("div");
+        foot.className = "prod-foot";
+        const priceEl = document.createElement("div");
+        priceEl.className = "prod-price";
+        const priceValEl = document.createElement("span");
+        const priceSubEl = document.createElement("small");
+        priceEl.append(priceValEl, priceSubEl);
+
+        const updatePrice = () => {
+          if (selectedTier) {
+            priceValEl.textContent = `${sym}${selectedTier.val}`;
+            priceSubEl.textContent = selectedTier.label;
+          } else {
+            priceValEl.textContent = "-";
+            priceSubEl.textContent = statusMap[statusVal];
+          }
+        };
+
+        tierDefs.forEach((td, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `prod-tier-btn${idx === 0 ? " active" : ""}`;
+          btn.textContent = td.label;
+          btn.addEventListener("click", () => {
+            selectedTier = td;
+            for (const ch of tiersRow.children) ch.classList.toggle("active", ch === btn);
+            updatePrice();
+          });
+          tiersRow.append(btn);
+        });
+        updatePrice();
+
+        const buyBtn = document.createElement("button");
+        buyBtn.type = "button";
+        buyBtn.className = "prod-buy-btn";
+        buyBtn.textContent = t.prodBuy;
+        buyBtn.disabled = statusVal === "offline" || statusVal === "coming_soon" || !selectedTier;
+        buyBtn.addEventListener("click", () => {
+          if (!selectedTier) return;
+          openBuyModal(prod, selectedTier.label, `${sym}${selectedTier.val}`);
+        });
+
+        foot.append(priceEl, buyBtn);
+        body.append(top, titleWrap);
+        if (tierDefs.length) body.append(tiersRow);
+        if (feats.children.length) body.append(feats);
+        body.append(foot);
+        card.append(media, body);
+        return card;
+      }
+
+      function renderProducts() {
+        const body = $("prodBody");
+        const filters = $("prodFilters");
+        if (!body || !filters) return;
+        const t = I18N[lang];
+        const items = Array.isArray(catalogData?.products) ? catalogData.products : [];
+        body.replaceChildren();
+        filters.replaceChildren();
+
+        if (!items.length) {
+          filters.hidden = true;
+          const empty = document.createElement("div");
+          empty.className = "prod-empty";
+          const copy = document.createElement("div");
+          const h3 = document.createElement("h3");
+          h3.textContent = t.prodEmptyTitle;
+          const p = document.createElement("p");
+          p.textContent = t.prodEmptyDesc;
+          copy.append(h3, p);
+          const links = document.createElement("div");
+          links.className = "prod-policy-links";
+          const lTerms = document.createElement("a");
+          lTerms.href = "terms.html";
+          lTerms.textContent = t.footTerms;
+          const lPriv = document.createElement("a");
+          lPriv.href = "privacy.html";
+          lPriv.textContent = t.footPrivacy;
+          links.append(lTerms, lPriv);
+          empty.append(copy, links);
+          body.append(empty);
+          return;
+        }
+
+        const games = Array.from(new Set(items.map((p) => (p.game || "").trim()).filter(Boolean)));
+        if (activeGameFilter !== "all" && !games.includes(activeGameFilter)) {
+          activeGameFilter = "all";
+        }
+        if (games.length > 1) {
+          filters.hidden = false;
+          const allChip = document.createElement("button");
+          allChip.type = "button";
+          allChip.className = `prod-chip${activeGameFilter === "all" ? " active" : ""}`;
+          allChip.textContent = t.prodFilterAll;
+          allChip.addEventListener("click", () => { activeGameFilter = "all"; renderProducts(); });
+          filters.append(allChip);
+          for (const g of games) {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = `prod-chip${activeGameFilter === g ? " active" : ""}`;
+            chip.textContent = g;
+            chip.addEventListener("click", () => { activeGameFilter = g; renderProducts(); });
+            filters.append(chip);
+          }
+        } else {
+          filters.hidden = true;
+        }
+
+        const visible = activeGameFilter === "all"
+          ? items
+          : items.filter((p) => (p.game || "").trim() === activeGameFilter);
+
+        const grid = document.createElement("div");
+        grid.className = "prod-grid";
+        for (const prod of visible) {
+          grid.append(buildProductCard(prod, catalogData.currency || "USD"));
+        }
+        body.append(grid);
+      }
+
+      async function loadProducts() {
+        try {
+          const res = await fetch(`products.json?t=${Math.floor(Date.now() / 30000)}`, { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && Array.isArray(data.products)) catalogData = data;
+          }
+        } catch { }
+        renderProducts();
       }
 
       $("authNavBtn").addEventListener("click", () => {
@@ -2397,6 +3198,7 @@
 
       apply();
       syncLinksFromRepo();
+      loadProducts();
       loadLobbies();
       loadLeaderboard();
       setInterval(loadLobbies, 15000);

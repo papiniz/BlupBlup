@@ -1,0 +1,1227 @@
+<!doctype html>
+<html lang="tr">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BlupBlup — Katalog Editörü</title>
+  <link rel="icon" type="image/png" href="/images/favicon-round.png">
+  <style>
+    @font-face {
+      font-family: "Valorant";
+      src: url("/fonts/valorant.ttf") format("truetype");
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Inter";
+      src: url("/fonts/Inter.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Space Grotesk";
+      src: url("/fonts/SpaceGrotesk-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #030912;
+      --panel: #081220;
+      --panel-2: #0c182a;
+      --border: rgba(148, 179, 209, 0.16);
+      --border-hi: rgba(56, 189, 248, 0.42);
+      --text: #f1f7fd;
+      --muted: #8ea6bf;
+      --accent: #38bdf8;
+      --coral: #ff4655;
+      --green: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(125, 211, 252, 0.24) transparent;
+    }
+
+    *::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+
+    *::-webkit-scrollbar-thumb {
+      background: rgba(125, 211, 252, 0.22);
+      border-radius: 999px;
+    }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 20% 0%, rgba(14, 116, 180, 0.15), transparent 55%), var(--bg);
+      color: var(--text);
+      font: 400 14px/1.5 "Inter", "Segoe UI", system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: 60px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(6, 13, 24, 0.92);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+    }
+
+    .brand strong {
+      font-family: "Valorant", "Space Grotesk", sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      padding-top: 2px;
+    }
+
+    .brand span {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-tag {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+    }
+
+    .status-tag.dirty {
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.1);
+    }
+
+    .status-tag.saved {
+      color: #86efac;
+      border-color: rgba(74, 222, 128, 0.4);
+      background: rgba(74, 222, 128, 0.1);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 9px;
+      font: 600 13px/1 "Inter", sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--border-hi);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #041320;
+      font-weight: 700;
+    }
+
+    .btn-primary:hover {
+      background: #67d3ff;
+      border-color: transparent;
+    }
+
+    .btn-danger {
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.28);
+      background: rgba(244, 63, 94, 0.08);
+    }
+
+    .btn-danger:hover {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(244, 63, 94, 0.5);
+    }
+
+    .select-sm {
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: #fff;
+      padding: 0 10px;
+      font: 600 12.5px "Inter", sans-serif;
+      outline: none;
+    }
+
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr) 370px;
+    }
+
+    .sidebar {
+      border-right: 1px solid var(--border);
+      background: rgba(6, 13, 24, 0.65);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .side-top {
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      gap: 8px;
+    }
+
+    .inp,
+    .textarea,
+    select.inp {
+      width: 100%;
+      background: rgba(4, 9, 16, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: #fff;
+      padding: 9px 11px;
+      font: 500 13.5px/1.4 "Inter", sans-serif;
+      outline: none;
+    }
+
+    .inp:focus,
+    .textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .textarea {
+      resize: vertical;
+      min-height: 76px;
+    }
+
+    .prod-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .side-item {
+      border: 1px solid var(--border);
+      background: rgba(12, 24, 42, 0.55);
+      border-radius: 11px;
+      padding: 11px 12px;
+      cursor: pointer;
+      display: grid;
+      gap: 6px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .side-item:hover {
+      border-color: rgba(148, 198, 235, 0.32);
+    }
+
+    .side-item.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .side-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .side-item-top b {
+      font-size: 13.5px;
+      color: #fff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .side-item-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .side-item-actions {
+      display: flex;
+      gap: 4px;
+      justify-content: flex-end;
+    }
+
+    .mini-btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      border-radius: 6px;
+      height: 24px;
+      padding: 0 7px;
+      font: 600 11px/1 "Inter", sans-serif;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      color: #fff;
+      border-color: var(--border-hi);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #4ade80;
+    }
+
+    .dot[data-s="updating"] { background: #fbbf24; }
+    .dot[data-s="offline"] { background: #f87171; }
+    .dot[data-s="coming_soon"] { background: #38bdf8; }
+
+    .editor-pane {
+      overflow-y: auto;
+      padding: 22px 26px 40px;
+      min-height: 0;
+    }
+
+    .empty-pane {
+      height: 100%;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .form-grid {
+      max-width: 760px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 16px;
+      color: #fff;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .row-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .upload-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .upload-row .inp {
+      flex: 1;
+    }
+
+    .feat-rows {
+      display: grid;
+      gap: 8px;
+    }
+
+    .feat-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .preview-pane {
+      border-left: 1px solid var(--border);
+      background: rgba(5, 11, 20, 0.72);
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .preview-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .preview-card {
+      background: rgba(8, 17, 30, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .pv-media {
+      aspect-ratio: 16 / 9;
+      background: radial-gradient(circle at 30% 25%, rgba(56, 189, 248, 0.16), rgba(4, 10, 18, 0.96));
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+
+    .pv-media video,
+    .pv-media img,
+    .pv-media iframe {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border: 0;
+      display: block;
+    }
+
+    .pv-media span {
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(186, 214, 242, 0.5);
+    }
+
+    .pv-body {
+      padding: 16px 18px 18px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .pv-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pv-game {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #7dd3fc;
+    }
+
+    .pv-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .pv-tiers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pv-tier {
+      border: 1px solid var(--border);
+      background: rgba(4, 9, 16, 0.7);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font: 600 11.5px "Inter", sans-serif;
+      cursor: pointer;
+    }
+
+    .pv-tier.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #fff;
+    }
+
+    .pv-feats {
+      margin: 0;
+      padding-left: 16px;
+      display: grid;
+      gap: 4px;
+      font-size: 12.5px;
+      color: #cbd8e6;
+    }
+
+    .pv-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .pv-price {
+      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .pv-buy {
+      background: var(--coral);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      height: 34px;
+      padding: 0 14px;
+      font: 700 12.5px "Space Grotesk", "Inter", sans-serif;
+    }
+
+    pre.json-box {
+      margin: 0;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #040910;
+      color: #9dd6ff;
+      font: 11.5px/1.5 ui-monospace, Consolas, monospace;
+      overflow: auto;
+      max-height: 460px;
+    }
+
+    @media (max-width: 1120px) {
+      body { height: auto; overflow: auto; }
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar, .preview-pane { border: 0; border-top: 1px solid var(--border); }
+      .row-2, .row-4 { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/images/logo-smooth.png" alt="BlupBlup">
+      <strong>BLUPBLUP</strong>
+      <span>Yerel Katalog Editörü</span>
+    </div>
+    <div class="top-actions">
+      <span class="status-tag" id="saveBadge">Yüklendi</span>
+      <select class="select-sm" id="globalCurrency" title="Varsayılan Para Birimi">
+        <option value="USD">USD ($)</option>
+        <option value="EUR">EUR (€)</option>
+        <option value="TRY">TRY (₺)</option>
+      </select>
+      <button class="btn" id="newProdBtn" type="button">+ Yeni Ürün</button>
+      <button class="btn btn-primary" id="saveBtn" type="button">Kaydet (products.json)</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="side-top">
+        <input class="inp" id="searchInp" type="search" placeholder="Ürün veya oyun ara...">
+        <select class="inp" id="filterStatus">
+          <option value="all">Tüm Durumlar</option>
+          <option value="active">Aktif</option>
+          <option value="updating">Güncelleniyor</option>
+          <option value="offline">Bakımda</option>
+          <option value="coming_soon">Yakında</option>
+        </select>
+      </div>
+      <div class="prod-list" id="prodList"></div>
+    </aside>
+
+    <main class="editor-pane" id="editorPane"></main>
+
+    <aside class="preview-pane">
+      <div class="preview-tabs">
+        <button class="btn" id="pvModeCard" type="button">Canlı Kart Önizlemesi</button>
+        <button class="btn" id="pvModeJson" type="button">JSON</button>
+      </div>
+      <div id="previewBox"></div>
+    </aside>
+  </div>
+
+  <input type="file" id="hiddenUpload" hidden>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const SYM = { USD: "$", EUR: "€", TRY: "₺" };
+      const STATUS_LABELS = {
+        active: "Aktif",
+        updating: "Güncelleniyor",
+        offline: "Bakımda",
+        coming_soon: "Yakında"
+      };
+
+      let catalog = { currency: "USD", paymentMethods: ["LTC", "Gift Card (Discord)"], products: [] };
+      let selectedIdx = -1;
+      let dirty = false;
+      let previewMode = "card";
+      let previewTierKey = "monthly";
+
+      function markDirty(state = true) {
+        dirty = state;
+        const badge = $("saveBadge");
+        badge.classList.remove("dirty", "saved");
+        if (state) {
+          badge.classList.add("dirty");
+          badge.textContent = "Kaydedilmemiş değişiklik";
+        } else {
+          badge.classList.add("saved");
+          badge.textContent = `Kaydedildi (${catalog.products.length} ürün)`;
+        }
+      }
+
+      function createEmptyProduct() {
+        return {
+          id: `product-${Date.now().toString(36)}`,
+          name: "Yeni Ürün",
+          game: "BlupBlup",
+          status: "active",
+          statusLabel: "",
+          currency: "",
+          summary: "",
+          videoUrl: "",
+          imageUrl: "",
+          prices: { weekly: null, monthly: null, season: null, lifetime: null },
+          features: []
+        };
+      }
+
+      function priceSummary(p) {
+        const s = SYM[p.currency || catalog.currency] || "$";
+        const vals = [p.prices?.weekly, p.prices?.monthly, p.prices?.season, p.prices?.lifetime]
+          .map(Number)
+          .filter((n) => Number.isFinite(n) && n > 0);
+        if (!vals.length) return "Fiyat yok";
+        const min = Math.min(...vals);
+        return vals.length > 1 ? `${s}${min}+` : `${s}${min}`;
+      }
+
+      function renderSidebar() {
+        const list = $("prodList");
+        const q = $("searchInp").value.trim().toLowerCase();
+        const sf = $("filterStatus").value;
+        list.replaceChildren();
+
+        const visible = catalog.products
+          .map((p, idx) => ({ p, idx }))
+          .filter(({ p }) => {
+            if (sf !== "all" && p.status !== sf) return false;
+            if (q && !`${p.name} ${p.game}`.toLowerCase().includes(q)) return false;
+            return true;
+          });
+
+        if (!visible.length) {
+          const empty = document.createElement("div");
+          empty.style.cssText = "padding:18px;text-align:center;color:var(--muted);font-size:13px";
+          empty.textContent = catalog.products.length ? "Filtreye uyan ürün yok." : "Henüz ürün yok. Üstten '+ Yeni Ürün' ekle.";
+          list.append(empty);
+          return;
+        }
+
+        for (const { p, idx } of visible) {
+          const item = document.createElement("div");
+          item.className = `side-item${idx === selectedIdx ? " active" : ""}`;
+          item.addEventListener("click", () => {
+            selectedIdx = idx;
+            renderAll();
+          });
+
+          const top = document.createElement("div");
+          top.className = "side-item-top";
+          const title = document.createElement("b");
+          title.textContent = p.name || "Adsız Ürün";
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          dot.dataset.s = p.status || "active";
+          top.append(title, dot);
+
+          const sub = document.createElement("div");
+          sub.className = "side-item-sub";
+          const g = document.createElement("span");
+          g.textContent = p.game || "-";
+          const pr = document.createElement("span");
+          pr.textContent = priceSummary(p);
+          sub.append(g, pr);
+
+          const acts = document.createElement("div");
+          acts.className = "side-item-actions";
+          const makeMini = (txt, fn) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "mini-btn";
+            b.textContent = txt;
+            b.addEventListener("click", (e) => {
+              e.stopPropagation();
+              fn();
+            });
+            return b;
+          };
+          if (idx > 0) acts.append(makeMini("↑", () => moveProduct(idx, -1)));
+          if (idx < catalog.products.length - 1) acts.append(makeMini("↓", () => moveProduct(idx, 1)));
+          acts.append(makeMini("Kopyala", () => duplicateProduct(idx)));
+          acts.append(makeMini("Sil", () => deleteProduct(idx)));
+
+          item.append(top, sub, acts);
+          list.append(item);
+        }
+      }
+
+      function moveProduct(idx, delta) {
+        const next = idx + delta;
+        if (next < 0 || next >= catalog.products.length) return;
+        const arr = catalog.products;
+        [arr[idx], arr[next]] = [arr[next], arr[idx]];
+        if (selectedIdx === idx) selectedIdx = next;
+        else if (selectedIdx === next) selectedIdx = idx;
+        markDirty();
+        renderAll();
+      }
+
+      function duplicateProduct(idx) {
+        const copy = JSON.parse(JSON.stringify(catalog.products[idx]));
+        copy.id = `${copy.id}-copy-${Date.now().toString(36).slice(-3)}`;
+        copy.name = `${copy.name} (Kopya)`;
+        catalog.products.splice(idx + 1, 0, copy);
+        selectedIdx = idx + 1;
+        markDirty();
+        renderAll();
+      }
+
+      function deleteProduct(idx) {
+        catalog.products.splice(idx, 1);
+        if (selectedIdx >= catalog.products.length) selectedIdx = catalog.products.length - 1;
+        markDirty();
+        renderAll();
+      }
+
+      async function uploadAsset(file, targetField) {
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          headers: { "X-File-Name": encodeURIComponent(file.name) },
+          body: file
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.ok) {
+          alert(data?.error || "Yükleme başarısız");
+          return;
+        }
+        const prod = catalog.products[selectedIdx];
+        if (!prod) return;
+        prod[targetField] = data.path;
+        markDirty();
+        renderAll();
+      }
+
+      function renderEditor() {
+        const pane = $("editorPane");
+        pane.replaceChildren();
+        const prod = catalog.products[selectedIdx];
+        if (!prod) {
+          const empty = document.createElement("div");
+          empty.className = "empty-pane";
+          empty.innerHTML = `<div><h3 style="margin:0 0 8px;color:#fff">Düzenlenecek ürün seçilmedi</h3><p style="margin:0 0 16px">Soldan bir ürün seç veya yeni ürün ekle. Kaydettiğinde docs/products.json güncellenir.</p></div>`;
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "btn btn-primary";
+          addBtn.textContent = "+ Yeni Ürün Ekle";
+          addBtn.addEventListener("click", addNewProduct);
+          empty.firstChild.append(addBtn);
+          pane.append(empty);
+          return;
+        }
+
+        const form = document.createElement("div");
+        form.className = "form-grid";
+
+        const baseCard = document.createElement("div");
+        baseCard.className = "card";
+        baseCard.innerHTML = `<div class="card-head"><h2>Temel Bilgiler</h2></div>`;
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-danger";
+        delBtn.textContent = "Ürünü Kaldır";
+        delBtn.addEventListener("click", () => deleteProduct(selectedIdx));
+        baseCard.querySelector(".card-head").append(delBtn);
+
+        const r1 = document.createElement("div");
+        r1.className = "row-2";
+        const fName = makeField("Ürün Adı", makeInput(prod.name, (v) => { prod.name = v; }));
+        const fGame = makeField("Hangi Oyun / Kategori İçin", makeInput(prod.game, (v) => { prod.game = v; }, "Örn: BlupBlup, CS2, Valorant..."));
+        r1.append(fName, fGame);
+
+        const r2 = document.createElement("div");
+        r2.className = "row-2";
+        const stSel = document.createElement("select");
+        stSel.className = "inp";
+        for (const [k, lbl] of Object.entries(STATUS_LABELS)) {
+          const opt = document.createElement("option");
+          opt.value = k;
+          opt.textContent = lbl;
+          opt.selected = prod.status === k;
+          stSel.append(opt);
+        }
+        stSel.addEventListener("change", () => {
+          prod.status = stSel.value;
+          markDirty();
+          renderSidebar();
+          renderPreview();
+        });
+        const fStLabel = makeField("Özel Durum Etiketi (Opsiyonel)", makeInput(prod.statusLabel, (v) => { prod.statusLabel = v; }, "Boşsa durum adını kullanır"));
+        r2.append(makeField("Durum", stSel), fStLabel);
+
+        const ta = document.createElement("textarea");
+        ta.className = "textarea";
+        ta.value = prod.summary || "";
+        ta.placeholder = "Ürünün kısa açıklaması...";
+        ta.addEventListener("input", () => {
+          prod.summary = ta.value;
+          markDirty();
+          renderPreview();
+        });
+        baseCard.append(r1, r2, makeField("Kısa Açıklama", ta));
+
+        const priceCard = document.createElement("div");
+        priceCard.className = "card";
+        priceCard.innerHTML = `<div class="card-head"><h2>Fiyatlandırma (Boş bırakılan plan sitede gizlenir)</h2></div>`;
+        const curSel = document.createElement("select");
+        curSel.className = "select-sm";
+        for (const [val, txt] of [["", "Varsayılan"], ["USD", "USD ($)"], ["EUR", "EUR (€)"], ["TRY", "TRY (₺)"]]) {
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = txt;
+          opt.selected = (prod.currency || "") === val;
+          curSel.append(opt);
+        }
+        curSel.addEventListener("change", () => {
+          prod.currency = curSel.value;
+          markDirty();
+          renderSidebar();
+          renderPreview();
+        });
+        priceCard.querySelector(".card-head").append(curSel);
+
+        const prGrid = document.createElement("div");
+        prGrid.className = "row-4";
+        if (!prod.prices) prod.prices = {};
+        for (const [k, lbl] of [["weekly", "Haftalık"], ["monthly", "Aylık"], ["season", "3 Aylık"], ["lifetime", "Ömür Boyu"]]) {
+          const inp = document.createElement("input");
+          inp.type = "number";
+          inp.step = "0.01";
+          inp.min = "0";
+          inp.className = "inp";
+          inp.value = prod.prices[k] ?? "";
+          inp.placeholder = "-";
+          inp.addEventListener("input", () => {
+            const val = inp.value === "" ? null : Number(inp.value);
+            prod.prices[k] = Number.isFinite(val) && val > 0 ? val : null;
+            markDirty();
+            renderSidebar();
+            renderPreview();
+          });
+          prGrid.append(makeField(lbl, inp));
+        }
+        priceCard.append(prGrid);
+
+        const mediaCard = document.createElement("div");
+        mediaCard.className = "card";
+        mediaCard.innerHTML = `<div class="card-head"><h2>Video &amp; Kapak Görseli</h2></div>`;
+
+        const vRow = document.createElement("div");
+        vRow.className = "upload-row";
+        const vInp = makeInput(prod.videoUrl, (v) => { prod.videoUrl = v; }, "media/products/demo.mp4 veya YouTube / MP4 linki");
+        const vBtn = document.createElement("button");
+        vBtn.type = "button";
+        vBtn.className = "btn";
+        vBtn.textContent = "Video Yükle";
+        vBtn.addEventListener("click", () => pickFile(".mp4,.webm,.mov,.m4v", "videoUrl"));
+        vRow.append(vInp, vBtn);
+
+        const iRow = document.createElement("div");
+        iRow.className = "upload-row";
+        const iInp = makeInput(prod.imageUrl, (v) => { prod.imageUrl = v; }, "İsteğe bağlı kapak görseli (media/products/cover.png veya URL)");
+        const iBtn = document.createElement("button");
+        iBtn.type = "button";
+        iBtn.className = "btn";
+        iBtn.textContent = "Görsel Yükle";
+        iBtn.addEventListener("click", () => pickFile(".png,.jpg,.jpeg,.webp,.gif", "imageUrl"));
+        iRow.append(iInp, iBtn);
+
+        mediaCard.append(makeField("Tanıtım Videosu", vRow), makeField("Kapak Görseli (Poster)", iRow));
+
+        const featCard = document.createElement("div");
+        featCard.className = "card";
+        featCard.innerHTML = `<div class="card-head"><h2>Özellikler</h2></div>`;
+        const featBtns = document.createElement("div");
+        featBtns.style.cssText = "display:flex;gap:8px";
+        const addFeatBtn = document.createElement("button");
+        addFeatBtn.type = "button";
+        addFeatBtn.className = "btn";
+        addFeatBtn.textContent = "+ Özellik Ekle";
+        addFeatBtn.addEventListener("click", () => {
+          if (!Array.isArray(prod.features)) prod.features = [];
+          prod.features.push("");
+          markDirty();
+          renderEditor();
+        });
+        featBtns.append(addFeatBtn);
+        featCard.querySelector(".card-head").append(featBtns);
+
+        const featRows = document.createElement("div");
+        featRows.className = "feat-rows";
+        if (!Array.isArray(prod.features)) prod.features = [];
+        prod.features.forEach((ft, fIdx) => {
+          const row = document.createElement("div");
+          row.className = "feat-row";
+          const fi = document.createElement("input");
+          fi.type = "text";
+          fi.className = "inp";
+          fi.value = ft;
+          fi.placeholder = `Özellik ${fIdx + 1}`;
+          fi.addEventListener("input", () => {
+            prod.features[fIdx] = fi.value;
+            markDirty();
+            renderPreview();
+          });
+          const rm = document.createElement("button");
+          rm.type = "button";
+          rm.className = "btn btn-danger";
+          rm.textContent = "×";
+          rm.addEventListener("click", () => {
+            prod.features.splice(fIdx, 1);
+            markDirty();
+            renderAll();
+          });
+          row.append(fi, rm);
+          featRows.append(row);
+        });
+        featCard.append(featRows);
+
+        form.append(baseCard, priceCard, mediaCard, featCard);
+        pane.append(form);
+      }
+
+      function makeField(labelText, control) {
+        const wrap = document.createElement("div");
+        wrap.className = "field";
+        const lbl = document.createElement("label");
+        lbl.textContent = labelText;
+        wrap.append(lbl, control);
+        return wrap;
+      }
+
+      function makeInput(value, onInput, placeholder = "") {
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.className = "inp";
+        inp.value = value || "";
+        inp.placeholder = placeholder;
+        inp.addEventListener("input", () => {
+          onInput(inp.value);
+          markDirty();
+          renderSidebar();
+          renderPreview();
+        });
+        return inp;
+      }
+
+      function pickFile(accept, field) {
+        const inp = $("hiddenUpload");
+        inp.accept = accept;
+        inp.value = "";
+        inp.onchange = () => {
+          const file = inp.files?.[0];
+          if (file) uploadAsset(file, field);
+        };
+        inp.click();
+      }
+
+      function previewPath(raw) {
+        if (!raw) return "";
+        if (/^https?:\/\//i.test(raw)) return raw;
+        return "/" + raw.replace(/^\/+/, "");
+      }
+
+      function youtubeEmbed(raw) {
+        try {
+          const u = new URL(raw);
+          const host = u.hostname.replace(/^www\./, "").toLowerCase();
+          if (host === "youtu.be") return `https://www.youtube.com/embed/${u.pathname.slice(1).split("/")[0]}`;
+          if (host.includes("youtube.com")) {
+            const id = u.searchParams.get("v");
+            if (id) return `https://www.youtube.com/embed/${id}`;
+          }
+        } catch { }
+        return "";
+      }
+
+      function renderPreview() {
+        const box = $("previewBox");
+        box.replaceChildren();
+        if (previewMode === "json") {
+          const pre = document.createElement("pre");
+          pre.className = "json-box";
+          pre.textContent = JSON.stringify(catalog, null, 2);
+          box.append(pre);
+          return;
+        }
+
+        const prod = catalog.products[selectedIdx];
+        if (!prod) {
+          box.innerHTML = `<div style="color:var(--muted);font-size:13px">Önizleme için bir ürün seç.</div>`;
+          return;
+        }
+
+        const card = document.createElement("div");
+        card.className = "preview-card";
+
+        const media = document.createElement("div");
+        media.className = "pv-media";
+        const vUrl = previewPath(prod.videoUrl);
+        const iUrl = previewPath(prod.imageUrl);
+        const yt = vUrl ? youtubeEmbed(vUrl) : "";
+        if (yt) {
+          const ifr = document.createElement("iframe");
+          ifr.src = yt;
+          ifr.allowFullscreen = true;
+          media.append(ifr);
+        } else if (vUrl) {
+          const vid = document.createElement("video");
+          vid.src = vUrl;
+          if (iUrl) vid.poster = iUrl;
+          vid.controls = true;
+          vid.playsInline = true;
+          media.append(vid);
+        } else if (iUrl) {
+          const img = document.createElement("img");
+          img.src = iUrl;
+          media.append(img);
+        } else {
+          const sp = document.createElement("span");
+          sp.textContent = prod.game || prod.name || "BLUPBLUP";
+          media.append(sp);
+        }
+
+        const body = document.createElement("div");
+        body.className = "pv-body";
+
+        const top = document.createElement("div");
+        top.className = "pv-top";
+        const g = document.createElement("span");
+        g.className = "pv-game";
+        g.textContent = prod.game || "Digital";
+        const st = document.createElement("span");
+        st.className = "pv-status";
+        st.innerHTML = `<span class="dot" data-s="${prod.status || "active"}"></span>`;
+        const stTxt = document.createElement("span");
+        stTxt.textContent = prod.statusLabel || STATUS_LABELS[prod.status || "active"];
+        st.append(stTxt);
+        top.append(g, st);
+
+        const title = document.createElement("h3");
+        title.style.cssText = "margin:0;font-family:'Space Grotesk',sans-serif;font-size:17px;color:#fff";
+        title.textContent = prod.name || "Ürün";
+
+        const sum = document.createElement("p");
+        sum.style.cssText = "margin:0;font-size:13px;color:var(--muted)";
+        sum.textContent = prod.summary || "";
+
+        const sym = SYM[prod.currency || catalog.currency] || "$";
+        const tiers = [
+          { key: "weekly", lbl: "Haftalık", val: Number(prod.prices?.weekly) },
+          { key: "monthly", lbl: "Aylık", val: Number(prod.prices?.monthly) },
+          { key: "season", lbl: "3 Aylık", val: Number(prod.prices?.season) },
+          { key: "lifetime", lbl: "Ömür Boyu", val: Number(prod.prices?.lifetime) }
+        ].filter((t) => Number.isFinite(t.val) && t.val > 0);
+
+        let activeTier = tiers.find((t) => t.key === previewTierKey) || tiers[0] || null;
+        const tiersDiv = document.createElement("div");
+        tiersDiv.className = "pv-tiers";
+        tiers.forEach((t) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = `pv-tier${activeTier?.key === t.key ? " active" : ""}`;
+          b.textContent = t.lbl;
+          b.addEventListener("click", () => {
+            previewTierKey = t.key;
+            renderPreview();
+          });
+          tiersDiv.append(b);
+        });
+
+        const feats = document.createElement("ul");
+        feats.className = "pv-feats";
+        for (const ft of (prod.features || []).filter(Boolean)) {
+          const li = document.createElement("li");
+          li.textContent = ft;
+          feats.append(li);
+        }
+
+        const foot = document.createElement("div");
+        foot.className = "pv-foot";
+        const priceEl = document.createElement("div");
+        priceEl.className = "pv-price";
+        priceEl.textContent = activeTier ? `${sym}${activeTier.val}` : "-";
+        const buy = document.createElement("button");
+        buy.type = "button";
+        buy.className = "pv-buy";
+        buy.textContent = "Satın Al (Discord)";
+        foot.append(priceEl, buy);
+
+        body.append(top, title);
+        if (prod.summary) body.append(sum);
+        if (tiers.length) body.append(tiersDiv);
+        if (feats.children.length) body.append(feats);
+        body.append(foot);
+        card.append(media, body);
+        box.append(card);
+      }
+
+      function renderAll() {
+        $("globalCurrency").value = catalog.currency || "USD";
+        renderSidebar();
+        renderEditor();
+        renderPreview();
+      }
+
+      function addNewProduct() {
+        catalog.products.push(createEmptyProduct());
+        selectedIdx = catalog.products.length - 1;
+        markDirty();
+        renderAll();
+      }
+
+      async function saveCatalog() {
+        const res = await fetch("/api/catalog", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(catalog)
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.ok) {
+          alert(data?.error || "Kaydedilemedi");
+          return;
+        }
+        catalog = data.catalog;
+        if (selectedIdx >= catalog.products.length) selectedIdx = catalog.products.length - 1;
+        markDirty(false);
+        renderAll();
+      }
+
+      async function loadCatalog() {
+        const res = await fetch("/api/catalog", { cache: "no-store" });
+        const data = await res.json();
+        if (data?.ok && data.catalog) {
+          catalog = data.catalog;
+          if (!Array.isArray(catalog.products)) catalog.products = [];
+          selectedIdx = catalog.products.length ? 0 : -1;
+          markDirty(false);
+          renderAll();
+        }
+      }
+
+      $("newProdBtn").addEventListener("click", addNewProduct);
+      $("saveBtn").addEventListener("click", saveCatalog);
+      $("globalCurrency").addEventListener("change", () => {
+        catalog.currency = $("globalCurrency").value;
+        markDirty();
+        renderAll();
+      });
+      $("searchInp").addEventListener("input", renderSidebar);
+      $("filterStatus").addEventListener("change", renderSidebar);
+      $("pvModeCard").addEventListener("click", () => { previewMode = "card"; renderPreview(); });
+      $("pvModeJson").addEventListener("click", () => { previewMode = "json"; renderPreview(); });
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          saveCatalog();
+        }
+      });
+
+      window.addEventListener("beforeunload", (e) => {
+        if (dirty) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
+
+      loadCatalog();
+    })();
+  </script>
+</body>
+
+</html>

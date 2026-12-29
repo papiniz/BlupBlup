@@ -3,28 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BlupBlup — Gizlilik</title>
+  <title>BlupBlup — Gizlilik Politikası</title>
   <link rel="icon" type="image/png" href="images/favicon-round.png">
   <style>
     @font-face { font-family: "Valorant"; src: url("fonts/valorant.ttf") format("truetype"); font-display: swap; }
     @font-face { font-family: "Inter"; src: url("fonts/Inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
     @font-face { font-family: "Space Grotesk"; src: url("fonts/SpaceGrotesk-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-    :root { --bg: #06090e; --panel: #0c121b; --border: #1b2534; --text: #f1f5f9; --muted: #93a4bd; --accent: #38bdf8; }
+    :root { --bg: #030912; --panel: rgba(8, 17, 30, 0.78); --border: rgba(148, 179, 209, 0.16); --text: #f1f7fd; --muted: #8ea6bf; --accent: #38bdf8; }
     * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: rgba(125, 211, 252, 0.24) transparent; }
     *::-webkit-scrollbar { width: 7px; height: 7px; }
     *::-webkit-scrollbar-track { background: transparent; }
     *::-webkit-scrollbar-thumb { background: rgba(125, 211, 252, 0.22); border-radius: 999px; }
     ::selection { background: #e8f3ff; color: #030912; }
-    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 15% 0%, rgba(29, 78, 128, 0.14), transparent 48%), var(--bg); color: var(--text); font: 400 15.5px/1.65 "Inter", "Segoe UI", system-ui, sans-serif; }
-    .wrap { max-width: 780px; margin: 0 auto; padding: 32px 24px 64px; }
-    .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 18% 0%, rgba(24, 86, 146, 0.18), transparent 48%), var(--bg); color: var(--text); font: 400 15px/1.65 "Inter", "Segoe UI", system-ui, sans-serif; }
+    .wrap { max-width: 800px; margin: 0 auto; padding: 32px 24px 64px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 32px; padding-bottom: 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
     .brand { display: flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; font-family: "Valorant", "Segoe UI", sans-serif; font-size: 22px; letter-spacing: .07em; }
-    .brand img { width: 40px; height: 40px; border-radius: 50%; -webkit-mask-image: radial-gradient(circle, #000 54%, transparent 94%); mask-image: radial-gradient(circle, #000 54%, transparent 94%); }
-    .back { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 14px; }
+    .brand img { width: 38px; height: 38px; border-radius: 50%; -webkit-mask-image: radial-gradient(circle, #000 52%, transparent 94%); mask-image: radial-gradient(circle, #000 52%, transparent 94%); }
+    .top-links { display: flex; align-items: center; gap: 16px; font-size: 14px; font-weight: 600; }
+    .top-links a { color: var(--accent); text-decoration: none; }
+    .top-links a:hover { color: #fff; }
     h1, h2 { font-family: "Space Grotesk", "Inter", sans-serif; }
-    h2 { margin: 0 0 8px; font-size: 18px; color: #ffffff; }
-    p, li { color: var(--muted); font-size: 15px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; margin-top: 18px; }
+    h1 { margin: 0 0 8px; font-size: 28px; color: #fff; }
+    h2 { margin: 0 0 8px; font-size: 17.5px; color: #ffffff; }
+    p, li { color: var(--muted); font-size: 14.5px; }
+    ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; margin-top: 16px; }
     a { color: var(--accent); }
   </style>
 </head>
@@ -32,25 +36,33 @@
   <div class="wrap">
     <div class="top">
       <a class="brand" href="index.html"><img src="images/logo-smooth.png" alt="BlupBlup"><span>BLUPBLUP</span></a>
-      <a class="back" href="index.html">← Ana Sayfa</a>
+      <div class="top-links">
+        <a href="terms.html">Şartlar &amp; İade</a>
+        <a href="index.html">← Ana Sayfa</a>
+      </div>
     </div>
 
-    <h1>Gizlilik Politikası / Privacy Policy</h1>
-    <p>BlupBlup hem tamamen çevrimdışı hem de isteğe bağlı çevrimiçi özelliklerle çalışır.</p>
+    <h1>Gizlilik Politikası</h1>
+    <p>BlupBlup platformu ve Auth altyapısında kullanıcı verileri minimum düzeyde, yalnızca güvenlik ve lisans doğrulaması amacıyla işlenir.</p>
 
     <div class="card">
-      <h2>1. Cihazındaki Yerel Veriler</h2>
-      <p>Antrenman skorların, hassasiyetin, crosshair ayarların, tuş atamaların ve Client üzerinden seçtiğin DLL yolu yalnızca kendi bilgisayarında saklanır. Hesap açmadan çevrimdışı misafir modunda her özelliği kullanabilirsin.</p>
+      <h2>1. HWID ve IP Hash Politikası (Yalnızca Auth &amp; Yasaklama)</h2>
+      <p>BlupBlup yazılımları ve Auth sistemi giriş sırasında yalnızca cihaz donanım kimliği (HWID) ve bağlantı IP adresini okur.</p>
+      <ul>
+        <li>Toplanan HWID ve IP bilgileri kesinlikle açık metin (plaintext) olarak saklanmaz; tamamı tek yönlü kriptografik hash değerine dönüştürülür.</li>
+        <li>Bu hash değerleri yalnızca kullanıcı doğrulaması, lisans/hesap güvenliği ve kural ihlali durumunda Auth üzerinden kalıcı yasaklama uygulanabilmesi için tutulur.</li>
+        <li>Üçüncü taraflara satılmaz, reklam veya profilleme amacıyla kullanılmaz.</li>
+      </ul>
     </div>
 
     <div class="card">
-      <h2>2. İsteğe Bağlı Hesap ve Çok Oyunculu Verileri</h2>
-      <p>Lobilerde, rank sisteminde, 1v1 HvH eşleştirmede veya Infinite Deathmatch maçlarında skorlarının kaydedilebilmesi için giriş yaparsan kullanıcı adın, şifrelenmiş hesap bilgilerin ve maç istatistiklerin BlupBlup sunucularında güvenli ve şifreli şekilde tutulur. Üçüncü taraf reklam takipçisi bulunmaz.</p>
+      <h2>2. Yerel Ayarlar ve İsteğe Bağlı Hesap Verileri</h2>
+      <p>Oyun içi ayarlar, nişangah ve antrenman verileri kendi bilgisayarında tutulur. Çevrimiçi sıralama ve lobi özellikleri için açılan hesaplarda kullanıcı adı ve şifrelenmiş oturum verileri sunucularımızda korunur.</p>
     </div>
 
     <div class="card">
-      <h2>3. Açık Kaynak ve Sorumluluk Reddi</h2>
-      <p>BlupBlup, <a href="https://github.com/unkwsr/open-aim" target="_blank" rel="noopener">openVaim (open-aim)</a> projesinin açık kaynaklı bir forkudur. Riot Games veya VALORANT ile resmi bir bağlantısı yoktur.</p>
+      <h2>3. Açık Kaynak ve Bağlantılar</h2>
+      <p>BlupBlup oyun istemcisi açık kaynaklı <a href="https://github.com/unkwsr/open-aim" target="_blank" rel="noopener">openVaim (open-aim)</a> projesinin bağımsız bir forkudur. Satın alma, iade ve kullanım kuralları için <a href="terms.html">Kullanım Şartları &amp; İade Koşulları</a> sayfasını inceleyebilirsin.</p>
     </div>
   </div>
 </body>
