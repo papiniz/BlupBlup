@@ -76,11 +76,18 @@ function sanitizeNumber(val) {
   return Number.isFinite(num) && num > 0 ? Math.round(num * 100) / 100 : null;
 }
 
+function sanitizePercent(val) {
+  if (val === null || val === undefined || val === "") return 0;
+  const num = Math.round(Number(val));
+  return Number.isFinite(num) && num > 0 ? Math.min(num, 95) : 0;
+}
+
 function normalizeProduct(raw, index) {
   const allowedStatuses = new Set(["active", "updating", "offline", "coming_soon"]);
   const name = String(raw?.name || "").trim() || `Product ${index + 1}`;
   const rawId = String(raw?.id || "").trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `product-${index + 1}`;
   const prices = raw?.prices || {};
+  const disc = raw?.discount || {};
   return {
     id: rawId.slice(0, 64),
     name: name.slice(0, 96),
@@ -92,10 +99,16 @@ function normalizeProduct(raw, index) {
     videoUrl: String(raw?.videoUrl || "").trim().slice(0, 512),
     imageUrl: String(raw?.imageUrl || "").trim().slice(0, 512),
     prices: {
+      daily: sanitizeNumber(prices.daily),
       weekly: sanitizeNumber(prices.weekly),
       monthly: sanitizeNumber(prices.monthly),
       season: sanitizeNumber(prices.season),
       lifetime: sanitizeNumber(prices.lifetime)
+    },
+    discount: {
+      percent: sanitizePercent(disc.percent),
+      label: String(disc.label || "").trim().slice(0, 48),
+      endsAt: String(disc.endsAt || "").trim().slice(0, 40)
     },
     features: (Array.isArray(raw?.features) ? raw.features : [])
       .map((f) => String(f || "").trim())
@@ -106,10 +119,18 @@ function normalizeProduct(raw, index) {
 
 function normalizeCatalog(raw) {
   const currency = ["USD", "EUR", "TRY"].includes(raw?.currency) ? raw.currency : "USD";
+  const camp = raw?.campaign || {};
   const products = (Array.isArray(raw?.products) ? raw.products : []).map(normalizeProduct);
   return {
     currency,
     paymentMethods: ["LTC", "Gift Card (Discord)"],
+    campaign: {
+      active: Boolean(camp.active),
+      title: String(camp.title || "").trim().slice(0, 80),
+      code: String(camp.code || "").trim().slice(0, 24).toUpperCase(),
+      percent: sanitizePercent(camp.percent),
+      endsAt: String(camp.endsAt || "").trim().slice(0, 40)
+    },
     updatedAt: new Date().toISOString(),
     products
   };

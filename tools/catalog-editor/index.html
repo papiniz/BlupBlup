@@ -21,9 +21,23 @@
     }
 
     @font-face {
-      font-family: "Space Grotesk";
-      src: url("/fonts/SpaceGrotesk-Bold.woff2") format("woff2");
+      font-family: "Plus Jakarta Sans";
+      src: url("/fonts/Jakarta-Latin-600.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      src: url("/fonts/Jakarta-Latin-700.woff2") format("woff2");
       font-weight: 700;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "JetBrains Mono";
+      src: url("/fonts/JetBrainsMono-SemiBold.woff2") format("woff2");
+      font-weight: 600;
       font-display: swap;
     }
 
@@ -32,12 +46,12 @@
       --panel: #081220;
       --panel-2: #0c182a;
       --border: rgba(148, 179, 209, 0.16);
-      --border-hi: rgba(56, 189, 248, 0.42);
+      --border-hi: rgba(56, 189, 248, 0.45);
       --text: #f1f7fd;
       --muted: #8ea6bf;
       --accent: #38bdf8;
       --coral: #ff4655;
-      --green: #4ade80;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     * {
@@ -46,15 +60,8 @@
       scrollbar-color: rgba(125, 211, 252, 0.24) transparent;
     }
 
-    *::-webkit-scrollbar {
-      width: 7px;
-      height: 7px;
-    }
-
-    *::-webkit-scrollbar-thumb {
-      background: rgba(125, 211, 252, 0.22);
-      border-radius: 999px;
-    }
+    *::-webkit-scrollbar { width: 7px; height: 7px; }
+    *::-webkit-scrollbar-thumb { background: rgba(125, 211, 252, 0.22); border-radius: 999px; }
 
     body {
       margin: 0;
@@ -68,50 +75,23 @@
     }
 
     .topbar {
-      height: 60px;
+      height: 62px;
       padding: 0 20px;
       border-bottom: 1px solid var(--border);
-      background: rgba(6, 13, 24, 0.92);
+      background: rgba(6, 13, 24, 0.94);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
       flex-shrink: 0;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 30px; height: 30px; border-radius: 50%; }
+    .brand strong { font-family: "Valorant", "Plus Jakarta Sans", sans-serif; font-size: 18px; letter-spacing: 0.08em; padding-top: 2px; }
+    .brand span { font-size: 12.5px; font-weight: 600; color: var(--muted); padding-left: 10px; border-left: 1px solid var(--border); }
 
-    .brand img {
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-    }
-
-    .brand strong {
-      font-family: "Valorant", "Space Grotesk", sans-serif;
-      font-size: 18px;
-      letter-spacing: 0.08em;
-      padding-top: 2px;
-    }
-
-    .brand span {
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--muted);
-      padding-left: 10px;
-      border-left: 1px solid var(--border);
-    }
-
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .status-tag {
       font-size: 12px;
@@ -123,130 +103,81 @@
       border: 1px solid var(--border);
     }
 
-    .status-tag.dirty {
-      color: #fde68a;
-      border-color: rgba(251, 191, 36, 0.45);
-      background: rgba(251, 191, 36, 0.1);
-    }
-
-    .status-tag.saved {
-      color: #86efac;
-      border-color: rgba(74, 222, 128, 0.4);
-      background: rgba(74, 222, 128, 0.1);
-    }
+    .status-tag.dirty { color: #fde68a; border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.1); }
+    .status-tag.saved { color: #86efac; border-color: rgba(74, 222, 128, 0.4); background: rgba(74, 222, 128, 0.1); }
 
     .btn {
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(148, 198, 235, 0.2);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.035) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.28);
       color: var(--text);
       height: 36px;
       padding: 0 14px;
-      border-radius: 9px;
-      font: 600 13px/1 "Inter", sans-serif;
+      border-radius: 10px;
+      font: 600 13px/1 "Plus Jakarta Sans", "Inter", sans-serif;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      transition: background 0.15s ease, border-color 0.15s ease;
+      transition: transform 0.16s var(--ease), border-color 0.16s ease, background 0.16s ease;
     }
 
-    .btn:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: var(--border-hi);
-    }
+    .btn:hover { border-color: var(--border-hi); transform: translateY(-1px); }
+    .btn:active { transform: translateY(1px) scale(0.985); }
 
     .btn-primary {
-      background: var(--accent);
-      border-color: transparent;
-      color: #041320;
+      background: linear-gradient(180deg, #56ccf9 0%, #26a0db 100%);
+      border-color: rgba(255, 255, 255, 0.24);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px -6px rgba(56, 189, 248, 0.55);
+      color: #031320;
       font-weight: 700;
     }
 
-    .btn-primary:hover {
-      background: #67d3ff;
-      border-color: transparent;
-    }
+    .btn-primary:hover { filter: brightness(1.06); border-color: rgba(255, 255, 255, 0.35); }
 
     .btn-danger {
       color: #fda4af;
-      border-color: rgba(244, 63, 94, 0.28);
-      background: rgba(244, 63, 94, 0.08);
-    }
-
-    .btn-danger:hover {
-      background: rgba(244, 63, 94, 0.18);
-      border-color: rgba(244, 63, 94, 0.5);
+      border-color: rgba(244, 63, 94, 0.34);
+      background: linear-gradient(180deg, rgba(244, 63, 94, 0.16) 0%, rgba(244, 63, 94, 0.06) 100%);
     }
 
     .select-sm {
       height: 36px;
-      border-radius: 9px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: #fff;
       padding: 0 10px;
-      font: 600 12.5px "Inter", sans-serif;
+      font: 600 12.5px "Plus Jakarta Sans", "Inter", sans-serif;
       outline: none;
     }
 
-    .workspace {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: 280px minmax(0, 1fr) 370px;
-    }
+    .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr) 390px; }
 
-    .sidebar {
-      border-right: 1px solid var(--border);
-      background: rgba(6, 13, 24, 0.65);
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-    }
+    .sidebar { border-right: 1px solid var(--border); background: rgba(6, 13, 24, 0.65); display: flex; flex-direction: column; min-height: 0; }
+    .side-top { padding: 14px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }
 
-    .side-top {
-      padding: 14px;
-      border-bottom: 1px solid var(--border);
-      display: grid;
-      gap: 8px;
-    }
-
-    .inp,
-    .textarea,
-    select.inp {
+    .inp, .textarea, select.inp {
       width: 100%;
-      background: rgba(4, 9, 16, 0.85);
+      background: rgba(4, 9, 16, 0.88);
       border: 1px solid var(--border);
-      border-radius: 9px;
+      border-radius: 10px;
       color: #fff;
       padding: 9px 11px;
       font: 500 13.5px/1.4 "Inter", sans-serif;
       outline: none;
+      transition: border-color 0.15s ease;
     }
 
-    .inp:focus,
-    .textarea:focus {
-      border-color: var(--accent);
-    }
+    .inp:focus, .textarea:focus { border-color: var(--accent); }
+    .textarea { resize: vertical; min-height: 76px; }
 
-    .textarea {
-      resize: vertical;
-      min-height: 76px;
-    }
-
-    .prod-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
+    .prod-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 
     .side-item {
       border: 1px solid var(--border);
       background: rgba(12, 24, 42, 0.55);
-      border-radius: 11px;
+      border-radius: 12px;
       padding: 11px 12px;
       cursor: pointer;
       display: grid;
@@ -254,91 +185,34 @@
       transition: border-color 0.15s ease, background 0.15s ease;
     }
 
-    .side-item:hover {
-      border-color: rgba(148, 198, 235, 0.32);
-    }
-
-    .side-item.active {
-      border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.1);
-    }
-
-    .side-item-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .side-item-top b {
-      font-size: 13.5px;
-      color: #fff;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .side-item-sub {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .side-item-actions {
-      display: flex;
-      gap: 4px;
-      justify-content: flex-end;
-    }
+    .side-item:hover { border-color: rgba(148, 198, 235, 0.34); }
+    .side-item.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.1); }
+    .side-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .side-item-top b { font: 700 13.5px/1.2 "Plus Jakarta Sans", "Inter", sans-serif; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .side-item-sub { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    .side-item-actions { display: flex; gap: 4px; justify-content: flex-end; }
 
     .mini-btn {
       border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04);
       color: var(--muted);
-      border-radius: 6px;
+      border-radius: 7px;
       height: 24px;
-      padding: 0 7px;
+      padding: 0 8px;
       font: 600 11px/1 "Inter", sans-serif;
       cursor: pointer;
     }
+    .mini-btn:hover { color: #fff; border-color: var(--border-hi); }
 
-    .mini-btn:hover {
-      color: #fff;
-      border-color: var(--border-hi);
-    }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      background: #4ade80;
-    }
-
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: #4ade80; }
     .dot[data-s="updating"] { background: #fbbf24; }
     .dot[data-s="offline"] { background: #f87171; }
     .dot[data-s="coming_soon"] { background: #38bdf8; }
 
-    .editor-pane {
-      overflow-y: auto;
-      padding: 22px 26px 40px;
-      min-height: 0;
-    }
+    .editor-pane { overflow-y: auto; padding: 22px 26px 44px; min-height: 0; }
+    .empty-pane { height: 100%; display: grid; place-items: center; text-align: center; color: var(--muted); }
 
-    .empty-pane {
-      height: 100%;
-      display: grid;
-      place-items: center;
-      text-align: center;
-      color: var(--muted);
-    }
-
-    .form-grid {
-      max-width: 760px;
-      display: grid;
-      gap: 18px;
-    }
+    .form-grid { max-width: 780px; display: grid; gap: 18px; }
 
     .card {
       background: var(--panel);
@@ -349,63 +223,23 @@
       gap: 14px;
     }
 
-    .card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .card h2 { margin: 0; font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-size: 16px; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
 
-    .card h2 {
-      margin: 0;
-      font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 16px;
-      color: #fff;
-    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .row-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 
-    .row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
+    .field { display: grid; gap: 6px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
 
-    .row-4 {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-    }
+    .upload-row { display: flex; gap: 8px; align-items: center; }
+    .upload-row .inp { flex: 1; }
+    .feat-rows { display: grid; gap: 8px; }
+    .feat-row { display: flex; gap: 6px; align-items: center; }
 
-    .field {
-      display: grid;
-      gap: 6px;
-    }
-
-    .field label {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-    }
-
-    .upload-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .upload-row .inp {
-      flex: 1;
-    }
-
-    .feat-rows {
-      display: grid;
-      gap: 8px;
-    }
-
-    .feat-row {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
+    .toggle-lbl { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #e2ecf7; cursor: pointer; }
+    .toggle-lbl input { accent-color: var(--accent); width: 16px; height: 16px; }
 
     .preview-pane {
       border-left: 1px solid var(--border);
@@ -416,21 +250,34 @@
       flex-direction: column;
       gap: 14px;
       min-height: 0;
+      perspective: 1100px;
     }
 
-    .preview-tabs {
-      display: flex;
-      gap: 6px;
-    }
+    .preview-tabs { display: flex; gap: 6px; }
 
     .preview-card {
-      background: rgba(8, 17, 30, 0.88);
-      border: 1px solid var(--border);
-      border-radius: 16px;
+      position: relative;
+      background: linear-gradient(165deg, rgba(14, 28, 48, 0.9) 0%, rgba(7, 15, 27, 0.94) 100%);
+      border: 1px solid rgba(148, 198, 235, 0.2);
+      border-radius: 18px;
       overflow: hidden;
+      transform-style: preserve-3d;
+      will-change: transform;
+      box-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.72);
+    }
+
+    .preview-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(56, 189, 248, 0.14), transparent 72%);
+      opacity: var(--glare, 0);
+      transition: opacity 0.2s ease;
     }
 
     .pv-media {
+      position: relative;
       aspect-ratio: 16 / 9;
       background: radial-gradient(circle at 30% 25%, rgba(56, 189, 248, 0.16), rgba(4, 10, 18, 0.96));
       border-bottom: 1px solid var(--border);
@@ -439,111 +286,55 @@
       overflow: hidden;
     }
 
-    .pv-media video,
-    .pv-media img,
-    .pv-media iframe {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      border: 0;
-      display: block;
-    }
+    .pv-media video, .pv-media img, .pv-media iframe { width: 100%; height: 100%; object-fit: cover; border: 0; display: block; }
+    .pv-media span { font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(186, 214, 242, 0.5); }
 
-    .pv-media span {
-      font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: rgba(186, 214, 242, 0.5);
-    }
-
-    .pv-body {
-      padding: 16px 18px 18px;
-      display: grid;
-      gap: 12px;
-    }
-
-    .pv-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .pv-game {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #7dd3fc;
-    }
-
-    .pv-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 3px 9px;
+    .pv-disc-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 5px 10px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(255, 255, 255, 0.04);
+      background: linear-gradient(180deg, rgba(255, 70, 85, 0.96), rgba(210, 32, 48, 0.96));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 14px rgba(0, 0, 0, 0.45);
+      color: #fff;
+      font: 700 11px/1 "JetBrains Mono", monospace;
+      letter-spacing: 0.03em;
     }
 
-    .pv-tiers {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .pv-body { padding: 16px 18px 18px; display: grid; gap: 12px; }
+    .pv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pv-game { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #7dd3fc; }
+    .pv-status { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); }
 
+    .pv-tiers { display: flex; flex-wrap: wrap; gap: 6px; }
     .pv-tier {
-      border: 1px solid var(--border);
-      background: rgba(4, 9, 16, 0.7);
+      border: 1px solid rgba(148, 179, 209, 0.18);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
       color: var(--muted);
-      border-radius: 8px;
-      padding: 5px 9px;
-      font: 600 11.5px "Inter", sans-serif;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font: 600 11.5px/1 "Plus Jakarta Sans", "Inter", sans-serif;
       cursor: pointer;
     }
+    .pv-tier.active { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.55); color: #fff; }
 
-    .pv-tier.active {
-      background: rgba(56, 189, 248, 0.18);
-      border-color: rgba(56, 189, 248, 0.5);
-      color: #fff;
-    }
+    .pv-feats { margin: 0; padding-left: 16px; display: grid; gap: 4px; font-size: 12.5px; color: #cbd8e6; }
 
-    .pv-feats {
-      margin: 0;
-      padding-left: 16px;
-      display: grid;
-      gap: 4px;
-      font-size: 12.5px;
-      color: #cbd8e6;
-    }
-
-    .pv-foot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-
-    .pv-price {
-      font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 20px;
-      font-weight: 700;
-    }
+    .pv-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--border); }
+    .pv-price-wrap { display: flex; align-items: baseline; gap: 8px; }
+    .pv-price-old { font: 600 13px/1 "JetBrains Mono", monospace; color: #6b849e; text-decoration: line-through; }
+    .pv-price { font-family: "JetBrains Mono", monospace; font-size: 20px; font-weight: 600; color: #fff; }
 
     .pv-buy {
-      background: var(--coral);
+      background: linear-gradient(180deg, #ff5866 0%, #df2c3c 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 18px -5px rgba(255, 70, 85, 0.5);
       color: #fff;
-      border: 0;
-      border-radius: 8px;
-      height: 34px;
-      padding: 0 14px;
-      font: 700 12.5px "Space Grotesk", "Inter", sans-serif;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      height: 36px;
+      padding: 0 16px;
+      font: 700 13px/1 "Plus Jakarta Sans", "Inter", sans-serif;
     }
 
     pre.json-box {
@@ -553,16 +344,16 @@
       border: 1px solid var(--border);
       background: #040910;
       color: #9dd6ff;
-      font: 11.5px/1.5 ui-monospace, Consolas, monospace;
+      font: 11.5px/1.5 "JetBrains Mono", Consolas, monospace;
       overflow: auto;
-      max-height: 460px;
+      max-height: 480px;
     }
 
-    @media (max-width: 1120px) {
+    @media (max-width: 1160px) {
       body { height: auto; overflow: auto; }
       .workspace { grid-template-columns: 1fr; }
       .sidebar, .preview-pane { border: 0; border-top: 1px solid var(--border); }
-      .row-2, .row-4 { grid-template-columns: 1fr 1fr; }
+      .row-2, .row-3, .row-5 { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
@@ -581,8 +372,9 @@
         <option value="EUR">EUR (€)</option>
         <option value="TRY">TRY (₺)</option>
       </select>
+      <button class="btn" id="campToggleBtn" type="button">Mağaza Kampanyası</button>
       <button class="btn" id="newProdBtn" type="button">+ Yeni Ürün</button>
-      <button class="btn btn-primary" id="saveBtn" type="button">Kaydet (products.json)</button>
+      <button class="btn btn-primary" id="saveBtn" type="button">Kaydet</button>
     </div>
   </header>
 
@@ -605,7 +397,7 @@
 
     <aside class="preview-pane">
       <div class="preview-tabs">
-        <button class="btn" id="pvModeCard" type="button">Canlı Kart Önizlemesi</button>
+        <button class="btn" id="pvModeCard" type="button">Canlı 3D Önizleme</button>
         <button class="btn" id="pvModeJson" type="button">JSON</button>
       </div>
       <div id="previewBox"></div>
@@ -625,11 +417,17 @@
         coming_soon: "Yakında"
       };
 
-      let catalog = { currency: "USD", paymentMethods: ["LTC", "Gift Card (Discord)"], products: [] };
+      let catalog = {
+        currency: "USD",
+        paymentMethods: ["LTC", "Gift Card (Discord)"],
+        campaign: { active: false, title: "", code: "", percent: 0, endsAt: "" },
+        products: []
+      };
       let selectedIdx = -1;
       let dirty = false;
       let previewMode = "card";
-      let previewTierKey = "monthly";
+      let previewTierKey = "daily";
+      let showCampaignView = false;
 
       function markDirty(state = true) {
         dirty = state;
@@ -647,7 +445,7 @@
       function createEmptyProduct() {
         return {
           id: `product-${Date.now().toString(36)}`,
-          name: "Yeni Ürün",
+          name: "BlupBlup Yeni Paket",
           game: "BlupBlup",
           status: "active",
           statusLabel: "",
@@ -655,19 +453,35 @@
           summary: "",
           videoUrl: "",
           imageUrl: "",
-          prices: { weekly: null, monthly: null, season: null, lifetime: null },
+          prices: { daily: null, weekly: null, monthly: null, season: null, lifetime: null },
+          discount: { percent: 0, label: "", endsAt: "" },
           features: []
         };
       }
 
       function priceSummary(p) {
         const s = SYM[p.currency || catalog.currency] || "$";
-        const vals = [p.prices?.weekly, p.prices?.monthly, p.prices?.season, p.prices?.lifetime]
+        const vals = [p.prices?.daily, p.prices?.weekly, p.prices?.monthly, p.prices?.season, p.prices?.lifetime]
           .map(Number)
           .filter((n) => Number.isFinite(n) && n > 0);
         if (!vals.length) return "Fiyat yok";
         const min = Math.min(...vals);
         return vals.length > 1 ? `${s}${min}+` : `${s}${min}`;
+      }
+
+      function effectiveDiscount(prod) {
+        const now = Date.now();
+        const pd = prod.discount || {};
+        const pdEnd = pd.endsAt ? Date.parse(pd.endsAt) : Infinity;
+        if (Number(pd.percent) > 0 && pdEnd > now) {
+          return { percent: Number(pd.percent), label: pd.label || `%${pd.percent} İndirim`, endsAt: pd.endsAt || "" };
+        }
+        const gc = catalog.campaign || {};
+        const gcEnd = gc.endsAt ? Date.parse(gc.endsAt) : Infinity;
+        if (gc.active && Number(gc.percent) > 0 && gcEnd > now) {
+          return { percent: Number(gc.percent), label: gc.title || gc.code || `%${gc.percent} İndirim`, endsAt: gc.endsAt || "" };
+        }
+        return null;
       }
 
       function renderSidebar() {
@@ -694,8 +508,9 @@
 
         for (const { p, idx } of visible) {
           const item = document.createElement("div");
-          item.className = `side-item${idx === selectedIdx ? " active" : ""}`;
+          item.className = `side-item${!showCampaignView && idx === selectedIdx ? " active" : ""}`;
           item.addEventListener("click", () => {
+            showCampaignView = false;
             selectedIdx = idx;
             renderAll();
           });
@@ -714,7 +529,7 @@
           const g = document.createElement("span");
           g.textContent = p.game || "-";
           const pr = document.createElement("span");
-          pr.textContent = priceSummary(p);
+          pr.textContent = p.discount?.percent ? `${priceSummary(p)} (-%${p.discount.percent})` : priceSummary(p);
           sub.append(g, pr);
 
           const acts = document.createElement("div");
@@ -756,6 +571,7 @@
         copy.id = `${copy.id}-copy-${Date.now().toString(36).slice(-3)}`;
         copy.name = `${copy.name} (Kopya)`;
         catalog.products.splice(idx + 1, 0, copy);
+        showCampaignView = false;
         selectedIdx = idx + 1;
         markDirty();
         renderAll();
@@ -786,14 +602,75 @@
         renderAll();
       }
 
+      function renderCampaignEditor(pane) {
+        if (!catalog.campaign) catalog.campaign = { active: false, title: "", code: "", percent: 0, endsAt: "" };
+        const camp = catalog.campaign;
+
+        const form = document.createElement("div");
+        form.className = "form-grid";
+
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `<div class="card-head"><h2>Genel Mağaza Kampanyası</h2></div>`;
+        const backBtn = document.createElement("button");
+        backBtn.type = "button";
+        backBtn.className = "btn";
+        backBtn.textContent = "Ürün Editörüne Dön";
+        backBtn.addEventListener("click", () => { showCampaignView = false; renderAll(); });
+        card.querySelector(".card-head").append(backBtn);
+
+        const togLbl = document.createElement("label");
+        togLbl.className = "toggle-lbl";
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = Boolean(camp.active);
+        chk.addEventListener("change", () => { camp.active = chk.checked; markDirty(); renderPreview(); });
+        togLbl.append(chk, "Mağaza genelinde kampanya bannerı ve indirimi aktif");
+
+        const r1 = document.createElement("div");
+        r1.className = "row-2";
+        r1.append(
+          makeField("Kampanya Başlığı", makeInput(camp.title, (v) => { camp.title = v; }, "Örn: Yeni Sezon Fırsatı")),
+          makeField("Kampanya Kodu / Etiketi", makeInput(camp.code, (v) => { camp.code = v.toUpperCase(); }, "Örn: BLUP15"))
+        );
+
+        const r2 = document.createElement("div");
+        r2.className = "row-2";
+        const pInp = document.createElement("input");
+        pInp.type = "number";
+        pInp.min = "0";
+        pInp.max = "95";
+        pInp.className = "inp";
+        pInp.value = camp.percent || "";
+        pInp.placeholder = "0";
+        pInp.addEventListener("input", () => { camp.percent = Math.min(95, Math.max(0, Number(pInp.value) || 0)); markDirty(); renderPreview(); });
+
+        const eInp = document.createElement("input");
+        eInp.type = "datetime-local";
+        eInp.className = "inp";
+        eInp.value = (camp.endsAt || "").slice(0, 16);
+        eInp.addEventListener("input", () => { camp.endsAt = eInp.value; markDirty(); renderPreview(); });
+
+        r2.append(makeField("Genel İndirim Oranı (%)", pInp), makeField("Bitiş Tarihi / Saati (Opsiyonel)", eInp));
+        card.append(togLbl, r1, r2);
+        form.append(card);
+        pane.append(form);
+      }
+
       function renderEditor() {
         const pane = $("editorPane");
         pane.replaceChildren();
+
+        if (showCampaignView) {
+          renderCampaignEditor(pane);
+          return;
+        }
+
         const prod = catalog.products[selectedIdx];
         if (!prod) {
           const empty = document.createElement("div");
           empty.className = "empty-pane";
-          empty.innerHTML = `<div><h3 style="margin:0 0 8px;color:#fff">Düzenlenecek ürün seçilmedi</h3><p style="margin:0 0 16px">Soldan bir ürün seç veya yeni ürün ekle. Kaydettiğinde docs/products.json güncellenir.</p></div>`;
+          empty.innerHTML = `<div><h3 style="margin:0 0 8px;color:#fff">Düzenlenecek ürün seçilmedi</h3><p style="margin:0 0 16px">Soldan bir ürün seç veya yeni ürün ekle.</p></div>`;
           const addBtn = document.createElement("button");
           addBtn.type = "button";
           addBtn.className = "btn btn-primary";
@@ -819,9 +696,10 @@
 
         const r1 = document.createElement("div");
         r1.className = "row-2";
-        const fName = makeField("Ürün Adı", makeInput(prod.name, (v) => { prod.name = v; }));
-        const fGame = makeField("Hangi Oyun / Kategori İçin", makeInput(prod.game, (v) => { prod.game = v; }, "Örn: BlupBlup, CS2, Valorant..."));
-        r1.append(fName, fGame);
+        r1.append(
+          makeField("Ürün Adı", makeInput(prod.name, (v) => { prod.name = v; })),
+          makeField("Hangi Oyun / Kategori İçin", makeInput(prod.game, (v) => { prod.game = v; }, "Örn: BlupBlup, Stüdyo..."))
+        );
 
         const r2 = document.createElement("div");
         r2.className = "row-2";
@@ -840,23 +718,21 @@
           renderSidebar();
           renderPreview();
         });
-        const fStLabel = makeField("Özel Durum Etiketi (Opsiyonel)", makeInput(prod.statusLabel, (v) => { prod.statusLabel = v; }, "Boşsa durum adını kullanır"));
-        r2.append(makeField("Durum", stSel), fStLabel);
+        r2.append(
+          makeField("Durum", stSel),
+          makeField("Özel Durum Etiketi (Opsiyonel)", makeInput(prod.statusLabel, (v) => { prod.statusLabel = v; }, "Boşsa durum adını kullanır"))
+        );
 
         const ta = document.createElement("textarea");
         ta.className = "textarea";
         ta.value = prod.summary || "";
         ta.placeholder = "Ürünün kısa açıklaması...";
-        ta.addEventListener("input", () => {
-          prod.summary = ta.value;
-          markDirty();
-          renderPreview();
-        });
+        ta.addEventListener("input", () => { prod.summary = ta.value; markDirty(); renderPreview(); });
         baseCard.append(r1, r2, makeField("Kısa Açıklama", ta));
 
         const priceCard = document.createElement("div");
         priceCard.className = "card";
-        priceCard.innerHTML = `<div class="card-head"><h2>Fiyatlandırma (Boş bırakılan plan sitede gizlenir)</h2></div>`;
+        priceCard.innerHTML = `<div class="card-head"><h2>Fiyatlandırma</h2></div>`;
         const curSel = document.createElement("select");
         curSel.className = "select-sm";
         for (const [val, txt] of [["", "Varsayılan"], ["USD", "USD ($)"], ["EUR", "EUR (€)"], ["TRY", "TRY (₺)"]]) {
@@ -866,18 +742,13 @@
           opt.selected = (prod.currency || "") === val;
           curSel.append(opt);
         }
-        curSel.addEventListener("change", () => {
-          prod.currency = curSel.value;
-          markDirty();
-          renderSidebar();
-          renderPreview();
-        });
+        curSel.addEventListener("change", () => { prod.currency = curSel.value; markDirty(); renderSidebar(); renderPreview(); });
         priceCard.querySelector(".card-head").append(curSel);
 
         const prGrid = document.createElement("div");
-        prGrid.className = "row-4";
+        prGrid.className = "row-5";
         if (!prod.prices) prod.prices = {};
-        for (const [k, lbl] of [["weekly", "Haftalık"], ["monthly", "Aylık"], ["season", "3 Aylık"], ["lifetime", "Ömür Boyu"]]) {
+        for (const [k, lbl] of [["daily", "Günlük"], ["weekly", "Haftalık"], ["monthly", "Aylık"], ["season", "3 Aylık"], ["lifetime", "Ömür Boyu"]]) {
           const inp = document.createElement("input");
           inp.type = "number";
           inp.step = "0.01";
@@ -896,10 +767,41 @@
         }
         priceCard.append(prGrid);
 
+        const discCard = document.createElement("div");
+        discCard.className = "card";
+        discCard.innerHTML = `<div class="card-head"><h2>Ürün İndirimi &amp; Kampanya</h2></div>`;
+        if (!prod.discount) prod.discount = { percent: 0, label: "", endsAt: "" };
+        const discGrid = document.createElement("div");
+        discGrid.className = "row-3";
+        const dPct = document.createElement("input");
+        dPct.type = "number";
+        dPct.min = "0";
+        dPct.max = "95";
+        dPct.className = "inp";
+        dPct.value = prod.discount.percent || "";
+        dPct.placeholder = "0";
+        dPct.addEventListener("input", () => {
+          prod.discount.percent = Math.min(95, Math.max(0, Math.round(Number(dPct.value) || 0)));
+          markDirty();
+          renderSidebar();
+          renderPreview();
+        });
+        const dLbl = makeInput(prod.discount.label, (v) => { prod.discount.label = v; }, "Örn: Flaş İndirim");
+        const dEnd = document.createElement("input");
+        dEnd.type = "datetime-local";
+        dEnd.className = "inp";
+        dEnd.value = (prod.discount.endsAt || "").slice(0, 16);
+        dEnd.addEventListener("input", () => {
+          prod.discount.endsAt = dEnd.value;
+          markDirty();
+          renderPreview();
+        });
+        discGrid.append(makeField("İndirim (%)", dPct), makeField("Kampanya Etiketi", dLbl), makeField("Bitiş Zamanı", dEnd));
+        discCard.append(discGrid);
+
         const mediaCard = document.createElement("div");
         mediaCard.className = "card";
         mediaCard.innerHTML = `<div class="card-head"><h2>Video &amp; Kapak Görseli</h2></div>`;
-
         const vRow = document.createElement("div");
         vRow.className = "upload-row";
         const vInp = makeInput(prod.videoUrl, (v) => { prod.videoUrl = v; }, "media/products/demo.mp4 veya YouTube / MP4 linki");
@@ -912,21 +814,18 @@
 
         const iRow = document.createElement("div");
         iRow.className = "upload-row";
-        const iInp = makeInput(prod.imageUrl, (v) => { prod.imageUrl = v; }, "İsteğe bağlı kapak görseli (media/products/cover.png veya URL)");
+        const iInp = makeInput(prod.imageUrl, (v) => { prod.imageUrl = v; }, "media/products/cover.png veya images/hero.jpg");
         const iBtn = document.createElement("button");
         iBtn.type = "button";
         iBtn.className = "btn";
         iBtn.textContent = "Görsel Yükle";
         iBtn.addEventListener("click", () => pickFile(".png,.jpg,.jpeg,.webp,.gif", "imageUrl"));
         iRow.append(iInp, iBtn);
-
-        mediaCard.append(makeField("Tanıtım Videosu", vRow), makeField("Kapak Görseli (Poster)", iRow));
+        mediaCard.append(makeField("Tanıtım Videosu", vRow), makeField("Kapak Görseli", iRow));
 
         const featCard = document.createElement("div");
         featCard.className = "card";
         featCard.innerHTML = `<div class="card-head"><h2>Özellikler</h2></div>`;
-        const featBtns = document.createElement("div");
-        featBtns.style.cssText = "display:flex;gap:8px";
         const addFeatBtn = document.createElement("button");
         addFeatBtn.type = "button";
         addFeatBtn.className = "btn";
@@ -937,8 +836,7 @@
           markDirty();
           renderEditor();
         });
-        featBtns.append(addFeatBtn);
-        featCard.querySelector(".card-head").append(featBtns);
+        featCard.querySelector(".card-head").append(addFeatBtn);
 
         const featRows = document.createElement("div");
         featRows.className = "feat-rows";
@@ -951,26 +849,18 @@
           fi.className = "inp";
           fi.value = ft;
           fi.placeholder = `Özellik ${fIdx + 1}`;
-          fi.addEventListener("input", () => {
-            prod.features[fIdx] = fi.value;
-            markDirty();
-            renderPreview();
-          });
+          fi.addEventListener("input", () => { prod.features[fIdx] = fi.value; markDirty(); renderPreview(); });
           const rm = document.createElement("button");
           rm.type = "button";
           rm.className = "btn btn-danger";
           rm.textContent = "×";
-          rm.addEventListener("click", () => {
-            prod.features.splice(fIdx, 1);
-            markDirty();
-            renderAll();
-          });
+          rm.addEventListener("click", () => { prod.features.splice(fIdx, 1); markDirty(); renderAll(); });
           row.append(fi, rm);
           featRows.append(row);
         });
         featCard.append(featRows);
 
-        form.append(baseCard, priceCard, mediaCard, featCard);
+        form.append(baseCard, priceCard, discCard, mediaCard, featCard);
         pane.append(form);
       }
 
@@ -1028,6 +918,24 @@
         return "";
       }
 
+      function attachPreviewTilt(card) {
+        card.addEventListener("pointermove", (e) => {
+          const r = card.getBoundingClientRect();
+          const x = (e.clientX - r.left) / Math.max(1, r.width);
+          const y = (e.clientY - r.top) / Math.max(1, r.height);
+          const rx = (y - 0.5) * -10;
+          const ry = (x - 0.5) * 10;
+          card.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
+          card.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
+          card.style.setProperty("--glare", "1");
+          card.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-2px)`;
+        });
+        card.addEventListener("pointerleave", () => {
+          card.style.setProperty("--glare", "0");
+          card.style.transform = "perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0px)";
+        });
+      }
+
       function renderPreview() {
         const box = $("previewBox");
         box.replaceChildren();
@@ -1047,6 +955,7 @@
 
         const card = document.createElement("div");
         card.className = "preview-card";
+        attachPreviewTilt(card);
 
         const media = document.createElement("div");
         media.className = "pv-media";
@@ -1075,6 +984,14 @@
           media.append(sp);
         }
 
+        const disc = effectiveDiscount(prod);
+        if (disc) {
+          const badge = document.createElement("div");
+          badge.className = "pv-disc-pill";
+          badge.textContent = `-%${disc.percent} · ${disc.label}`;
+          media.append(badge);
+        }
+
         const body = document.createElement("div");
         body.className = "pv-body";
 
@@ -1082,7 +999,7 @@
         top.className = "pv-top";
         const g = document.createElement("span");
         g.className = "pv-game";
-        g.textContent = prod.game || "Digital";
+        g.textContent = prod.game || "BlupBlup";
         const st = document.createElement("span");
         st.className = "pv-status";
         st.innerHTML = `<span class="dot" data-s="${prod.status || "active"}"></span>`;
@@ -1092,7 +1009,7 @@
         top.append(g, st);
 
         const title = document.createElement("h3");
-        title.style.cssText = "margin:0;font-family:'Space Grotesk',sans-serif;font-size:17px;color:#fff";
+        title.style.cssText = "margin:0;font-family:'Plus Jakarta Sans',sans-serif;font-size:17px;color:#fff";
         title.textContent = prod.name || "Ürün";
 
         const sum = document.createElement("p");
@@ -1101,6 +1018,7 @@
 
         const sym = SYM[prod.currency || catalog.currency] || "$";
         const tiers = [
+          { key: "daily", lbl: "Günlük", val: Number(prod.prices?.daily) },
           { key: "weekly", lbl: "Haftalık", val: Number(prod.prices?.weekly) },
           { key: "monthly", lbl: "Aylık", val: Number(prod.prices?.monthly) },
           { key: "season", lbl: "3 Aylık", val: Number(prod.prices?.season) },
@@ -1132,14 +1050,29 @@
 
         const foot = document.createElement("div");
         foot.className = "pv-foot";
-        const priceEl = document.createElement("div");
-        priceEl.className = "pv-price";
-        priceEl.textContent = activeTier ? `${sym}${activeTier.val}` : "-";
+        const priceWrap = document.createElement("div");
+        priceWrap.className = "pv-price-wrap";
+        if (activeTier && disc) {
+          const finalVal = (activeTier.val * (1 - disc.percent / 100)).toFixed(2).replace(/\.00$/, "");
+          const oldEl = document.createElement("span");
+          oldEl.className = "pv-price-old";
+          oldEl.textContent = `${sym}${activeTier.val}`;
+          const newEl = document.createElement("div");
+          newEl.className = "pv-price";
+          newEl.textContent = `${sym}${finalVal}`;
+          priceWrap.append(oldEl, newEl);
+        } else {
+          const newEl = document.createElement("div");
+          newEl.className = "pv-price";
+          newEl.textContent = activeTier ? `${sym}${activeTier.val}` : "-";
+          priceWrap.append(newEl);
+        }
+
         const buy = document.createElement("button");
         buy.type = "button";
         buy.className = "pv-buy";
-        buy.textContent = "Satın Al (Discord)";
-        foot.append(priceEl, buy);
+        buy.textContent = "Satın Al";
+        foot.append(priceWrap, buy);
 
         body.append(top, title);
         if (prod.summary) body.append(sum);
@@ -1158,6 +1091,7 @@
       }
 
       function addNewProduct() {
+        showCampaignView = false;
         catalog.products.push(createEmptyProduct());
         selectedIdx = catalog.products.length - 1;
         markDirty();
@@ -1193,6 +1127,10 @@
         }
       }
 
+      $("campToggleBtn").addEventListener("click", () => {
+        showCampaignView = !showCampaignView;
+        renderAll();
+      });
       $("newProdBtn").addEventListener("click", addNewProduct);
       $("saveBtn").addEventListener("click", saveCatalog);
       $("globalCurrency").addEventListener("change", () => {

@@ -22,17 +22,67 @@
     }
 
     @font-face {
-      font-family: "Space Grotesk";
-      src: url("fonts/SpaceGrotesk-Medium.woff2") format("woff2");
-      font-weight: 500;
+      font-family: "Plus Jakarta Sans";
+      src: url("fonts/Jakarta-Latin-600.woff2") format("woff2");
+      font-weight: 600;
       font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
     }
 
     @font-face {
-      font-family: "Space Grotesk";
-      src: url("fonts/SpaceGrotesk-Bold.woff2") format("woff2");
+      font-family: "Plus Jakarta Sans";
+      src: url("fonts/Jakarta-SemiBold.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+      unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      src: url("fonts/Jakarta-Cyr-600.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+      unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+    }
+
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      src: url("fonts/Jakarta-Latin-700.woff2") format("woff2");
       font-weight: 700;
       font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      src: url("fonts/Jakarta-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-display: swap;
+      unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      src: url("fonts/Jakarta-Cyr-700.woff2") format("woff2");
+      font-weight: 700;
+      font-display: swap;
+      unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+    }
+
+    @font-face {
+      font-family: "JetBrains Mono";
+      src: url("fonts/JetBrainsMono-SemiBold.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122;
+    }
+
+    @font-face {
+      font-family: "JetBrains Mono";
+      src: url("fonts/JetBrainsMono-Ext-600.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+      unicode-range: U+0100-02AF, U+0304, U+0308, U+0329;
     }
 
     :root {
@@ -237,7 +287,7 @@
     }
 
     .brand span {
-      font-family: "Valorant", "Space Grotesk", sans-serif;
+      font-family: "Valorant", "Plus Jakarta Sans", sans-serif;
       font-size: 19px;
       letter-spacing: 0.08em;
       color: #fff;
@@ -277,21 +327,27 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      height: 34px;
-      padding: 0 13px;
+      height: 35px;
+      padding: 0 14px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 100%);
+      border: 1px solid rgba(148, 198, 235, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.24);
       color: var(--text);
-      font: 600 12.5px/1 "Inter", sans-serif;
+      font: 600 12.5px/1 "Plus Jakarta Sans", "Inter", sans-serif;
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+      transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, transform 0.16s var(--ease);
     }
 
     .pill-btn:hover {
-      border-color: rgba(255, 255, 255, 0.24);
-      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(148, 198, 235, 0.34);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.055) 100%);
+      transform: translateY(-1px);
+    }
+
+    .pill-btn:active {
+      transform: translateY(1px) scale(0.985);
     }
 
     .pill-btn.discord-pill svg {
@@ -299,8 +355,8 @@
     }
 
     .pill-btn.discord-pill:hover {
-      background: rgba(88, 101, 242, 0.2);
-      border-color: rgba(129, 140, 248, 0.45);
+      background: linear-gradient(180deg, rgba(88, 101, 242, 0.3) 0%, rgba(88, 101, 242, 0.14) 100%);
+      border-color: rgba(129, 140, 248, 0.5);
       color: #fff;
     }
 
@@ -312,16 +368,17 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      height: 34px;
-      padding: 0 11px 0 9px;
+      height: 35px;
+      padding: 0 12px 0 10px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 100%);
+      border: 1px solid rgba(148, 198, 235, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.24);
       color: #fff;
-      font: 700 12px/1 "Space Grotesk", "Inter", sans-serif;
+      font: 700 12px/1 "JetBrains Mono", monospace;
       letter-spacing: 0.04em;
       cursor: pointer;
-      transition: border-color 0.18s ease, background 0.18s ease;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.16s var(--ease);
     }
 
     .lang-trigger:hover,
@@ -498,7 +555,7 @@
 
     .hero h1 {
       margin: 0 0 10px;
-      font-family: "Valorant", "Space Grotesk", sans-serif;
+      font-family: "Valorant", "Plus Jakarta Sans", sans-serif;
       font-size: clamp(44px, 6vw, 64px);
       letter-spacing: 0.06em;
       line-height: 1.02;
@@ -523,21 +580,30 @@
     }
 
     .dl-btn {
+      position: relative;
+      overflow: hidden;
       display: inline-flex;
       align-items: center;
       gap: 9px;
-      background: var(--coral);
+      background: linear-gradient(180deg, #ff5665 0%, #de2737 100%);
       color: #fff;
-      font: 700 14.5px/1 "Space Grotesk", "Inter", sans-serif;
+      font: 700 14px/1 "Plus Jakarta Sans", "Inter", sans-serif;
+      letter-spacing: -0.01em;
       padding: 13px 22px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      transition: transform 0.16s var(--ease), background 0.16s ease;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 28px -8px rgba(255, 70, 85, 0.55), 0 3px 10px rgba(0, 0, 0, 0.35);
+      transition: transform 0.18s var(--ease), filter 0.18s ease, box-shadow 0.18s ease;
     }
 
     .dl-btn:hover {
-      background: var(--coral-hi);
-      transform: translateY(-1.5px);
+      filter: brightness(1.07);
+      transform: translateY(-2px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 16px 32px -6px rgba(255, 70, 85, 0.65), 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .dl-btn:active {
+      transform: translateY(1px) scale(0.985);
     }
 
     .cheat-btn {
@@ -545,12 +611,13 @@
       align-items: center;
       gap: 8px;
       padding: 13px 18px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.065);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      font: 600 13.5px/1 "Inter", sans-serif;
-      color: #f1f5f9;
-      transition: transform 0.16s var(--ease), border-color 0.16s ease, background 0.16s ease;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.095) 0%, rgba(255, 255, 255, 0.035) 100%);
+      border: 1px solid rgba(148, 198, 235, 0.2);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 20px -6px rgba(0, 0, 0, 0.45);
+      font: 600 13.5px/1 "Plus Jakarta Sans", "Inter", sans-serif;
+      color: #f1f7fd;
+      transition: transform 0.18s var(--ease), border-color 0.18s ease, background 0.18s ease;
     }
 
     .cheat-btn svg {
@@ -558,9 +625,13 @@
     }
 
     .cheat-btn:hover {
-      background: rgba(255, 255, 255, 0.12);
-      border-color: rgba(255, 255, 255, 0.28);
-      transform: translateY(-1.5px);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+      border-color: rgba(148, 198, 235, 0.38);
+      transform: translateY(-2px);
+    }
+
+    .cheat-btn:active {
+      transform: translateY(1px) scale(0.985);
     }
 
     .sub-link {
@@ -712,11 +783,11 @@
 
     .prod-head h2 {
       margin: 0 0 4px;
-      font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 24px;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 26px;
       font-weight: 700;
       color: #fff;
-      letter-spacing: -0.015em;
+      letter-spacing: -0.02em;
     }
 
     .prod-head-sub {
@@ -735,12 +806,69 @@
     }
 
     .prod-pay-pill {
-      padding: 6px 11px;
+      padding: 6px 12px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.045);
-      border: 1px solid rgba(148, 179, 209, 0.16);
-      font-weight: 600;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.025) 100%);
+      border: 1px solid rgba(148, 198, 235, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      font: 600 12px/1 "Plus Jakarta Sans", "Inter", sans-serif;
       white-space: nowrap;
+    }
+
+    @keyframes campGlow {
+      0%, 100% { border-color: rgba(255, 70, 85, 0.34); }
+      50% { border-color: rgba(56, 189, 248, 0.45); }
+    }
+
+    .camp-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 13px 18px;
+      border-radius: 14px;
+      margin-bottom: 18px;
+      background: linear-gradient(100deg, rgba(255, 70, 85, 0.14) 0%, rgba(12, 26, 46, 0.85) 55%, rgba(56, 189, 248, 0.12) 100%);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 70, 85, 0.34);
+      animation: campGlow 5s ease-in-out infinite;
+    }
+
+    .camp-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .camp-badge {
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #ff5665 0%, #de2737 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      color: #fff;
+      font: 700 11.5px/1 "JetBrains Mono", monospace;
+    }
+
+    .camp-title {
+      font: 700 14.5px/1.2 "Plus Jakarta Sans", "Inter", sans-serif;
+      color: #fff;
+    }
+
+    .camp-code {
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px dashed rgba(125, 211, 252, 0.45);
+      font: 600 12px/1 "JetBrains Mono", monospace;
+      color: #7dd3fc;
+    }
+
+    .camp-timer {
+      font: 600 12.5px/1 "JetBrains Mono", monospace;
+      color: #e2ecf7;
+      font-variant-numeric: tabular-nums;
     }
 
     .prod-filters {
@@ -751,24 +879,27 @@
     }
 
     .prod-chip {
-      border: 1px solid var(--border);
-      background: rgba(8, 17, 30, 0.65);
+      border: 1px solid rgba(148, 179, 209, 0.18);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.02) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
       color: var(--muted);
       border-radius: 999px;
-      padding: 7px 14px;
-      font: 600 12.5px/1 "Inter", sans-serif;
+      padding: 8px 15px;
+      font: 600 12.5px/1 "Plus Jakarta Sans", "Inter", sans-serif;
       cursor: pointer;
-      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+      transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease, transform 0.16s var(--ease);
     }
 
     .prod-chip:hover {
       color: #fff;
       border-color: var(--border-hi);
+      transform: translateY(-1px);
     }
 
     .prod-chip.active {
-      background: rgba(56, 189, 248, 0.16);
-      border-color: rgba(56, 189, 248, 0.45);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.26) 0%, rgba(56, 189, 248, 0.12) 100%);
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 16px -6px rgba(56, 189, 248, 0.4);
       color: #fff;
     }
 
@@ -787,7 +918,7 @@
 
     .prod-empty h3 {
       margin: 0 0 6px;
-      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
       font-size: 17px;
       color: #fff;
     }
@@ -821,24 +952,40 @@
     .prod-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(305px, 100%), 1fr));
-      gap: 16px;
+      gap: 18px;
+      perspective: 1200px;
     }
 
     .prod-card {
-      background: var(--surface);
+      position: relative;
+      background: linear-gradient(165deg, rgba(12, 25, 44, 0.84) 0%, rgba(6, 14, 25, 0.9) 100%);
       backdrop-filter: blur(14px);
-      border: 1px solid var(--border);
-      border-radius: 16px;
+      border: 1px solid rgba(148, 189, 224, 0.18);
+      border-radius: 18px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s var(--ease);
+      transform-style: preserve-3d;
+      will-change: transform;
+      cursor: pointer;
+      box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.65);
+      transition: border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .prod-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgba(56, 189, 248, 0.15), transparent 72%);
+      opacity: var(--glare, 0);
+      transition: opacity 0.22s ease;
+      z-index: 2;
     }
 
     .prod-card:hover {
-      border-color: var(--border-hi);
-      background: var(--surface-2);
-      transform: translateY(-2px);
+      border-color: rgba(125, 211, 252, 0.42);
+      box-shadow: 0 28px 56px -14px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(56, 189, 248, 0.14);
     }
 
     .prod-media {
@@ -858,6 +1005,48 @@
       object-fit: cover;
       border: 0;
       display: block;
+      transition: transform 0.45s var(--ease);
+    }
+
+    .prod-card:hover .prod-media img {
+      transform: scale(1.045);
+    }
+
+    .prod-disc-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 3;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 70, 85, 0.96) 0%, rgba(208, 28, 44, 0.96) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 18px rgba(0, 0, 0, 0.45);
+      color: #fff;
+      font: 700 11px/1 "JetBrains Mono", monospace;
+      letter-spacing: 0.02em;
+    }
+
+    .prod-zoom-hint {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      z-index: 3;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(4, 10, 18, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #dbeafe;
+      font: 600 11px/1 "Plus Jakarta Sans", "Inter", sans-serif;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.2s ease, transform 0.2s var(--ease);
+    }
+
+    .prod-card:hover .prod-zoom-hint {
+      opacity: 1;
+      transform: translateY(0);
     }
 
     .prod-media-placeholder {
@@ -867,7 +1056,7 @@
       place-items: center;
       padding: 18px;
       text-align: center;
-      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
       font-size: 14px;
       font-weight: 700;
       letter-spacing: 0.06em;
@@ -876,6 +1065,8 @@
     }
 
     .prod-body {
+      position: relative;
+      z-index: 1;
       padding: 18px 20px 20px;
       display: flex;
       flex-direction: column;
@@ -891,9 +1082,10 @@
     }
 
     .prod-game {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
       font-size: 11.5px;
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
       color: #7dd3fc;
     }
@@ -906,8 +1098,8 @@
       font-weight: 600;
       padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.045);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       color: #dbeafe;
     }
 
@@ -931,10 +1123,11 @@
     }
 
     .prod-title {
-      margin: 0 0 4px;
-      font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: 18px;
+      margin: 0 0 5px;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 18.5px;
       font-weight: 700;
+      letter-spacing: -0.015em;
       color: #fff;
     }
 
@@ -952,24 +1145,31 @@
     }
 
     .prod-tier-btn {
-      border: 1px solid var(--border);
-      background: rgba(4, 9, 16, 0.65);
+      border: 1px solid rgba(148, 179, 209, 0.16);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
       color: var(--muted);
-      border-radius: 8px;
+      border-radius: 9px;
       padding: 6px 10px;
-      font: 600 12px/1 "Inter", sans-serif;
+      font: 600 12px/1 "Plus Jakarta Sans", "Inter", sans-serif;
       cursor: pointer;
-      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.15s var(--ease);
     }
 
     .prod-tier-btn:hover {
       color: #fff;
       border-color: var(--border-hi);
+      transform: translateY(-1px);
+    }
+
+    .prod-tier-btn:active {
+      transform: scale(0.96);
     }
 
     .prod-tier-btn.active {
-      background: rgba(56, 189, 248, 0.16);
-      border-color: rgba(56, 189, 248, 0.5);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.28) 0%, rgba(56, 189, 248, 0.13) 100%);
+      border-color: rgba(56, 189, 248, 0.6);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
       color: #fff;
     }
 
@@ -1006,53 +1206,147 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding-top: 12px;
-      border-top: 1px solid rgba(148, 179, 209, 0.11);
+      padding-top: 13px;
+      border-top: 1px solid rgba(148, 179, 209, 0.12);
+    }
+
+    @keyframes pricePop {
+      0% { opacity: 0.35; transform: translateY(4px) scale(0.94); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .prod-price-pop {
+      animation: pricePop 0.24s var(--ease);
     }
 
     .prod-price {
-      font-family: "Space Grotesk", "Inter", sans-serif;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      line-height: 1.1;
+    }
+
+    .prod-price-nums {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+    }
+
+    .prod-price-old {
+      font: 600 13px/1 "JetBrains Mono", monospace;
+      color: #6b849e;
+      text-decoration: line-through;
+    }
+
+    .prod-price-main {
+      font-family: "JetBrains Mono", monospace;
       font-size: 21px;
-      font-weight: 700;
+      font-weight: 600;
       color: #fff;
       font-variant-numeric: tabular-nums;
-      line-height: 1.1;
     }
 
     .prod-price small {
       display: block;
-      font: 500 11.5px/1.2 "Inter", sans-serif;
+      font: 500 11.5px/1.2 "Plus Jakarta Sans", "Inter", sans-serif;
       color: var(--muted);
-      margin-top: 2px;
     }
 
     .prod-buy-btn {
-      border: 0;
-      border-radius: 9px;
-      height: 38px;
-      padding: 0 16px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      height: 40px;
+      padding: 0 18px;
       cursor: pointer;
-      background: var(--coral);
+      background: linear-gradient(180deg, #ff5665 0%, #dc2636 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 10px 22px -6px rgba(255, 70, 85, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
       color: #fff;
-      font: 700 13px/1 "Space Grotesk", "Inter", sans-serif;
-      transition: background 0.16s ease, transform 0.16s var(--ease);
+      font: 700 13px/1 "Plus Jakarta Sans", "Inter", sans-serif;
+      letter-spacing: -0.01em;
+      transition: transform 0.18s var(--ease), filter 0.18s ease, box-shadow 0.18s ease;
       white-space: nowrap;
     }
 
     .prod-buy-btn:hover:not(:disabled) {
-      background: var(--coral-hi);
-      transform: translateY(-1px);
+      filter: brightness(1.08);
+      transform: translateY(-1.5px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 14px 26px -6px rgba(255, 70, 85, 0.68), 0 4px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .prod-buy-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.975);
     }
 
     .prod-buy-btn:disabled {
       opacity: 0.48;
       cursor: not-allowed;
-      background: rgba(148, 163, 184, 0.25);
+      box-shadow: none;
+      background: rgba(148, 163, 184, 0.22);
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    @keyframes zoomModalIn {
+      from {
+        opacity: 0;
+        transform: perspective(1200px) scale(0.86) rotateX(6deg) translateY(18px);
+      }
+      to {
+        opacity: 1;
+        transform: perspective(1200px) scale(1) rotateX(0deg) translateY(0);
+      }
+    }
+
+    .zoom-modal-card {
+      width: min(680px, 100%);
+      background: linear-gradient(170deg, #0b1627 0%, #070e19 100%);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 34px 90px rgba(0, 0, 0, 0.85);
+      animation: zoomModalIn 0.32s var(--ease) both;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .zoom-media {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      width: 100%;
+      background: #040911;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .zoom-media video,
+    .zoom-media img,
+    .zoom-media iframe {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border: 0;
+      display: block;
+    }
+
+    .zoom-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 4;
+    }
+
+    .zoom-body {
+      padding: 20px 24px 24px;
+      overflow-y: auto;
+      display: grid;
+      gap: 14px;
     }
 
     .buy-summary {
       padding: 12px 14px;
-      border-radius: 10px;
+      border-radius: 12px;
       background: rgba(6, 12, 22, 0.85);
       border: 1px solid var(--border);
       display: flex;
@@ -1064,6 +1358,7 @@
 
     .buy-summary b {
       display: block;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
       font-size: 14.5px;
       color: #fff;
     }
@@ -1074,10 +1369,9 @@
     }
 
     .buy-summary-price {
-      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-family: "JetBrains Mono", monospace;
       font-size: 19px;
-      font-weight: 700;
-      color: #7dd3fc;
+      font-weight: 600;
       white-space: nowrap;
     }
 
@@ -1122,7 +1416,7 @@
 
     .step-num {
       display: inline-block;
-      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
       font-size: 12px;
       font-weight: 700;
       color: var(--accent);
@@ -1133,7 +1427,7 @@
 
     .step-card h3 {
       margin: 0 0 4px;
-      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
       font-size: 15.5px;
       color: #fff;
     }
@@ -1176,7 +1470,7 @@
 
     .panel-head h2 {
       margin: 0;
-      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
       font-size: 17px;
       color: #fff;
       display: flex;
@@ -1244,7 +1538,7 @@
       background: rgba(4, 9, 16, 0.85);
       color: #fff;
       padding: 0 12px;
-      font: 600 13px "Space Grotesk", "Inter", sans-serif;
+      font: 600 13px "Plus Jakarta Sans", "Inter", sans-serif;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       outline: none;
@@ -1278,21 +1572,26 @@
     }
 
     .join-btn {
-      border: 0;
-      border-radius: 9px;
-      padding: 0 14px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      padding: 0 16px;
       height: 38px;
       cursor: pointer;
       flex-shrink: 0;
-      background: #38bdf8;
-      color: #06131f;
-      font: 700 12px/1 "Space Grotesk", "Inter", sans-serif;
+      background: linear-gradient(180deg, #58cdf9 0%, #249fd9 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 18px -6px rgba(56, 189, 248, 0.55);
+      color: #031320;
+      font: 700 12.5px/1 "Plus Jakarta Sans", "Inter", sans-serif;
       transition: filter 0.15s ease, transform 0.15s var(--ease);
     }
 
     .join-btn:hover {
-      filter: brightness(1.08);
+      filter: brightness(1.07);
       transform: translateY(-1px);
+    }
+
+    .join-btn:active {
+      transform: translateY(1px) scale(0.98);
     }
 
     .lb-head {
@@ -1341,7 +1640,7 @@
 
     .faq-side h2 {
       margin: 0 0 10px;
-      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
       font-size: 24px;
       line-height: 1.18;
       color: #fff;
@@ -1400,7 +1699,7 @@
       gap: 14px;
       text-align: left;
       cursor: pointer;
-      font: 600 14.5px/1.4 "Space Grotesk", "Inter", sans-serif;
+      font: 600 14.5px/1.4 "Plus Jakarta Sans", "Inter", sans-serif;
     }
 
     .faq-q svg {
@@ -1500,14 +1799,25 @@
     }
 
     .btn-go {
-      border: 0;
-      border-radius: 9px;
-      padding: 0 16px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      padding: 0 18px;
       cursor: pointer;
       height: 40px;
-      background: var(--accent);
-      color: #06131f;
-      font: 700 13px "Space Grotesk", "Inter", sans-serif;
+      background: linear-gradient(180deg, #56ccf9 0%, #26a0db 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px -6px rgba(56, 189, 248, 0.52);
+      color: #031320;
+      font: 700 13px "Plus Jakarta Sans", "Inter", sans-serif;
+      transition: filter 0.15s ease, transform 0.15s var(--ease);
+    }
+
+    .btn-go:hover {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+
+    .btn-go:active {
+      transform: translateY(1px) scale(0.985);
     }
 
     .auth-err {
@@ -1543,7 +1853,7 @@
     }
 
     .foot-brand span {
-      font-family: "Valorant", "Space Grotesk", sans-serif;
+      font-family: "Valorant", "Plus Jakarta Sans", sans-serif;
       font-size: 17px;
       letter-spacing: 0.08em;
       color: #fff;
@@ -1552,7 +1862,7 @@
 
     .foot-col h4 {
       margin: 0 0 10px;
-      font-family: "Space Grotesk", "Inter", sans-serif;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
       font-size: 13px;
       font-weight: 700;
       color: #fff;
@@ -1799,6 +2109,7 @@
             <span class="prod-pay-pill">Gift Card (Discord)</span>
           </div>
         </div>
+        <div id="campBannerSlot"></div>
         <div class="prod-filters" id="prodFilters" hidden></div>
         <div id="prodBody"></div>
       </section>
@@ -1889,6 +2200,13 @@
     </footer>
   </div>
 
+  <div class="modal-back" id="prodZoomModal" hidden>
+    <div class="zoom-modal-card" role="dialog" aria-label="Product Inspect">
+      <div class="zoom-media" id="zoomMedia"></div>
+      <div class="zoom-body" id="zoomBody"></div>
+    </div>
+  </div>
+
   <div class="modal-back" id="buyModal" hidden>
     <div class="modal-card" role="dialog" aria-label="Purchase">
       <div class="panel-head" style="margin-bottom:12px">
@@ -1974,11 +2292,14 @@
           prodEmptyTitle: "Henüz listelenen ürün yok",
           prodEmptyDesc: "Yeni dijital yazılım ve araç paketleri eklendikçe burada yayınlanır. Ödemeler Litecoin (LTC) ve Discord üzerinden Gift Card ile alınır.",
           prodFilterAll: "Tümü",
+          prodDaily: "Günlük",
           prodWeekly: "Haftalık",
           prodMonthly: "Aylık",
           prodSeason: "3 Aylık",
           prodLifetime: "Ömür Boyu",
           prodBuy: "Satın Al",
+          prodInspect: "İncele",
+          prodEndsIn: "Bitiş:",
           prodStatusActive: "Aktif",
           prodStatusUpdating: "Güncelleniyor",
           prodStatusOffline: "Bakımda",
@@ -2063,11 +2384,14 @@
           prodEmptyTitle: "No products listed yet",
           prodEmptyDesc: "New software packages will appear here once published. Payments are currently handled via Litecoin (LTC) and Gift Cards on Discord.",
           prodFilterAll: "All",
+          prodDaily: "Daily",
           prodWeekly: "Weekly",
           prodMonthly: "Monthly",
           prodSeason: "Quarterly",
           prodLifetime: "Lifetime",
-          prodBuy: "Purchase",
+          prodBuy: "Buy",
+          prodInspect: "Inspect",
+          prodEndsIn: "Ends in:",
           prodStatusActive: "Active",
           prodStatusUpdating: "Updating",
           prodStatusOffline: "Offline",
@@ -2152,11 +2476,14 @@
           prodEmptyTitle: "Noch keine Produkte gelistet",
           prodEmptyDesc: "Neue Softwarepakete erscheinen hier, sobald sie veröffentlicht werden. Zahlungen laufen über Litecoin (LTC) und Gift Cards im Discord.",
           prodFilterAll: "Alle",
+          prodDaily: "Täglich",
           prodWeekly: "Wöchentlich",
           prodMonthly: "Monatlich",
           prodSeason: "3 Monate",
           prodLifetime: "Lifetime",
           prodBuy: "Kaufen",
+          prodInspect: "Details",
+          prodEndsIn: "Endet:",
           prodStatusActive: "Aktiv",
           prodStatusUpdating: "Update",
           prodStatusOffline: "Offline",
@@ -2241,11 +2568,14 @@
           prodEmptyTitle: "Товары пока не добавлены",
           prodEmptyDesc: "Новые программные пакеты появятся здесь сразу после публикации. Оплата принимается через Litecoin (LTC) и Gift Card в Discord.",
           prodFilterAll: "Все",
+          prodDaily: "День",
           prodWeekly: "Неделя",
           prodMonthly: "Месяц",
           prodSeason: "3 месяца",
           prodLifetime: "Навсегда",
           prodBuy: "Купить",
+          prodInspect: "Обзор",
+          prodEndsIn: "До конца:",
           prodStatusActive: "Активен",
           prodStatusUpdating: "Обновление",
           prodStatusOffline: "Оффлайн",
@@ -2366,7 +2696,7 @@
           fadeTargets.forEach((el) => el.classList.remove("lang-fade-out"));
           document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
           const bounceTargets = document.querySelectorAll(
-            ".nav-links a, #authNavBtn, .hero-mark, .hero-copy h1, .hero-copy p, .actions > a, .showcase-frame, .prod-head, .prod-empty, .prod-card, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
+            ".nav-links a, #authNavBtn, .hero-mark, .hero-copy h1, .hero-copy p, .actions > a, .showcase-frame, .prod-head, .camp-banner, .prod-empty, .prod-card, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
           );
           bounceTargets.forEach((el, idx) => {
             el.classList.remove("lang-bounce-in");
@@ -2426,6 +2756,7 @@
           closeLangMenu();
           $("authModal").hidden = true;
           $("buyModal").hidden = true;
+          $("prodZoomModal").hidden = true;
         }
       });
 
@@ -2517,9 +2848,10 @@
         } catch { }
       }
 
-      let catalogData = { currency: "USD", products: [] };
+      let catalogData = { currency: "USD", campaign: null, products: [] };
       let activeGameFilter = "all";
       const CURRENCY_SYM = { USD: "$", EUR: "€", TRY: "₺" };
+      const CAN_TILT = window.matchMedia("(pointer: fine)").matches && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       function safeMediaUrl(raw) {
         if (typeof raw !== "string") return "";
@@ -2547,7 +2879,53 @@
         return "";
       }
 
+      function fmtMoney(sym, val) {
+        const n = Math.round(Number(val) * 100) / 100;
+        return `${sym}${Number.isInteger(n) ? n : n.toFixed(2)}`;
+      }
+
+      function formatRemaining(isoStr) {
+        if (!isoStr) return "";
+        const diff = Date.parse(isoStr) - Date.now();
+        if (!Number.isFinite(diff) || diff <= 0) return "";
+        const sec = Math.floor(diff / 1000);
+        const d = Math.floor(sec / 86400);
+        const h = Math.floor((sec % 86400) / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        const pad = (n) => String(n).padStart(2, "0");
+        return d > 0 ? `${d}g ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+      }
+
+      function getActiveDiscount(prod) {
+        const now = Date.now();
+        const pd = prod.discount || {};
+        const pdEnd = pd.endsAt ? Date.parse(pd.endsAt) : Infinity;
+        if (Number(pd.percent) > 0 && pdEnd > now) {
+          return { percent: Math.min(95, Number(pd.percent)), label: pd.label || `-%${pd.percent}`, endsAt: pd.endsAt || "" };
+        }
+        const gc = catalogData?.campaign || {};
+        const gcEnd = gc.endsAt ? Date.parse(gc.endsAt) : Infinity;
+        if (gc.active && Number(gc.percent) > 0 && gcEnd > now) {
+          return { percent: Math.min(95, Number(gc.percent)), label: gc.title || gc.code || `-%${gc.percent}`, endsAt: gc.endsAt || "" };
+        }
+        return null;
+      }
+
+      function getTierDefs(prod) {
+        const t = I18N[lang];
+        const prices = prod.prices || {};
+        return [
+          { key: "daily", label: t.prodDaily, val: Number(prices.daily) },
+          { key: "weekly", label: t.prodWeekly, val: Number(prices.weekly) },
+          { key: "monthly", label: t.prodMonthly, val: Number(prices.monthly) },
+          { key: "season", label: t.prodSeason, val: Number(prices.season) },
+          { key: "lifetime", label: t.prodLifetime, val: Number(prices.lifetime) }
+        ].filter((x) => Number.isFinite(x.val) && x.val > 0);
+      }
+
       function openBuyModal(prod, tierLabel, priceText) {
+        $("prodZoomModal").hidden = true;
         $("buyProdName").textContent = prod.name || "-";
         $("buyProdMeta").textContent = [prod.game, tierLabel].filter(Boolean).join(" · ") || "-";
         $("buyProdPrice").textContent = priceText;
@@ -2556,14 +2934,9 @@
 
       $("buyClose").addEventListener("click", () => { $("buyModal").hidden = true; });
       $("buyModal").addEventListener("click", (e) => { if (e.target === $("buyModal")) $("buyModal").hidden = true; });
+      $("prodZoomModal").addEventListener("click", (e) => { if (e.target === $("prodZoomModal")) $("prodZoomModal").hidden = true; });
 
-      function buildProductCard(prod, defaultCurr) {
-        const t = I18N[lang];
-        const card = document.createElement("article");
-        card.className = "prod-card";
-
-        const media = document.createElement("div");
-        media.className = "prod-media";
+      function buildMediaNode(prod) {
         const vUrl = safeMediaUrl(prod.videoUrl);
         const iUrl = safeMediaUrl(prod.imageUrl);
         const ytUrl = vUrl ? youtubeEmbedUrl(vUrl) : "";
@@ -2573,26 +2946,233 @@
           ifr.title = prod.name || "Product preview";
           ifr.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
           ifr.allowFullscreen = true;
-          media.append(ifr);
-        } else if (vUrl) {
+          return ifr;
+        }
+        if (vUrl) {
           const vid = document.createElement("video");
           vid.src = vUrl;
           if (iUrl) vid.poster = iUrl;
           vid.controls = true;
           vid.playsInline = true;
           vid.preload = "metadata";
-          media.append(vid);
-        } else if (iUrl) {
+          return vid;
+        }
+        if (iUrl) {
           const img = document.createElement("img");
           img.src = iUrl;
           img.alt = prod.name || "Product preview";
-          media.append(img);
-        } else {
-          const ph = document.createElement("div");
-          ph.className = "prod-media-placeholder";
-          ph.textContent = prod.game || prod.name || "BLUPBLUP";
-          media.append(ph);
+          return img;
         }
+        const ph = document.createElement("div");
+        ph.className = "prod-media-placeholder";
+        ph.textContent = prod.game || prod.name || "BLUPBLUP";
+        return ph;
+      }
+
+      function attachCard3DWeight(card) {
+        if (!CAN_TILT) return;
+        let rx = 0, ry = 0, trx = 0, tryVal = 0, tz = 0, ttz = 0, raf = 0;
+        const step = () => {
+          rx += (trx - rx) * 0.14;
+          ry += (tryVal - ry) * 0.14;
+          tz += (ttz - tz) * 0.14;
+          card.style.transform = `perspective(1100px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(${tz.toFixed(2)}px)`;
+          if (Math.abs(trx - rx) > 0.02 || Math.abs(tryVal - ry) > 0.02 || Math.abs(ttz - tz) > 0.02) {
+            raf = requestAnimationFrame(step);
+          } else {
+            raf = 0;
+          }
+        };
+        card.addEventListener("pointermove", (e) => {
+          const r = card.getBoundingClientRect();
+          const px = (e.clientX - r.left) / Math.max(1, r.width);
+          const py = (e.clientY - r.top) / Math.max(1, r.height);
+          trx = (0.5 - py) * 9;
+          tryVal = (px - 0.5) * 9;
+          ttz = -4;
+          card.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+          card.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+          card.style.setProperty("--glare", "1");
+          if (!raf) raf = requestAnimationFrame(step);
+        });
+        card.addEventListener("pointerleave", () => {
+          trx = 0;
+          tryVal = 0;
+          ttz = 0;
+          card.style.setProperty("--glare", "0");
+          if (!raf) raf = requestAnimationFrame(step);
+        });
+      }
+
+      function openZoomModal(prod, defaultCurr, initialTierKey) {
+        const t = I18N[lang];
+        const zm = $("zoomMedia");
+        const zb = $("zoomBody");
+        zm.replaceChildren();
+        zb.replaceChildren();
+
+        zm.append(buildMediaNode(prod));
+        const disc = getActiveDiscount(prod);
+        if (disc) {
+          const db = document.createElement("div");
+          db.className = "prod-disc-badge";
+          db.textContent = `-%${disc.percent} · ${disc.label}`;
+          zm.append(db);
+        }
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "pill-btn zoom-close";
+        closeBtn.textContent = "×";
+        closeBtn.addEventListener("click", () => { $("prodZoomModal").hidden = true; });
+        zm.append(closeBtn);
+
+        const top = document.createElement("div");
+        top.className = "prod-top";
+        const g = document.createElement("span");
+        g.className = "prod-game";
+        g.textContent = prod.game || "BlupBlup";
+        const statusVal = ["active", "updating", "offline", "coming_soon"].includes(prod.status) ? prod.status : "active";
+        const statusMap = {
+          active: t.prodStatusActive,
+          updating: t.prodStatusUpdating,
+          offline: t.prodStatusOffline,
+          coming_soon: t.prodStatusSoon
+        };
+        const st = document.createElement("span");
+        st.className = "prod-status";
+        st.dataset.status = statusVal;
+        st.innerHTML = `<span class="prod-status-dot"></span>`;
+        const stTxt = document.createElement("span");
+        stTxt.textContent = (prod.statusLabel && prod.statusLabel.trim()) || statusMap[statusVal];
+        st.append(stTxt);
+        top.append(g, st);
+
+        const titleWrap = document.createElement("div");
+        const h3 = document.createElement("h3");
+        h3.className = "prod-title";
+        h3.style.fontSize = "22px";
+        h3.textContent = prod.name || "BlupBlup";
+        titleWrap.append(h3);
+        if (prod.summary) {
+          const p = document.createElement("p");
+          p.className = "prod-sum";
+          p.textContent = prod.summary;
+          titleWrap.append(p);
+        }
+
+        const sym = CURRENCY_SYM[prod.currency || defaultCurr] || "$";
+        const tierDefs = getTierDefs(prod);
+        let selectedTier = tierDefs.find((x) => x.key === initialTierKey) || tierDefs[0] || null;
+        const tiersRow = document.createElement("div");
+        tiersRow.className = "prod-tiers";
+
+        const feats = document.createElement("ul");
+        feats.className = "prod-feats";
+        for (const f of (Array.isArray(prod.features) ? prod.features : []).filter(Boolean)) {
+          const li = document.createElement("li");
+          li.textContent = String(f);
+          feats.append(li);
+        }
+
+        const foot = document.createElement("div");
+        foot.className = "prod-foot";
+        const priceEl = document.createElement("div");
+        priceEl.className = "prod-price";
+        const nums = document.createElement("div");
+        nums.className = "prod-price-nums";
+        const oldEl = document.createElement("span");
+        oldEl.className = "prod-price-old";
+        const mainEl = document.createElement("span");
+        mainEl.className = "prod-price-main";
+        const subEl = document.createElement("small");
+        nums.append(oldEl, mainEl);
+        priceEl.append(nums, subEl);
+
+        const updatePrice = (animate = false) => {
+          if (selectedTier) {
+            if (disc) {
+              const saleVal = selectedTier.val * (1 - disc.percent / 100);
+              oldEl.hidden = false;
+              oldEl.textContent = fmtMoney(sym, selectedTier.val);
+              mainEl.textContent = fmtMoney(sym, saleVal);
+            } else {
+              oldEl.hidden = true;
+              mainEl.textContent = fmtMoney(sym, selectedTier.val);
+            }
+            subEl.textContent = selectedTier.label;
+          } else {
+            oldEl.hidden = true;
+            mainEl.textContent = "-";
+            subEl.textContent = statusMap[statusVal];
+          }
+          if (animate) {
+            nums.classList.remove("prod-price-pop");
+            void nums.offsetWidth;
+            nums.classList.add("prod-price-pop");
+          }
+        };
+
+        tierDefs.forEach((td) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `prod-tier-btn${selectedTier?.key === td.key ? " active" : ""}`;
+          btn.textContent = td.label;
+          btn.addEventListener("click", () => {
+            selectedTier = td;
+            for (const ch of tiersRow.children) ch.classList.toggle("active", ch === btn);
+            updatePrice(true);
+          });
+          tiersRow.append(btn);
+        });
+        updatePrice(false);
+
+        const buyBtn = document.createElement("button");
+        buyBtn.type = "button";
+        buyBtn.className = "prod-buy-btn";
+        buyBtn.textContent = t.prodBuy;
+        buyBtn.disabled = statusVal === "offline" || statusVal === "coming_soon" || !selectedTier;
+        buyBtn.addEventListener("click", () => {
+          if (!selectedTier) return;
+          const finalPrice = disc ? fmtMoney(sym, selectedTier.val * (1 - disc.percent / 100)) : fmtMoney(sym, selectedTier.val);
+          openBuyModal(prod, selectedTier.label, finalPrice);
+        });
+
+        foot.append(priceEl, buyBtn);
+        zb.append(top, titleWrap);
+        if (tierDefs.length) zb.append(tiersRow);
+        if (feats.children.length) zb.append(feats);
+        zb.append(foot);
+        $("prodZoomModal").hidden = false;
+      }
+
+      function buildProductCard(prod, defaultCurr) {
+        const t = I18N[lang];
+        const card = document.createElement("article");
+        card.className = "prod-card";
+        attachCard3DWeight(card);
+
+        const media = document.createElement("div");
+        media.className = "prod-media";
+        media.append(buildMediaNode(prod));
+
+        const disc = getActiveDiscount(prod);
+        if (disc) {
+          const db = document.createElement("div");
+          db.className = "prod-disc-badge";
+          if (disc.endsAt) {
+            db.dataset.endsAt = disc.endsAt;
+            db.dataset.pct = String(disc.percent);
+            db.dataset.lbl = disc.label;
+          }
+          const rem = formatRemaining(disc.endsAt);
+          db.textContent = rem ? `-%${disc.percent} · ${rem}` : `-%${disc.percent} · ${disc.label}`;
+          media.append(db);
+        }
+
+        const zh = document.createElement("span");
+        zh.className = "prod-zoom-hint";
+        zh.textContent = t.prodInspect;
+        media.append(zh);
 
         const body = document.createElement("div");
         body.className = "prod-body";
@@ -2601,7 +3181,7 @@
         top.className = "prod-top";
         const game = document.createElement("span");
         game.className = "prod-game";
-        game.textContent = prod.game || "Digital";
+        game.textContent = prod.game || "BlupBlup";
 
         const statusVal = ["active", "updating", "offline", "coming_soon"].includes(prod.status) ? prod.status : "active";
         const statusMap = {
@@ -2633,13 +3213,7 @@
         }
 
         const sym = CURRENCY_SYM[prod.currency || defaultCurr] || "$";
-        const prices = prod.prices || {};
-        const tierDefs = [
-          { key: "weekly", label: t.prodWeekly, val: Number(prices.weekly) },
-          { key: "monthly", label: t.prodMonthly, val: Number(prices.monthly) },
-          { key: "season", label: t.prodSeason, val: Number(prices.season) },
-          { key: "lifetime", label: t.prodLifetime, val: Number(prices.lifetime) }
-        ].filter((x) => Number.isFinite(x.val) && x.val > 0);
+        const tierDefs = getTierDefs(prod);
 
         let selectedTier = tierDefs[0] || null;
         const tiersRow = document.createElement("div");
@@ -2657,17 +3231,37 @@
         foot.className = "prod-foot";
         const priceEl = document.createElement("div");
         priceEl.className = "prod-price";
+        const priceNums = document.createElement("div");
+        priceNums.className = "prod-price-nums";
+        const oldValEl = document.createElement("span");
+        oldValEl.className = "prod-price-old";
         const priceValEl = document.createElement("span");
+        priceValEl.className = "prod-price-main";
         const priceSubEl = document.createElement("small");
-        priceEl.append(priceValEl, priceSubEl);
+        priceNums.append(oldValEl, priceValEl);
+        priceEl.append(priceNums, priceSubEl);
 
-        const updatePrice = () => {
+        const updatePrice = (animate = false) => {
           if (selectedTier) {
-            priceValEl.textContent = `${sym}${selectedTier.val}`;
+            if (disc) {
+              const saleVal = selectedTier.val * (1 - disc.percent / 100);
+              oldValEl.hidden = false;
+              oldValEl.textContent = fmtMoney(sym, selectedTier.val);
+              priceValEl.textContent = fmtMoney(sym, saleVal);
+            } else {
+              oldValEl.hidden = true;
+              priceValEl.textContent = fmtMoney(sym, selectedTier.val);
+            }
             priceSubEl.textContent = selectedTier.label;
           } else {
+            oldValEl.hidden = true;
             priceValEl.textContent = "-";
             priceSubEl.textContent = statusMap[statusVal];
+          }
+          if (animate) {
+            priceNums.classList.remove("prod-price-pop");
+            void priceNums.offsetWidth;
+            priceNums.classList.add("prod-price-pop");
           }
         };
 
@@ -2676,23 +3270,31 @@
           btn.type = "button";
           btn.className = `prod-tier-btn${idx === 0 ? " active" : ""}`;
           btn.textContent = td.label;
-          btn.addEventListener("click", () => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
             selectedTier = td;
             for (const ch of tiersRow.children) ch.classList.toggle("active", ch === btn);
-            updatePrice();
+            updatePrice(true);
           });
           tiersRow.append(btn);
         });
-        updatePrice();
+        updatePrice(false);
 
         const buyBtn = document.createElement("button");
         buyBtn.type = "button";
         buyBtn.className = "prod-buy-btn";
         buyBtn.textContent = t.prodBuy;
         buyBtn.disabled = statusVal === "offline" || statusVal === "coming_soon" || !selectedTier;
-        buyBtn.addEventListener("click", () => {
+        buyBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
           if (!selectedTier) return;
-          openBuyModal(prod, selectedTier.label, `${sym}${selectedTier.val}`);
+          const finalPrice = disc ? fmtMoney(sym, selectedTier.val * (1 - disc.percent / 100)) : fmtMoney(sym, selectedTier.val);
+          openBuyModal(prod, selectedTier.label, finalPrice);
+        });
+
+        card.addEventListener("click", (e) => {
+          if (e.target.closest("button, a, video, iframe")) return;
+          openZoomModal(prod, defaultCurr, selectedTier?.key);
         });
 
         foot.append(priceEl, buyBtn);
@@ -2704,10 +3306,53 @@
         return card;
       }
 
+      function renderCampaignBanner() {
+        const slot = $("campBannerSlot");
+        if (!slot) return;
+        slot.replaceChildren();
+        const gc = catalogData?.campaign;
+        if (!gc?.active) return;
+        const endTs = gc.endsAt ? Date.parse(gc.endsAt) : Infinity;
+        if (endTs <= Date.now()) return;
+
+        const t = I18N[lang];
+        const bar = document.createElement("div");
+        bar.className = "camp-banner";
+        const left = document.createElement("div");
+        left.className = "camp-left";
+        if (Number(gc.percent) > 0) {
+          const b = document.createElement("span");
+          b.className = "camp-badge";
+          b.textContent = `-%${gc.percent}`;
+          left.append(b);
+        }
+        const ttl = document.createElement("span");
+        ttl.className = "camp-title";
+        ttl.textContent = gc.title || "BlupBlup Kampanya";
+        left.append(ttl);
+        if (gc.code) {
+          const cd = document.createElement("span");
+          cd.className = "camp-code";
+          cd.textContent = gc.code;
+          left.append(cd);
+        }
+        bar.append(left);
+        const rem = formatRemaining(gc.endsAt);
+        if (rem) {
+          const tm = document.createElement("span");
+          tm.className = "camp-timer";
+          tm.dataset.endsAt = gc.endsAt;
+          tm.textContent = `${t.prodEndsIn} ${rem}`;
+          bar.append(tm);
+        }
+        slot.append(bar);
+      }
+
       function renderProducts() {
         const body = $("prodBody");
         const filters = $("prodFilters");
         if (!body || !filters) return;
+        renderCampaignBanner();
         const t = I18N[lang];
         const items = Array.isArray(catalogData?.products) ? catalogData.products : [];
         body.replaceChildren();
@@ -3202,6 +3847,17 @@
       loadLobbies();
       loadLeaderboard();
       setInterval(loadLobbies, 15000);
+      setInterval(() => {
+        const t = I18N[lang];
+        for (const el of document.querySelectorAll(".camp-timer[data-ends-at]")) {
+          const rem = formatRemaining(el.dataset.endsAt);
+          if (rem) el.textContent = `${t.prodEndsIn} ${rem}`;
+        }
+        for (const el of document.querySelectorAll(".prod-disc-badge[data-ends-at]")) {
+          const rem = formatRemaining(el.dataset.endsAt);
+          if (rem) el.textContent = `-%${el.dataset.pct} · ${rem}`;
+        }
+      }, 1000);
     })();
   </script>
 </body>
