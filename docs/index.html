@@ -1876,11 +1876,11 @@
       }
     }
 
-    /* ===== v2: ice hero, flat nav, modern sections ===== */
     :root { --ice: #9be0ff; --bg: #02060d; }
     body { background: #020812; }
     .page { max-width: 1120px; padding: 0 24px; }
-    #content { padding-top: 56px; }
+    #content { margin-top: -26vh; padding-top: 0; }
+    html.no-webgl #content { margin-top: 0; padding-top: 56px; }
 
     .site-nav {
       position: fixed; top: 0; left: 0; right: 0; z-index: 60;
@@ -1921,25 +1921,19 @@
     .site-nav.menu-open .nav-burger i:nth-child(1) { top: 16px; transform: rotate(45deg); }
     .site-nav.menu-open .nav-burger i:nth-child(2) { top: 16px; transform: rotate(-45deg); }
 
-    /* hero */
     .hero-pin { position: relative; height: 280vh; }
-    .hero-stage {
-      position: sticky; top: 0; height: 100vh; min-height: 560px; overflow: hidden;
-      background:
-        radial-gradient(60% 75% at 76% 40%, rgba(30, 110, 190, 0.26), transparent 70%),
-        radial-gradient(55% 50% at 8% 105%, rgba(12, 48, 104, 0.4), transparent 70%),
-        linear-gradient(#01040a 0%, #020a15 62%, #020812 100%);
-    }
-    .hero-stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 160px; pointer-events: none; background: linear-gradient(transparent, #020812); }
-    #heroCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #heroCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; display: block; z-index: 0; pointer-events: none; }
+    .hero-pin { z-index: 1; }
+    .hero-stage { position: sticky; top: 0; height: 100vh; min-height: 560px; overflow: hidden; }
+    .page { z-index: 1; }
     .hero-copy-wrap { position: absolute; inset: 0 46% 0 0; display: flex; flex-direction: column; justify-content: center; padding: 72px 0 150px clamp(22px, 5.6vw, 104px); z-index: 2; pointer-events: none; }
     .hero-copy { will-change: transform, opacity; pointer-events: auto; max-width: 720px; }
-    .hero-title { margin: 0; font: 700 clamp(56px, 8.6vw, 142px)/0.98 "Space Grotesk", "Plus Jakarta Sans", sans-serif; letter-spacing: -0.048em; color: #fff; }
-    .hl { display: block; overflow: hidden; padding: 0.14em 0 0.08em; margin: -0.14em 0 -0.08em; }
-    .hl > span { display: block; transform: translateY(112%); transition: transform 1.05s var(--ease) calc(var(--i) * 0.13s); }
+    .hero-title { margin: 0; font: 700 clamp(48px, min(8.2vw, 14vh), 136px)/1.02 "Space Grotesk", "Plus Jakarta Sans", sans-serif; letter-spacing: -0.048em; color: #fff; }
+    .hl { display: block; overflow: hidden; padding: 0.3em 0 0.08em; margin: -0.3em 0 -0.08em; }
+    .hl > span { display: block; transform: translateY(132%); transition: transform 1.05s var(--ease) calc(var(--i) * 0.13s); }
     html.hero-ready .hl > span { transform: none; }
     .hl.ice > span { background: linear-gradient(100deg, #fff 0%, #b9ebff 45%, #4db6ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.06em; }
-    .hero-sub { margin: 28px 0 28px; max-width: 46ch; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.6; color: #9db3c9; }
+    .hero-sub { margin: 26px 0 28px; max-width: 46ch; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.6; color: #c3d6ea; text-shadow: 0 2px 18px rgba(0, 6, 16, 0.9); }
     .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
     .fx { transition: opacity 0.8s var(--ease) calc(var(--i) * 0.1s + 0.15s), transform 0.8s var(--ease) calc(var(--i) * 0.1s + 0.15s); }
     html.hero-anim:not(.hero-ready) .fx { opacity: 0; transform: translateY(16px); }
@@ -1951,7 +1945,7 @@
     .btn-ice:active, .btn-ghost:active { transform: scale(0.98); }
     .hero-actions .sub-link { padding: 12px 8px; }
 
-    .scroll-cue { position: absolute; left: 50%; bottom: 30px; z-index: 3; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; font: 700 11px/1 "Inter", sans-serif; letter-spacing: 0.32em; text-transform: uppercase; color: #bcd3ea; transition: color 0.2s ease; }
+    .scroll-cue { position: absolute; left: 50%; bottom: 30px; z-index: 3; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; font: 700 11px/1 "Inter", sans-serif; letter-spacing: 0.32em; text-transform: uppercase; color: #eaf6ff; text-shadow: 0 0 10px rgba(0, 10, 26, 1), 0 0 4px rgba(0, 10, 26, 1); transition: color 0.2s ease; }
     html.no-webgl .scroll-cue { opacity: 1; }
     .scroll-cue:hover { color: #fff; }
     .scroll-cue i { width: 1px; height: 46px; background: linear-gradient(rgba(155, 224, 255, 0), #9be0ff); position: relative; overflow: hidden; }
@@ -1960,13 +1954,13 @@
 
     html.no-webgl .hero-pin { height: 100vh; }
     html.no-webgl #heroCanvas { display: none; }
+    html.no-webgl body { background: linear-gradient(#01040a, #06182d 60%, #020812) fixed; }
     html.no-webgl .hero-copy-wrap { inset: 0; }
 
-    /* sections */
     .sec-head, .prod-head { margin-bottom: 28px; }
     .sec-head h2, .prod-head h2 { margin: 0 0 8px; font: 700 clamp(32px, 4.4vw, 54px)/1.04 "Space Grotesk", sans-serif; letter-spacing: -0.04em; color: #fff; }
     .sec-head p { margin: 0; color: var(--muted); font-size: 15px; max-width: 52ch; }
-    .products-sec { margin-bottom: 96px; }
+    .products-sec { margin-bottom: 104px; }
     .feat-sec { margin-bottom: 40px; }
     .feat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
     .feat-card { padding: 22px 20px 24px; border-radius: 16px; border: 1px solid rgba(148, 198, 235, 0.12); background: linear-gradient(180deg, rgba(14, 30, 52, 0.55), rgba(6, 14, 26, 0.4)); transition: border-color 0.25s ease, transform 0.3s var(--ease); }
@@ -1974,7 +1968,18 @@
     .feat-card svg { color: var(--ice); margin-bottom: 18px; }
     .feat-card h3 { margin: 0 0 6px; font: 700 16px/1.25 "Plus Jakarta Sans", sans-serif; color: #fff; }
     .feat-card p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
-    .steps-strip { margin-bottom: 72px; }
+    .steps-strip { margin-bottom: 16px; }
+    .game-sec { margin-bottom: 104px; }
+    .game-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; }
+    .game-actions .btn-ice { gap: 10px; }
+    .game-actions .sub-link { padding: 12px 8px; }
+    .community-grid { margin-bottom: 0; }
+    .feat-sec { margin-bottom: 104px; }
+    .step-card, .panel, .prod-card, .feat-card, .faq-item, .prod-empty { background: rgba(4, 13, 26, 0.74); border-color: rgba(155, 210, 255, 0.14); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .sec-head h2, .prod-head h2, .sec-head p, .prod-head p, .faq-side h2, .faq-side p { text-shadow: 0 2px 24px rgba(0, 5, 14, 0.95); }
+    .sec-head p, .prod-head-sub { color: #b4c8de; }
+    .prod-grid { grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 20px; }
+    .prod-title { font-size: 23px; }
 
     @media (max-width: 1000px) { .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 900px) {
@@ -1986,7 +1991,7 @@
       .legal-menu { position: static; opacity: 1; visibility: visible; transform: none; box-shadow: none; border: 0; background: none; padding: 0 0 0 12px; display: none; }
       .has-menu.open .legal-menu { display: block; }
       .site-nav .discord-pill { display: none; }
-      .hero-copy-wrap { inset: auto 0 0 0; top: auto; justify-content: flex-end; padding: 90px 22px 108px; background: linear-gradient(transparent, rgba(2, 8, 18, 0.82) 42%); }
+      .hero-copy-wrap { inset: auto 0 0 0; top: auto; justify-content: flex-end; padding: 90px 22px 108px; }
       .hero-title { font-size: clamp(44px, 13vw, 84px); }
       .hero-sub { margin: 18px 0 20px; font-size: 14.5px; }
     }
@@ -2000,6 +2005,7 @@
 </head>
 
 <body>
+  <canvas id="heroCanvas" aria-hidden="true"></canvas>
   <header class="site-nav" id="siteNav">
     <a class="brand" href="#top" aria-label="BlupBlup">
       <div class="brand-icon"><img src="images/logo-smooth.png" alt="BlupBlup"></div>
@@ -2007,6 +2013,7 @@
     </a>
     <div class="nav-links" id="navLinks">
       <a href="#products" data-i18n="navProducts">Ürünler</a>
+      <a href="#game" data-i18n="navGame">Oyun</a>
       <a href="#features" data-i18n="navFeatures">Özellikler</a>
       <a href="#faq" data-i18n="navFaq">SSS</a>
       <div class="has-menu" id="legalMenu">
@@ -2044,7 +2051,6 @@
 
   <section class="hero-pin" id="top">
     <div class="hero-stage" id="heroStage">
-      <canvas id="heroCanvas" aria-hidden="true"></canvas>
       <div class="hero-copy-wrap">
         <div class="hero-copy" id="heroCopy">
           <h1 class="hero-title">
@@ -2056,11 +2062,6 @@
           <div class="hero-actions fx" style="--i:5">
             <a class="btn-ice" href="#products"><span data-i18n="heroCta">Ürünleri Gör</span></a>
             <a class="btn-ghost" id="heroDiscordBtn" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener"><span data-i18n="heroDiscord">Discord</span></a>
-            <a class="sub-link" id="dlBtn" href="https://github.com/papiniz/BlupBlup/releases/latest/download/BlupBlup-Setup.exe"><span data-i18n="dlBtn">Windows için İndir</span></a>
-          </div>
-          <div hidden>
-            <a id="cheatDlBtn" href="downloads/blup_internal_cheat.dll" download="blup_internal_cheat.dll"></a>
-            <a id="releasesBtn" href="https://github.com/papiniz/BlupBlup/releases"></a>
           </div>
         </div>
       </div>
@@ -2079,44 +2080,25 @@
             <h2 data-i18n="prodTitle">Ürünler</h2>
             <p class="prod-head-sub" data-i18n="prodSubtitle">Lisanslı dijital paketler — yalnızca Litecoin (LTC) ve Discord üzerinden Gift Card ile ödeme.</p>
           </div>
-          <div class="prod-pay-strip">
-            <span class="prod-pay-pill">Litecoin (LTC)</span>
-            <span class="prod-pay-pill">Gift Card (Discord)</span>
-          </div>
         </div>
         <div id="campBannerSlot"></div>
         <div class="prod-filters" id="prodFilters" hidden></div>
         <div id="prodBody"></div>
       </section>
 
-      <section class="feat-sec reveal" id="features">
-        <div class="sec-head">
-          <h2 data-i18n="featTitle">Neden BlupBlup</h2>
-          <p data-i18n="featSub">Sade bir mağaza: net ödeme, net koşullar, gizliliğe saygı.</p>
-        </div>
-        <div class="feat-grid">
-          <div class="feat-card">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.2 7.8 8 9 4.8-1.2 8-4.5 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></svg>
-            <h3 data-i18n="f1T">2 gün çalışma güvencesi</h3>
-            <p data-i18n="f1D">Ürün çalışmazsa iade koşulları şartlar sayfasında açıkça yazılı.</p>
-          </div>
-          <div class="feat-card">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-            <h3 data-i18n="f2T">Hash'li Auth</h3>
-            <p data-i18n="f2D">HWID ve IP adresin düz metin saklanmaz; yalnızca hash olarak tutulur.</p>
-          </div>
-          <div class="feat-card">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18M7 15h3" /></svg>
-            <h3 data-i18n="f3T">Esnek ödeme</h3>
-            <p data-i18n="f3D">Litecoin, kartla LTC (on-ramp) veya Discord Gift Card.</p>
-          </div>
-          <div class="feat-card">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z" /></svg>
-            <h3 data-i18n="f4T">Topluluk desteği</h3>
-            <p data-i18n="f4D">Sorularını Discord'da sor, kurulum ve kullanım için yardım al.</p>
+      <section class="game-sec" id="game">
+        <div class="sec-head reveal">
+          <h2 data-i18n="navGame">Oyun</h2>
+          <p data-i18n="heroDesc">Gerçek haritalarda aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, 1v1 HvH eşleştirme ve port açmadan kurabileceğin özel oyun lobileri.</p>
+          <div class="game-actions">
+            <a class="btn-ice" id="dlBtn" href="https://github.com/papiniz/BlupBlup/releases/latest/download/BlupBlup-Setup.exe">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></svg>
+              <span data-i18n="dlBtn">Windows için İndir</span>
+            </a>
+            <a class="btn-ghost" id="cheatDlBtn" href="downloads/blup_internal_cheat.dll" download="blup_internal_cheat.dll"><span data-i18n="cheatBtn">Hilen yok mu?</span></a>
+            <a class="sub-link" id="releasesBtn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener"><span data-i18n="releasesBtn">Tüm Sürümler</span><span aria-hidden="true">↗</span></a>
           </div>
         </div>
-      </section>
 
       <section class="steps-strip" id="steps">
         <div class="step-card reveal">
@@ -2139,7 +2121,7 @@
       <section class="community-grid">
         <div class="panel reveal" id="lobbies">
           <div class="panel-head">
-            <h2><span class="status-dot on"></span><span data-i18n="lobbiesTitle">Aktif Lobiler</span></h2>
+            <h2><span data-i18n="lobbiesTitle">Aktif Lobiler</span></h2>
             <button class="pill-btn" id="refreshLobbies" type="button" data-i18n="refreshBtn">Yenile</button>
           </div>
           <div class="lobby-list" id="lobbyList"></div>
@@ -2148,7 +2130,6 @@
         <div class="panel reveal" id="leaderboard">
           <div class="panel-head">
             <h2 data-i18n="lbTitle">Küresel Sıralama</h2>
-            <span class="status-inline"><span class="status-dot" id="apiDot"></span><span id="apiChip">...</span></span>
           </div>
           <div class="lb-head">
             <span>#</span>
@@ -2158,6 +2139,35 @@
             <span>K/D</span>
           </div>
           <div class="lb-list" id="lbList"></div>
+        </div>
+      </section>
+      </section>
+
+      <section class="feat-sec reveal" id="features">
+        <div class="sec-head">
+          <h2 data-i18n="featTitle">Neden BlupBlup</h2>
+        </div>
+        <div class="feat-grid">
+          <div class="feat-card">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.2 7.8 8 9 4.8-1.2 8-4.5 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></svg>
+            <h3 data-i18n="f1T">2 gün çalışma güvencesi</h3>
+            <p data-i18n="f1D">Ürün çalışmazsa iade koşulları şartlar sayfasında açıkça yazılı.</p>
+          </div>
+          <div class="feat-card">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+            <h3 data-i18n="f2T">Hash'li Auth</h3>
+            <p data-i18n="f2D">HWID ve IP adresin düz metin saklanmaz; yalnızca hash olarak tutulur.</p>
+          </div>
+          <div class="feat-card">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18M7 15h3" /></svg>
+            <h3 data-i18n="f3T">Esnek ödeme</h3>
+            <p data-i18n="f3D">Litecoin, kartla LTC (on-ramp) veya Discord Gift Card.</p>
+          </div>
+          <div class="feat-card">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z" /></svg>
+            <h3 data-i18n="f4T">Topluluk desteği</h3>
+            <p data-i18n="f4D">Sorularını Discord'da sor, kurulum ve kullanım için yardım al.</p>
+          </div>
         </div>
       </section>
 
@@ -2186,6 +2196,7 @@
         <h4 data-i18n="footNavTitle">Platform</h4>
         <div class="foot-col-links">
           <a href="#products" data-i18n="navProducts">Ürünler</a>
+          <a href="#game" data-i18n="navGame">Oyun</a>
           <a href="#features" data-i18n="navFeatures">Özellikler</a>
           <a href="#faq" data-i18n="navFaq">SSS</a>
         </div>
@@ -2285,6 +2296,7 @@
 
       const I18N = {
         tr: {
+          navGame: "Oyun",
           navFeatures: "Özellikler",
           navLegal: "Yasal",
           legalPrivacy: "Gizlilik Politikası",
@@ -2297,7 +2309,6 @@
           heroDiscord: "Discord",
           scrollCue: "İlerle",
           featTitle: "Neden BlupBlup",
-          featSub: "Sade bir mağaza: net ödeme, net koşullar, gizliliğe saygı.",
           f1T: "2 gün çalışma güvencesi",
           f1D: "Ürün çalışmazsa iade koşulları şartlar sayfasında açıkça yazılı.",
           f2T: "Hash'li Auth",
@@ -2307,19 +2318,13 @@
           f4T: "Topluluk desteği",
           f4D: "Sorularını Discord'da sor, kurulum ve kullanım için yardım al.",
           navProducts: "Ürünler",
-          navLobbies: "Lobiler",
-          navRank: "Sıralama",
           navFaq: "SSS",
-          navPrivacy: "Gizlilik",
           signIn: "Giriş Yap",
           logout: "Çıkış",
           heroDesc: "Gerçek haritalarda aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, 1v1 HvH eşleştirme ve port açmadan kurabileceğin özel oyun lobileri.",
           dlBtn: "Windows için İndir",
           cheatBtn: "Hilen yok mu?",
           releasesBtn: "Tüm Sürümler",
-          scGame: "Oyun İçi",
-          scStudio: "Stüdyo 3D",
-          scSettings: "Ayarlar",
           prodTitle: "Ürünler",
           prodSubtitle: "Lisanslı dijital paketler — yalnızca Litecoin (LTC) ve Discord üzerinden Gift Card ile ödeme.",
           prodEmptyTitle: "Henüz listelenen ürün yok",
@@ -2413,6 +2418,7 @@
           connErr: "Bağlantı kurulamadı."
         },
         en: {
+          navGame: "Game",
           navFeatures: "Features",
           navLegal: "Legal",
           legalPrivacy: "Privacy Policy",
@@ -2425,7 +2431,6 @@
           heroDiscord: "Discord",
           scrollCue: "Continue",
           featTitle: "Why BlupBlup",
-          featSub: "A plain storefront: clear payments, clear terms, respect for privacy.",
           f1T: "2-day working guarantee",
           f1D: "If a product does not work, the refund conditions are spelled out on the terms page.",
           f2T: "Hashed Auth",
@@ -2435,19 +2440,13 @@
           f4T: "Community support",
           f4D: "Ask on Discord and get help with setup and usage.",
           navProducts: "Products",
-          navLobbies: "Lobbies",
-          navRank: "Leaderboard",
           navFaq: "FAQ",
-          navPrivacy: "Privacy",
           signIn: "Sign In",
           logout: "Logout",
           heroDesc: "Real-map aim and peek training, 5v5 Spike bot matches, 1v1 HvH matchmaking, and instant player lobbies with zero port forwarding.",
           dlBtn: "Download for Windows",
           cheatBtn: "Need a Cheat?",
           releasesBtn: "All Releases",
-          scGame: "In-Game",
-          scStudio: "Studio 3D",
-          scSettings: "Settings",
           prodTitle: "Products",
           prodSubtitle: "Licensed digital software packages — Litecoin (LTC) & Gift Card via Discord only.",
           prodEmptyTitle: "No products listed yet",
@@ -2541,6 +2540,7 @@
           connErr: "Connection failed."
         },
         de: {
+          navGame: "Spiel",
           navFeatures: "Features",
           navLegal: "Rechtliches",
           legalPrivacy: "Datenschutz",
@@ -2553,7 +2553,6 @@
           heroDiscord: "Discord",
           scrollCue: "Weiter",
           featTitle: "Warum BlupBlup",
-          featSub: "Ein schlichter Shop: klare Zahlung, klare Bedingungen, Respekt vor Privatsphäre.",
           f1T: "2 Tage Funktionsgarantie",
           f1D: "Funktioniert ein Produkt nicht, stehen die Erstattungsbedingungen klar in den AGB.",
           f2T: "Auth mit Hashes",
@@ -2563,19 +2562,13 @@
           f4T: "Community-Support",
           f4D: "Frag auf Discord und hol dir Hilfe bei Einrichtung und Nutzung.",
           navProducts: "Produkte",
-          navLobbies: "Lobbys",
-          navRank: "Rangliste",
           navFaq: "FAQ",
-          navPrivacy: "Datenschutz",
           signIn: "Anmelden",
           logout: "Abmelden",
           heroDesc: "Aim- und Peek-Training auf echten Maps, 5v5-Spike-Botmatches, 1v1-HvH-Matchmaking und sofortige Lobbys ohne Portweiterleitung.",
           dlBtn: "Für Windows laden",
           cheatBtn: "Kein Cheat?",
           releasesBtn: "Alle Versionen",
-          scGame: "Im Spiel",
-          scStudio: "Studio 3D",
-          scSettings: "Einstellungen",
           prodTitle: "Produkte",
           prodSubtitle: "Lizenzierte Softwarepakete — Zahlung derzeit nur per Litecoin (LTC) und Gift Card über Discord.",
           prodEmptyTitle: "Noch keine Produkte gelistet",
@@ -2669,6 +2662,7 @@
           connErr: "Verbindung fehlgeschlagen."
         },
         ru: {
+          navGame: "Игра",
           navFeatures: "Возможности",
           navLegal: "Документы",
           legalPrivacy: "Политика конфиденциальности",
@@ -2681,7 +2675,6 @@
           heroDiscord: "Discord",
           scrollCue: "Дальше",
           featTitle: "Почему BlupBlup",
-          featSub: "Простой магазин: понятная оплата, понятные условия, уважение к приватности.",
           f1T: "Гарантия работы 2 дня",
           f1D: "Условия возврата, если продукт не работает, чётко описаны на странице условий.",
           f2T: "Auth с хешами",
@@ -2691,19 +2684,13 @@
           f4T: "Поддержка сообщества",
           f4D: "Спрашивай в Discord и получай помощь с установкой и использованием.",
           navProducts: "Продукты",
-          navLobbies: "Лобби",
-          navRank: "Рейтинг",
           navFaq: "FAQ",
-          navPrivacy: "Приватность",
           signIn: "Войти",
           logout: "Выйти",
           heroDesc: "Тренировка аима и пиков на реальных картах, матчи 5v5 со Spike против ботов, подбор 1v1 HvH и приватные лобби без проброса портов.",
           dlBtn: "Скачать для Windows",
           cheatBtn: "Нет чита?",
           releasesBtn: "Все релизы",
-          scGame: "В игре",
-          scStudio: "Студия 3D",
-          scSettings: "Настройки",
           prodTitle: "Продукты",
           prodSubtitle: "Цифровые программные пакеты — оплата только Litecoin (LTC) и Gift Card через Discord.",
           prodEmptyTitle: "Товары пока не добавлены",
@@ -2844,7 +2831,7 @@
           fadeTargets.forEach((el) => el.classList.remove("lang-fade-out"));
           document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
           const bounceTargets = document.querySelectorAll(
-            ".nav-links > a, .legal-trigger, #authNavBtn, .hl > span, .hero-sub, .hero-actions > a, .prod-head, .camp-banner, .prod-empty, .prod-card, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
+            ".nav-links > a, .legal-trigger, #authNavBtn, .hl > span, .hero-sub, .hero-actions > a, .sec-head, .game-actions > a, .prod-head, .camp-banner, .prod-empty, .prod-card, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
           );
           bounceTargets.forEach((el, idx) => {
             el.classList.remove("lang-bounce-in");
@@ -2978,6 +2965,7 @@
           const data = await res.json();
           if (typeof data?.discord === "string" && /^https:\/\//i.test(data.discord)) {
             $("navDiscordBtn").href = data.discord;
+            $("heroDiscordBtn").href = data.discord;
             $("faqDiscordLink").href = data.discord;
             $("footDiscord").href = data.discord;
             $("buyDiscordBtn").href = data.discord;
@@ -3293,11 +3281,6 @@
         closeBtn.addEventListener("click", () => { $("prodZoomModal").hidden = true; });
         zm.append(closeBtn);
 
-        const top = document.createElement("div");
-        top.className = "prod-top";
-        const g = document.createElement("span");
-        g.className = "prod-game";
-        g.textContent = prod.game || "BlupBlup";
         const statusVal = ["active", "updating", "offline", "coming_soon"].includes(prod.status) ? prod.status : "active";
         const statusMap = {
           active: t.prodStatusActive,
@@ -3305,14 +3288,6 @@
           offline: t.prodStatusOffline,
           coming_soon: t.prodStatusSoon
         };
-        const st = document.createElement("span");
-        st.className = "prod-status";
-        st.dataset.status = statusVal;
-        st.innerHTML = `<span class="prod-status-dot"></span>`;
-        const stTxt = document.createElement("span");
-        stTxt.textContent = (prod.statusLabel && prod.statusLabel.trim()) || statusMap[statusVal];
-        st.append(stTxt);
-        top.append(g, st);
 
         const titleWrap = document.createElement("div");
         const h3 = document.createElement("h3");
@@ -3405,7 +3380,7 @@
         });
 
         foot.append(priceEl, buyBtn);
-        zb.append(top, titleWrap);
+        zb.append(titleWrap);
         if (tierDefs.length) zb.append(tiersRow);
         if (feats.children.length) zb.append(feats);
         zb.append(foot);
@@ -3436,19 +3411,8 @@
           media.append(db);
         }
 
-        const zh = document.createElement("span");
-        zh.className = "prod-zoom-hint";
-        zh.textContent = t.prodInspect;
-        media.append(zh);
-
         const body = document.createElement("div");
         body.className = "prod-body";
-
-        const top = document.createElement("div");
-        top.className = "prod-top";
-        const game = document.createElement("span");
-        game.className = "prod-game";
-        game.textContent = prod.game || "BlupBlup";
 
         const statusVal = ["active", "updating", "offline", "coming_soon"].includes(prod.status) ? prod.status : "active";
         const statusMap = {
@@ -3457,15 +3421,6 @@
           offline: t.prodStatusOffline,
           coming_soon: t.prodStatusSoon
         };
-        const st = document.createElement("span");
-        st.className = "prod-status";
-        st.dataset.status = statusVal;
-        const stDot = document.createElement("i");
-        stDot.className = "prod-status-dot";
-        const stText = document.createElement("span");
-        stText.textContent = (prod.statusLabel && prod.statusLabel.trim()) || statusMap[statusVal];
-        st.append(stDot, stText);
-        top.append(game, st);
 
         const titleWrap = document.createElement("div");
         const h3 = document.createElement("h3");
@@ -3565,7 +3520,8 @@
         });
 
         foot.append(priceEl, buyBtn);
-        body.append(top, titleWrap);
+        body.append(titleWrap);
+        if (statusVal !== "active") priceSubEl.title = statusMap[statusVal];
         if (tierDefs.length) body.append(tiersRow);
         if (feats.children.length) body.append(feats);
         body.append(foot);
@@ -3834,18 +3790,10 @@
       $("refreshLobbies").addEventListener("click", loadLobbies);
 
       async function loadLeaderboard() {
-        const chip = $("apiChip");
-        const dot = $("apiDot");
         const list = $("lbList");
         const t = I18N[lang];
         try {
-          const [hRes, lbRes] = await Promise.all([
-            fetch(`${API}/health`).then((r) => r.json()).catch(() => null),
-            fetch(`${API}/v1/leaderboard`).then((r) => r.json()).catch(() => null),
-          ]);
-          const ok = !!hRes?.ok;
-          chip.textContent = ok ? t.online : t.offline;
-          dot.classList.toggle("on", ok);
+          const lbRes = await fetch(`${API}/v1/leaderboard`).then((r) => r.json());
           const rows = lbRes?.players || [];
           list.replaceChildren();
           if (!rows.length) {
@@ -3875,8 +3823,10 @@
             list.append(row);
           }
         } catch {
-          chip.textContent = t.unreachable;
-          dot.classList.remove("on");
+          const p = document.createElement("div");
+          p.style.cssText = "color:var(--muted);font-size:13.5px";
+          p.textContent = t.unreachable;
+          list.replaceChildren(p);
         }
       }
 
@@ -3901,6 +3851,9 @@
         reveals.forEach((el) => el.classList.add("in"));
       }
 
+      apply();
+      syncLinksFromRepo();
+      loadProducts();
       loadLobbies();
       loadLeaderboard();
       setInterval(loadLobbies, 15000);

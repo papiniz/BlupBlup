@@ -1,0 +1,11 @@
+{
+  "name": "hero3d",
+  "private": true,
+  "scripts": {
+    "build": "esbuild hero.src.js --bundle --minify --format=iife --legal-comments=external --outfile=../../docs/js/hero.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  }
+}
