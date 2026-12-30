@@ -7,7 +7,15 @@
   <title>BlupBlup</title>
   <meta name="description" content="BlupBlup — Tactical aim arena, 5v5 Spike bot matches, 1v1 HvH matchmaking, and instant player lobbies.">
   <link rel="icon" type="image/png" href="images/favicon-round.png">
+  <script>document.documentElement.classList.add('hero-anim');setTimeout(function(){if(!window.__heroOk){document.documentElement.classList.add('hero-ready','no-webgl')}},6500);</script>
   <style>
+    @font-face {
+      font-family: "Space Grotesk";
+      src: url("fonts/SpaceGrotesk-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-display: swap;
+    }
+
     @font-face {
       font-family: "Valorant";
       src: url("fonts/valorant.ttf") format("truetype");
@@ -169,58 +177,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    @media (pointer: fine) {
-      html.custom-cursor,
-      html.custom-cursor body,
-      html.custom-cursor a,
-      html.custom-cursor button,
-      html.custom-cursor input,
-      html.custom-cursor select {
-        cursor: none !important;
-      }
-    }
-
-    #bgCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 0;
-      pointer-events: none;
-      display: block;
-    }
-
-    .bg-vignette {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      background:
-        radial-gradient(ellipse 110% 80% at 50% 10%, transparent 32%, rgba(2, 6, 12, 0.72) 100%),
-        linear-gradient(180deg, rgba(3, 9, 18, 0.16) 0%, rgba(3, 9, 18, 0.56) 100%);
-    }
-
-    .top-fade {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 86px;
-      z-index: 35;
-      pointer-events: none;
-      background: linear-gradient(180deg, rgba(3, 9, 18, 0.94) 0%, rgba(3, 9, 18, 0.62) 48%, rgba(3, 9, 18, 0) 100%);
-    }
-
-    #cursorCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 9999;
-      pointer-events: none;
-      display: block;
-    }
-
     .page {
       position: relative;
       max-width: 1060px;
@@ -237,24 +193,6 @@
     a {
       color: inherit;
       text-decoration: none;
-    }
-
-    .nav-island {
-      position: sticky;
-      top: 14px;
-      z-index: 40;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 8px 10px 8px 16px;
-      border-radius: 999px;
-      background: rgba(6, 13, 24, 0.82);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(148, 198, 235, 0.15);
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.48);
-      margin-bottom: 18px;
     }
 
     .brand {
@@ -499,16 +437,6 @@
       transform: scale(1);
     }
 
-    .hero {
-      max-width: 780px;
-      margin: 0 auto;
-      padding: 46px 0 32px;
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: 28px;
-      align-items: center;
-    }
-
     @keyframes heroEnter {
       from {
         opacity: 0;
@@ -528,55 +456,6 @@
       50% {
         transform: translateY(-5px);
       }
-    }
-
-    .hero-mark {
-      width: 158px;
-      height: 158px;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-      animation: heroEnter 0.6s var(--ease) both;
-    }
-
-    .hero-mark img {
-      width: 158px;
-      height: 158px;
-      object-fit: cover;
-      display: block;
-      -webkit-mask-image: radial-gradient(circle closest-side, #000 44%, rgba(0, 0, 0, 0.48) 70%, transparent 94%);
-      mask-image: radial-gradient(circle closest-side, #000 44%, rgba(0, 0, 0, 0.48) 70%, transparent 94%);
-      animation: orbFloat 6s ease-in-out infinite;
-    }
-
-    .hero-copy {
-      min-width: 0;
-    }
-
-    .hero h1 {
-      margin: 0 0 10px;
-      font-family: "Valorant", "Plus Jakarta Sans", sans-serif;
-      font-size: clamp(44px, 6vw, 64px);
-      letter-spacing: 0.06em;
-      line-height: 1.02;
-      color: #fff;
-      animation: heroEnter 0.52s var(--ease) 0.05s both;
-    }
-
-    .hero p {
-      margin: 0 0 22px;
-      font-size: 16px;
-      color: var(--muted);
-      max-width: 48ch;
-      animation: heroEnter 0.52s var(--ease) 0.12s both;
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      animation: heroEnter 0.52s var(--ease) 0.18s both;
     }
 
     .dl-btn {
@@ -646,115 +525,6 @@
 
     .sub-link:hover {
       color: #fff;
-    }
-
-    .showcase-wrap {
-      margin: 8px 0 42px;
-    }
-
-    .showcase-frame {
-      border-radius: 16px;
-      overflow: hidden;
-      border: 1px solid rgba(148, 179, 209, 0.18);
-      background: rgba(6, 12, 22, 0.85);
-      backdrop-filter: blur(14px);
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.56);
-    }
-
-    .showcase-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 16px;
-      border-bottom: 1px solid rgba(148, 179, 209, 0.1);
-      background: rgba(4, 10, 18, 0.72);
-    }
-
-    .win-dots {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .win-dots i {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: rgba(148, 163, 184, 0.28);
-      display: block;
-    }
-
-    .showcase-tabs {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(148, 179, 209, 0.1);
-    }
-
-    .sc-tab {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      padding: 6px 13px;
-      border-radius: 999px;
-      font: 600 12px/1 "Inter", sans-serif;
-      cursor: pointer;
-      transition: background 0.18s ease, color 0.18s ease;
-    }
-
-    .sc-tab:hover {
-      color: #fff;
-    }
-
-    .sc-tab.active {
-      background: rgba(255, 255, 255, 0.12);
-      color: #fff;
-    }
-
-    .showcase-label {
-      font-size: 11.5px;
-      color: #6b849e;
-      font-weight: 500;
-      min-width: 72px;
-      text-align: right;
-    }
-
-    .showcase-stage {
-      position: relative;
-      aspect-ratio: 16 / 9;
-      max-height: 490px;
-      width: 100%;
-      overflow: hidden;
-      background: #050a12;
-    }
-
-    .showcase-stage img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0;
-      transform: scale(1.018);
-      transition: opacity 0.36s var(--ease), transform 0.5s var(--ease);
-    }
-
-    .showcase-stage img.active {
-      opacity: 1;
-      transform: scale(1);
-    }
-
-    .showcase-stage::after {
-      content: "";
-      position: absolute;
-      inset: auto 0 0 0;
-      height: 86px;
-      pointer-events: none;
-      background: linear-gradient(180deg, transparent 0%, rgba(5, 10, 18, 0.72) 100%);
     }
 
     .reveal {
@@ -2066,9 +1836,6 @@
     }
 
     @media (max-width: 900px) {
-      .nav-links {
-        display: none;
-      }
       .community-grid,
       .faq-section {
         grid-template-columns: minmax(0, 1fr);
@@ -2088,42 +1855,12 @@
       .page {
         padding: 12px 14px 0;
       }
-      .nav-island {
-        border-radius: 18px;
-        padding: 8px 10px 8px 12px;
-      }
       .brand-icon {
         width: 28px;
         height: 28px;
       }
       .brand span {
         font-size: 16px;
-      }
-      .hero {
-        grid-template-columns: minmax(0, 1fr);
-        text-align: center;
-        justify-items: center;
-        padding-top: 24px;
-        gap: 16px;
-      }
-      .hero-mark,
-      .hero-mark img {
-        width: 118px;
-        height: 118px;
-      }
-      .hero p {
-        font-size: 14.5px;
-      }
-      .actions {
-        justify-content: center;
-        width: 100%;
-      }
-      .dl-btn {
-        width: 100%;
-        justify-content: center;
-      }
-      .showcase-label {
-        display: none;
       }
       .lb-head,
       .lb-row {
@@ -2138,101 +1875,204 @@
         grid-template-columns: minmax(0, 1fr);
       }
     }
+
+    /* ===== v2: ice hero, flat nav, modern sections ===== */
+    :root { --ice: #9be0ff; --bg: #02060d; }
+    body { background: #020812; }
+    .page { max-width: 1120px; padding: 0 24px; }
+    #content { padding-top: 56px; }
+
+    .site-nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+      height: 72px; display: flex; align-items: center; gap: 44px;
+      padding: 0 clamp(18px, 3.4vw, 52px);
+      border-bottom: 1px solid transparent;
+      transition: background 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
+      animation: navIn 0.9s var(--ease) 0.15s both;
+    }
+    .site-nav.scrolled {
+      background: rgba(2, 8, 16, 0.74);
+      -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+      border-bottom-color: rgba(148, 198, 235, 0.1);
+    }
+    @keyframes navIn { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+    .site-nav .nav { margin-left: auto; }
+    .site-nav .nav-links { display: flex; align-items: center; gap: 2px; margin: 0; }
+    .site-nav .nav-links > a, .legal-trigger {
+      padding: 8px 14px; border-radius: 10px; font: 600 14px/1 "Inter", sans-serif; color: #b6c7da;
+      background: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      transition: color 0.16s ease, background 0.16s ease;
+    }
+    .site-nav .nav-links > a:hover, .legal-trigger:hover, .has-menu.open .legal-trigger { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .has-menu { position: relative; }
+    .legal-menu {
+      position: absolute; top: calc(100% + 10px); left: 0; min-width: 240px; padding: 6px;
+      border-radius: 14px; background: rgba(6, 14, 26, 0.96); border: 1px solid rgba(148, 198, 235, 0.16);
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55);
+      opacity: 0; visibility: hidden; transform: translateY(-6px);
+      transition: opacity 0.18s ease, transform 0.22s var(--ease), visibility 0.18s;
+    }
+    .has-menu:hover .legal-menu, .has-menu:focus-within .legal-menu, .has-menu.open .legal-menu { opacity: 1; visibility: visible; transform: none; }
+    .legal-menu a { display: block; padding: 10px 12px; border-radius: 9px; font: 600 13.5px/1.2 "Inter", sans-serif; color: #c9d8e8; }
+    .legal-menu a:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+    .nav-burger { display: none; width: 38px; height: 35px; border-radius: 10px; border: 1px solid rgba(148, 198, 235, 0.18); background: rgba(255, 255, 255, 0.05); cursor: pointer; position: relative; }
+    .nav-burger i { position: absolute; left: 11px; right: 11px; height: 2px; border-radius: 2px; background: #fff; transition: transform 0.25s var(--ease), top 0.25s var(--ease); }
+    .nav-burger i:nth-child(1) { top: 13px; } .nav-burger i:nth-child(2) { top: 20px; }
+    .site-nav.menu-open .nav-burger i:nth-child(1) { top: 16px; transform: rotate(45deg); }
+    .site-nav.menu-open .nav-burger i:nth-child(2) { top: 16px; transform: rotate(-45deg); }
+
+    /* hero */
+    .hero-pin { position: relative; height: 280vh; }
+    .hero-stage {
+      position: sticky; top: 0; height: 100vh; min-height: 560px; overflow: hidden;
+      background:
+        radial-gradient(60% 75% at 76% 40%, rgba(30, 110, 190, 0.26), transparent 70%),
+        radial-gradient(55% 50% at 8% 105%, rgba(12, 48, 104, 0.4), transparent 70%),
+        linear-gradient(#01040a 0%, #020a15 62%, #020812 100%);
+    }
+    .hero-stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 160px; pointer-events: none; background: linear-gradient(transparent, #020812); }
+    #heroCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .hero-copy-wrap { position: absolute; inset: 0 46% 0 0; display: flex; flex-direction: column; justify-content: center; padding: 72px 0 150px clamp(22px, 5.6vw, 104px); z-index: 2; pointer-events: none; }
+    .hero-copy { will-change: transform, opacity; pointer-events: auto; max-width: 720px; }
+    .hero-title { margin: 0; font: 700 clamp(56px, 8.6vw, 142px)/0.98 "Space Grotesk", "Plus Jakarta Sans", sans-serif; letter-spacing: -0.048em; color: #fff; }
+    .hl { display: block; overflow: hidden; padding: 0.14em 0 0.08em; margin: -0.14em 0 -0.08em; }
+    .hl > span { display: block; transform: translateY(112%); transition: transform 1.05s var(--ease) calc(var(--i) * 0.13s); }
+    html.hero-ready .hl > span { transform: none; }
+    .hl.ice > span { background: linear-gradient(100deg, #fff 0%, #b9ebff 45%, #4db6ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.06em; }
+    .hero-sub { margin: 28px 0 28px; max-width: 46ch; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.6; color: #9db3c9; }
+    .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .fx { transition: opacity 0.8s var(--ease) calc(var(--i) * 0.1s + 0.15s), transform 0.8s var(--ease) calc(var(--i) * 0.1s + 0.15s); }
+    html.hero-anim:not(.hero-ready) .fx { opacity: 0; transform: translateY(16px); }
+    .btn-ice, .btn-ghost { display: inline-flex; align-items: center; justify-content: center; height: 52px; padding: 0 28px; border-radius: 12px; font: 700 15px/1 "Plus Jakarta Sans", "Inter", sans-serif; transition: transform 0.2s var(--ease), box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease; }
+    .btn-ice { background: linear-gradient(180deg, #b8ecff, #5cbcff); color: #04101e; box-shadow: 0 14px 34px -10px rgba(80, 190, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.7); }
+    .btn-ice:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -8px rgba(80, 190, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.8); }
+    .btn-ghost { color: #fff; border: 1px solid rgba(180, 215, 245, 0.28); background: rgba(255, 255, 255, 0.03); }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(180, 215, 245, 0.5); transform: translateY(-2px); }
+    .btn-ice:active, .btn-ghost:active { transform: scale(0.98); }
+    .hero-actions .sub-link { padding: 12px 8px; }
+
+    .scroll-cue { position: absolute; left: 50%; bottom: 30px; z-index: 3; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; font: 700 11px/1 "Inter", sans-serif; letter-spacing: 0.32em; text-transform: uppercase; color: #bcd3ea; transition: color 0.2s ease; }
+    html.no-webgl .scroll-cue { opacity: 1; }
+    .scroll-cue:hover { color: #fff; }
+    .scroll-cue i { width: 1px; height: 46px; background: linear-gradient(rgba(155, 224, 255, 0), #9be0ff); position: relative; overflow: hidden; }
+    .scroll-cue i::after { content: ""; position: absolute; left: -1px; top: 0; width: 3px; height: 14px; border-radius: 3px; background: #fff; animation: cueDrop 1.7s var(--ease) infinite; }
+    @keyframes cueDrop { 0% { transform: translateY(-14px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(48px); opacity: 0; } }
+
+    html.no-webgl .hero-pin { height: 100vh; }
+    html.no-webgl #heroCanvas { display: none; }
+    html.no-webgl .hero-copy-wrap { inset: 0; }
+
+    /* sections */
+    .sec-head, .prod-head { margin-bottom: 28px; }
+    .sec-head h2, .prod-head h2 { margin: 0 0 8px; font: 700 clamp(32px, 4.4vw, 54px)/1.04 "Space Grotesk", sans-serif; letter-spacing: -0.04em; color: #fff; }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 15px; max-width: 52ch; }
+    .products-sec { margin-bottom: 96px; }
+    .feat-sec { margin-bottom: 40px; }
+    .feat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .feat-card { padding: 22px 20px 24px; border-radius: 16px; border: 1px solid rgba(148, 198, 235, 0.12); background: linear-gradient(180deg, rgba(14, 30, 52, 0.55), rgba(6, 14, 26, 0.4)); transition: border-color 0.25s ease, transform 0.3s var(--ease); }
+    .feat-card:hover { border-color: rgba(155, 224, 255, 0.34); transform: translateY(-3px); }
+    .feat-card svg { color: var(--ice); margin-bottom: 18px; }
+    .feat-card h3 { margin: 0 0 6px; font: 700 16px/1.25 "Plus Jakarta Sans", sans-serif; color: #fff; }
+    .feat-card p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+    .steps-strip { margin-bottom: 72px; }
+
+    @media (max-width: 1000px) { .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 900px) {
+      .site-nav { gap: 12px; }
+      .nav-burger { display: inline-block; }
+      .site-nav .nav-links { position: fixed; top: 72px; left: 12px; right: 12px; flex-direction: column; align-items: stretch; padding: 10px; border-radius: 16px; background: rgba(4, 10, 20, 0.96); border: 1px solid rgba(148, 198, 235, 0.16); box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6); opacity: 0; visibility: hidden; transform: translateY(-8px); transition: opacity 0.2s ease, transform 0.25s var(--ease), visibility 0.2s; }
+      .site-nav.menu-open .nav-links { opacity: 1; visibility: visible; transform: none; }
+      .site-nav .nav-links > a, .legal-trigger { padding: 13px 14px; font-size: 15px; }
+      .legal-menu { position: static; opacity: 1; visibility: visible; transform: none; box-shadow: none; border: 0; background: none; padding: 0 0 0 12px; display: none; }
+      .has-menu.open .legal-menu { display: block; }
+      .site-nav .discord-pill { display: none; }
+      .hero-copy-wrap { inset: auto 0 0 0; top: auto; justify-content: flex-end; padding: 90px 22px 108px; background: linear-gradient(transparent, rgba(2, 8, 18, 0.82) 42%); }
+      .hero-title { font-size: clamp(44px, 13vw, 84px); }
+      .hero-sub { margin: 18px 0 20px; font-size: 14.5px; }
+    }
+    @media (max-width: 560px) {
+      .feat-grid { grid-template-columns: minmax(0, 1fr); }
+      .btn-ice, .btn-ghost { height: 48px; padding: 0 22px; }
+      .hero-actions .sub-link { display: none; }
+    }
+
   </style>
 </head>
 
 <body>
-  <canvas id="bgCanvas" aria-hidden="true"></canvas>
-  <div class="bg-vignette" aria-hidden="true"></div>
-  <div class="top-fade" aria-hidden="true"></div>
-  <canvas id="cursorCanvas" aria-hidden="true"></canvas>
+  <header class="site-nav" id="siteNav">
+    <a class="brand" href="#top" aria-label="BlupBlup">
+      <div class="brand-icon"><img src="images/logo-smooth.png" alt="BlupBlup"></div>
+      <span>BLUPBLUP</span>
+    </a>
+    <div class="nav-links" id="navLinks">
+      <a href="#products" data-i18n="navProducts">Ürünler</a>
+      <a href="#features" data-i18n="navFeatures">Özellikler</a>
+      <a href="#faq" data-i18n="navFaq">SSS</a>
+      <div class="has-menu" id="legalMenu">
+        <button class="legal-trigger" id="legalTrigger" type="button" aria-haspopup="true" aria-expanded="false">
+          <span data-i18n="navLegal">Yasal</span>
+          <svg class="lang-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        <div class="legal-menu" role="menu">
+          <a role="menuitem" href="privacy.html" data-i18n="legalPrivacy">Gizlilik Politikası</a>
+          <a role="menuitem" href="terms.html" data-i18n="legalTerms">Kullanım Şartları &amp; İade</a>
+        </div>
+      </div>
+    </div>
+    <nav class="nav">
+      <a class="pill-btn discord-pill" id="navDiscordBtn" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M19.3 5.6A16.6 16.6 0 0 0 15.2 4.3l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1A16.6 16.6 0 0 0 4.7 5.6C2.1 9.5 1.4 13.3 1.8 17a16.8 16.8 0 0 0 5 2.6l1.1-1.7c-.6-.2-1.2-.5-1.8-.9l.4-.3a11.9 11.9 0 0 0 11 0l.4.3c-.6.4-1.2.7-1.8.9l1.1 1.7a16.8 16.8 0 0 0 5-2.6c.5-4.3-.7-8.1-2.9-11.4ZM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
+        </svg>
+        <span>Discord</span>
+      </a>
+      <button class="pill-btn" id="authNavBtn" type="button">Giriş Yap</button>
+      <div class="lang-wrap" id="langWrap">
+        <button class="lang-trigger" id="langTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+          <span id="langActiveFlag"></span>
+          <span id="langActiveCode">TR</span>
+          <svg class="lang-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        <div class="lang-menu" id="langMenu" role="listbox" aria-label="Language"></div>
+      </div>
+      <button class="nav-burger" id="navBurger" type="button" aria-label="Menu" aria-expanded="false"><i></i><i></i></button>
+    </nav>
+  </header>
+
+  <section class="hero-pin" id="top">
+    <div class="hero-stage" id="heroStage">
+      <canvas id="heroCanvas" aria-hidden="true"></canvas>
+      <div class="hero-copy-wrap">
+        <div class="hero-copy" id="heroCopy">
+          <h1 class="hero-title">
+            <span class="hl" style="--i:0"><span data-i18n="heroW1">Soğuk.</span></span>
+            <span class="hl" style="--i:1"><span data-i18n="heroW2">İzsiz.</span></span>
+            <span class="hl ice" style="--i:2"><span data-i18n="heroW3">Önde.</span></span>
+          </h1>
+          <p class="hero-sub fx" style="--i:4" data-i18n="heroSub">Spoofer ve oyun araçları. Litecoin veya Discord Gift Card ile öde, 2 gün çalışma güvencesiyle kullan.</p>
+          <div class="hero-actions fx" style="--i:5">
+            <a class="btn-ice" href="#products"><span data-i18n="heroCta">Ürünleri Gör</span></a>
+            <a class="btn-ghost" id="heroDiscordBtn" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener"><span data-i18n="heroDiscord">Discord</span></a>
+            <a class="sub-link" id="dlBtn" href="https://github.com/papiniz/BlupBlup/releases/latest/download/BlupBlup-Setup.exe"><span data-i18n="dlBtn">Windows için İndir</span></a>
+          </div>
+          <div hidden>
+            <a id="cheatDlBtn" href="downloads/blup_internal_cheat.dll" download="blup_internal_cheat.dll"></a>
+            <a id="releasesBtn" href="https://github.com/papiniz/BlupBlup/releases"></a>
+          </div>
+        </div>
+      </div>
+      <a class="scroll-cue" id="scrollCue" href="#products" aria-label="Continue">
+        <span data-i18n="scrollCue">İlerle</span>
+        <i aria-hidden="true"></i>
+      </a>
+    </div>
+  </section>
 
   <div class="page">
-    <header class="nav-island">
-      <a class="brand" href="#top">
-        <div class="brand-icon"><img src="images/logo-smooth.png" alt="BlupBlup"></div>
-        <span>BLUPBLUP</span>
-      </a>
-      <nav class="nav">
-        <div class="nav-links">
-          <a href="#products" data-i18n="navProducts">Ürünler</a>
-          <a href="#lobbies" data-i18n="navLobbies">Lobiler</a>
-          <a href="#leaderboard" data-i18n="navRank">Sıralama</a>
-          <a href="#faq" data-i18n="navFaq">SSS</a>
-          <a href="privacy.html" data-i18n="navPrivacy">Gizlilik</a>
-        </div>
-        <a class="pill-btn discord-pill" id="navDiscordBtn" href="https://discord.gg/Dryvp6rQma" target="_blank" rel="noopener">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M19.3 5.6A16.6 16.6 0 0 0 15.2 4.3l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1A16.6 16.6 0 0 0 4.7 5.6C2.1 9.5 1.4 13.3 1.8 17a16.8 16.8 0 0 0 5 2.6l1.1-1.7c-.6-.2-1.2-.5-1.8-.9l.4-.3a11.9 11.9 0 0 0 11 0l.4.3c-.6.4-1.2.7-1.8.9l1.1 1.7a16.8 16.8 0 0 0 5-2.6c.5-4.3-.7-8.1-2.9-11.4ZM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
-          </svg>
-          <span>Discord</span>
-        </a>
-        <button class="pill-btn" id="authNavBtn" type="button">Giriş Yap</button>
-        <div class="lang-wrap" id="langWrap">
-          <button class="lang-trigger" id="langTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
-            <span id="langActiveFlag"></span>
-            <span id="langActiveCode">TR</span>
-            <svg class="lang-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-          <div class="lang-menu" id="langMenu" role="listbox" aria-label="Language"></div>
-        </div>
-      </nav>
-    </header>
-
-    <main id="top">
-      <section class="hero">
-        <div class="hero-mark">
-          <img src="images/logo-smooth.png" alt="BlupBlup Logo">
-        </div>
-        <div class="hero-copy">
-          <h1>BLUPBLUP</h1>
-          <p data-i18n="heroDesc">Gerçek haritalarda aim ve peek antrenmanları, akıllı botlarla 5v5 Spike maçları, 1v1 HvH eşleştirme ve port açmadan kurabileceğin özel oyun lobileri.</p>
-          <div class="actions">
-            <a class="dl-btn" id="dlBtn" href="https://github.com/papiniz/BlupBlup/releases/latest/download/BlupBlup-Setup.exe">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3v12" />
-                <path d="m7 10 5 5 5-5" />
-                <path d="M5 20h14" />
-              </svg>
-              <span data-i18n="dlBtn">Windows için İndir</span>
-            </a>
-            <a class="cheat-btn" id="cheatDlBtn" href="downloads/blup_internal_cheat.dll" download="blup_internal_cheat.dll">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3v12" />
-                <path d="m7 10 5 5 5-5" />
-                <path d="M5 20h14" />
-              </svg>
-              <span data-i18n="cheatBtn">Hilen yok mu?</span>
-            </a>
-            <a class="sub-link" id="releasesBtn" href="https://github.com/papiniz/BlupBlup/releases" target="_blank" rel="noopener">
-              <span data-i18n="releasesBtn">Tüm Sürümler</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <section class="showcase-wrap reveal" id="showcase">
-        <div class="showcase-frame">
-          <div class="showcase-bar">
-            <div class="win-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="showcase-tabs" role="tablist" aria-label="Preview">
-              <button class="sc-tab active" type="button" data-sc="0" data-i18n="scGame">Oyun İçi</button>
-              <button class="sc-tab" type="button" data-sc="1" data-i18n="scStudio">Stüdyo 3D</button>
-              <button class="sc-tab" type="button" data-sc="2" data-i18n="scSettings">Ayarlar</button>
-            </div>
-            <div class="showcase-label">blupblup.wtf</div>
-          </div>
-          <div class="showcase-stage">
-            <img class="active" data-sc-img="0" src="images/hero.jpg" alt="BlupBlup in-game preview">
-            <img data-sc-img="1" src="images/studio-3d.png" alt="BlupBlup 3D Studio preview">
-            <img data-sc-img="2" src="images/settings-range.png" alt="BlupBlup settings preview">
-          </div>
-        </div>
-      </section>
-
+    <main id="content">
       <section class="products-sec reveal" id="products">
         <div class="prod-head">
           <div>
@@ -2247,6 +2087,35 @@
         <div id="campBannerSlot"></div>
         <div class="prod-filters" id="prodFilters" hidden></div>
         <div id="prodBody"></div>
+      </section>
+
+      <section class="feat-sec reveal" id="features">
+        <div class="sec-head">
+          <h2 data-i18n="featTitle">Neden BlupBlup</h2>
+          <p data-i18n="featSub">Sade bir mağaza: net ödeme, net koşullar, gizliliğe saygı.</p>
+        </div>
+        <div class="feat-grid">
+          <div class="feat-card">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.2 7.8 8 9 4.8-1.2 8-4.5 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></svg>
+            <h3 data-i18n="f1T">2 gün çalışma güvencesi</h3>
+            <p data-i18n="f1D">Ürün çalışmazsa iade koşulları şartlar sayfasında açıkça yazılı.</p>
+          </div>
+          <div class="feat-card">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+            <h3 data-i18n="f2T">Hash'li Auth</h3>
+            <p data-i18n="f2D">HWID ve IP adresin düz metin saklanmaz; yalnızca hash olarak tutulur.</p>
+          </div>
+          <div class="feat-card">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18M7 15h3" /></svg>
+            <h3 data-i18n="f3T">Esnek ödeme</h3>
+            <p data-i18n="f3D">Litecoin, kartla LTC (on-ramp) veya Discord Gift Card.</p>
+          </div>
+          <div class="feat-card">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z" /></svg>
+            <h3 data-i18n="f4T">Topluluk desteği</h3>
+            <p data-i18n="f4D">Sorularını Discord'da sor, kurulum ve kullanım için yardım al.</p>
+          </div>
+        </div>
       </section>
 
       <section class="steps-strip" id="steps">
@@ -2317,8 +2186,7 @@
         <h4 data-i18n="footNavTitle">Platform</h4>
         <div class="foot-col-links">
           <a href="#products" data-i18n="navProducts">Ürünler</a>
-          <a href="#lobbies" data-i18n="navLobbies">Lobiler</a>
-          <a href="#leaderboard" data-i18n="navRank">Sıralama</a>
+          <a href="#features" data-i18n="navFeatures">Özellikler</a>
           <a href="#faq" data-i18n="navFaq">SSS</a>
         </div>
       </div>
@@ -2417,6 +2285,27 @@
 
       const I18N = {
         tr: {
+          navFeatures: "Özellikler",
+          navLegal: "Yasal",
+          legalPrivacy: "Gizlilik Politikası",
+          legalTerms: "Kullanım Şartları & İade",
+          heroW1: "Soğuk.",
+          heroW2: "İzsiz.",
+          heroW3: "Önde.",
+          heroSub: "Spoofer ve oyun araçları. Litecoin veya Discord Gift Card ile öde, 2 gün çalışma güvencesiyle kullan.",
+          heroCta: "Ürünleri Gör",
+          heroDiscord: "Discord",
+          scrollCue: "İlerle",
+          featTitle: "Neden BlupBlup",
+          featSub: "Sade bir mağaza: net ödeme, net koşullar, gizliliğe saygı.",
+          f1T: "2 gün çalışma güvencesi",
+          f1D: "Ürün çalışmazsa iade koşulları şartlar sayfasında açıkça yazılı.",
+          f2T: "Hash'li Auth",
+          f2D: "HWID ve IP adresin düz metin saklanmaz; yalnızca hash olarak tutulur.",
+          f3T: "Esnek ödeme",
+          f3D: "Litecoin, kartla LTC (on-ramp) veya Discord Gift Card.",
+          f4T: "Topluluk desteği",
+          f4D: "Sorularını Discord'da sor, kurulum ve kullanım için yardım al.",
           navProducts: "Ürünler",
           navLobbies: "Lobiler",
           navRank: "Sıralama",
@@ -2524,6 +2413,27 @@
           connErr: "Bağlantı kurulamadı."
         },
         en: {
+          navFeatures: "Features",
+          navLegal: "Legal",
+          legalPrivacy: "Privacy Policy",
+          legalTerms: "Terms & Refunds",
+          heroW1: "Cold.",
+          heroW2: "Traceless.",
+          heroW3: "Ahead.",
+          heroSub: "Spoofers and game tools. Pay with Litecoin or Discord Gift Card and use them with a 2-day working guarantee.",
+          heroCta: "View Products",
+          heroDiscord: "Discord",
+          scrollCue: "Continue",
+          featTitle: "Why BlupBlup",
+          featSub: "A plain storefront: clear payments, clear terms, respect for privacy.",
+          f1T: "2-day working guarantee",
+          f1D: "If a product does not work, the refund conditions are spelled out on the terms page.",
+          f2T: "Hashed Auth",
+          f2D: "Your HWID and IP are never stored as plain text — only as hashes.",
+          f3T: "Flexible payment",
+          f3D: "Litecoin, card-to-LTC (on-ramp) or Discord Gift Card.",
+          f4T: "Community support",
+          f4D: "Ask on Discord and get help with setup and usage.",
           navProducts: "Products",
           navLobbies: "Lobbies",
           navRank: "Leaderboard",
@@ -2631,6 +2541,27 @@
           connErr: "Connection failed."
         },
         de: {
+          navFeatures: "Features",
+          navLegal: "Rechtliches",
+          legalPrivacy: "Datenschutz",
+          legalTerms: "AGB & Erstattung",
+          heroW1: "Kalt.",
+          heroW2: "Spurlos.",
+          heroW3: "Voraus.",
+          heroSub: "Spoofer und Spiel-Tools. Zahle mit Litecoin oder Discord-Geschenkkarte, mit 2 Tagen Funktionsgarantie.",
+          heroCta: "Produkte ansehen",
+          heroDiscord: "Discord",
+          scrollCue: "Weiter",
+          featTitle: "Warum BlupBlup",
+          featSub: "Ein schlichter Shop: klare Zahlung, klare Bedingungen, Respekt vor Privatsphäre.",
+          f1T: "2 Tage Funktionsgarantie",
+          f1D: "Funktioniert ein Produkt nicht, stehen die Erstattungsbedingungen klar in den AGB.",
+          f2T: "Auth mit Hashes",
+          f2D: "HWID und IP werden nie im Klartext gespeichert, nur als Hash.",
+          f3T: "Flexible Zahlung",
+          f3D: "Litecoin, Karte zu LTC (On-Ramp) oder Discord-Geschenkkarte.",
+          f4T: "Community-Support",
+          f4D: "Frag auf Discord und hol dir Hilfe bei Einrichtung und Nutzung.",
           navProducts: "Produkte",
           navLobbies: "Lobbys",
           navRank: "Rangliste",
@@ -2738,6 +2669,27 @@
           connErr: "Verbindung fehlgeschlagen."
         },
         ru: {
+          navFeatures: "Возможности",
+          navLegal: "Документы",
+          legalPrivacy: "Политика конфиденциальности",
+          legalTerms: "Условия и возврат",
+          heroW1: "Холодно.",
+          heroW2: "Без следа.",
+          heroW3: "Впереди.",
+          heroSub: "Спуферы и игровые инструменты. Оплата Litecoin или подарочной картой Discord, гарантия работы 2 дня.",
+          heroCta: "Смотреть продукты",
+          heroDiscord: "Discord",
+          scrollCue: "Дальше",
+          featTitle: "Почему BlupBlup",
+          featSub: "Простой магазин: понятная оплата, понятные условия, уважение к приватности.",
+          f1T: "Гарантия работы 2 дня",
+          f1D: "Условия возврата, если продукт не работает, чётко описаны на странице условий.",
+          f2T: "Auth с хешами",
+          f2D: "HWID и IP не хранятся открытым текстом, только в виде хеша.",
+          f3T: "Гибкая оплата",
+          f3D: "Litecoin, карта в LTC (on-ramp) или подарочная карта Discord.",
+          f4T: "Поддержка сообщества",
+          f4D: "Спрашивай в Discord и получай помощь с установкой и использованием.",
           navProducts: "Продукты",
           navLobbies: "Лобби",
           navRank: "Рейтинг",
@@ -2862,14 +2814,6 @@
       try { user = JSON.parse(localStorage.getItem("blup-site-user") || "null"); } catch { }
       let authMode = "login";
 
-      document.querySelectorAll(".sc-tab").forEach((tab) => {
-        tab.addEventListener("click", () => {
-          const idx = tab.dataset.sc;
-          document.querySelectorAll(".sc-tab").forEach((b) => b.classList.toggle("active", b === tab));
-          document.querySelectorAll("[data-sc-img]").forEach((img) => img.classList.toggle("active", img.dataset.scImg === idx));
-        });
-      });
-
       let langSwitchTimer = 0;
       let langCleanupTimer = 0;
 
@@ -2885,7 +2829,7 @@
         }
         clearTimeout(langSwitchTimer);
         clearTimeout(langCleanupTimer);
-        const fadeTargets = document.querySelectorAll("main, footer, .nav-links, #authNavBtn");
+        const fadeTargets = document.querySelectorAll("main, footer, .nav-links, #authNavBtn, .hero-copy");
         fadeTargets.forEach((el) => {
           el.classList.remove("lang-bounce-in");
           void el.offsetWidth;
@@ -2900,7 +2844,7 @@
           fadeTargets.forEach((el) => el.classList.remove("lang-fade-out"));
           document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
           const bounceTargets = document.querySelectorAll(
-            ".nav-links a, #authNavBtn, .hero-mark, .hero-copy h1, .hero-copy p, .actions > a, .showcase-frame, .prod-head, .camp-banner, .prod-empty, .prod-card, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
+            ".nav-links > a, .legal-trigger, #authNavBtn, .hl > span, .hero-sub, .hero-actions > a, .prod-head, .camp-banner, .prod-empty, .prod-card, .step-card, #lobbies, #leaderboard, .faq-side, .faq-item, footer"
           );
           bounceTargets.forEach((el, idx) => {
             el.classList.remove("lang-bounce-in");
@@ -3957,216 +3901,6 @@
         reveals.forEach((el) => el.classList.add("in"));
       }
 
-      (() => {
-        const cCanvas = $("cursorCanvas");
-        if (!cCanvas) return;
-        const fine = window.matchMedia("(pointer: fine)").matches;
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (!fine || reduced) return;
-        document.documentElement.classList.add("custom-cursor");
-
-        const ctx = cCanvas.getContext("2d");
-        let w = 0, h = 0, dpr = 1;
-        let px = -100, py = -100, visible = false, hoverScale = 1, clickPulse = 0;
-        const trail = [];
-
-        const resizeC = () => {
-          dpr = Math.min(window.devicePixelRatio || 1, 2);
-          w = window.innerWidth;
-          h = window.innerHeight;
-          cCanvas.width = Math.floor(w * dpr);
-          cCanvas.height = Math.floor(h * dpr);
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        };
-        window.addEventListener("resize", resizeC);
-        resizeC();
-
-        window.addEventListener("pointermove", (e) => {
-          px = e.clientX;
-          py = e.clientY;
-          visible = true;
-          const t = e.target;
-          const interactive = t && t.closest ? !!t.closest("a, button, input, select, [role='option']") : false;
-          hoverScale = interactive ? 1.32 : 1.0;
-          const last = trail[trail.length - 1];
-          if (!last || Math.hypot(px - last.x, py - last.y) >= 3.5) {
-            trail.push({ x: px, y: py, life: 1.0 });
-            if (trail.length > 14) trail.shift();
-          }
-        }, { passive: true });
-
-        window.addEventListener("pointerdown", () => { clickPulse = 1.0; }, { passive: true });
-        document.addEventListener("mouseleave", () => { visible = false; });
-
-        const drawPlus = (x, y, arm, lw, alpha, glow) => {
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.strokeStyle = "#e0f6ff";
-          ctx.lineWidth = lw;
-          ctx.lineCap = "round";
-          if (glow > 0) {
-            ctx.shadowColor = "rgba(56, 189, 248, 0.95)";
-            ctx.shadowBlur = glow;
-          }
-          ctx.beginPath();
-          ctx.moveTo(x - arm, y);
-          ctx.lineTo(x + arm, y);
-          ctx.moveTo(x, y - arm);
-          ctx.lineTo(x, y + arm);
-          ctx.stroke();
-          ctx.restore();
-        };
-
-        const loop = () => {
-          ctx.clearRect(0, 0, w, h);
-          clickPulse *= 0.84;
-          for (let i = trail.length - 1; i >= 0; i--) {
-            trail[i].life -= 0.075;
-            if (trail[i].life <= 0) {
-              trail.splice(i, 1);
-            } else {
-              const p = trail[i];
-              drawPlus(p.x, p.y, 3.2 * p.life + 1.2, 1.3, p.life * 0.48, 10 * p.life);
-            }
-          }
-          if (visible) {
-            const arm = 5.5 * hoverScale + clickPulse * 2.5;
-            drawPlus(px, py, arm, 1.75, 0.96, 14);
-          }
-          requestAnimationFrame(loop);
-        };
-        requestAnimationFrame(loop);
-      })();
-
-      (() => {
-        const canvas = $("bgCanvas");
-        if (!canvas) return;
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false });
-        let mx = 0.5, my = 0.35, tx = 0.5, ty = 0.35;
-        window.addEventListener("pointermove", (e) => {
-          tx = e.clientX / Math.max(1, window.innerWidth);
-          ty = 1.0 - e.clientY / Math.max(1, window.innerHeight);
-        }, { passive: true });
-
-        if (gl) {
-          const vsSrc = "attribute vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}";
-          const fsSrc = `
-            precision mediump float;
-            uniform vec2 u_res;
-            uniform vec2 u_mouse;
-            uniform float u_time;
-            float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
-            float noise(vec2 p){
-              vec2 i=floor(p),f=fract(p);
-              f=f*f*(3.0-2.0*f);
-              return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);
-            }
-            float fbm(vec2 p){
-              float v=0.0,a=0.5;
-              mat2 rot=mat2(0.8,-0.6,0.6,0.8);
-              for(int i=0;i<4;i++){v+=a*noise(p);p=rot*p*2.02;a*=0.5;}
-              return v;
-            }
-            void main(){
-              vec2 uv=gl_FragCoord.xy/u_res.xy;
-              vec2 aspect=vec2(uv.x*(u_res.x/max(1.0,u_res.y)),uv.y);
-              float t=u_time*0.095;
-              vec2 m=(u_mouse-0.5)*0.18;
-              vec2 q=vec2(fbm(aspect*1.6+vec2(t*0.6,-t*0.35)+m),fbm(aspect*1.6+vec2(-t*0.45,t*0.55)));
-              float f=fbm(aspect*1.85+1.35*q+vec2(0.0,t*0.25));
-              float ribbon=smoothstep(0.42,0.86,f);
-              float caustic=pow(clamp(1.0-abs(f-0.58)*4.8,0.0,1.0),3.2);
-              vec3 abyss=vec3(0.012,0.032,0.068);
-              vec3 deep=vec3(0.024,0.088,0.165);
-              vec3 silk=vec3(0.065,0.235,0.385);
-              vec3 spec=vec3(0.220,0.740,0.972);
-              vec3 col=mix(abyss,deep,clamp(f*1.15,0.0,1.0));
-              col=mix(col,silk,ribbon*0.45);
-              col+=spec*(caustic*0.18+pow(max(0.0,1.0-distance(uv,u_mouse)*1.6),2.0)*0.07);
-              gl_FragColor=vec4(col,1.0);
-            }`;
-          const compile = (type, src) => {
-            const s = gl.createShader(type);
-            gl.shaderSource(s, src);
-            gl.compileShader(s);
-            return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
-          };
-          const vs = compile(gl.VERTEX_SHADER, vsSrc);
-          const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
-          if (vs && fs) {
-            const prog = gl.createProgram();
-            gl.attachShader(prog, vs);
-            gl.attachShader(prog, fs);
-            gl.linkProgram(prog);
-            if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-              gl.useProgram(prog);
-              const buf = gl.createBuffer();
-              gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-              gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-              const loc = gl.getAttribLocation(prog, "p");
-              gl.enableVertexAttribArray(loc);
-              gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-              const uRes = gl.getUniformLocation(prog, "u_res");
-              const uMouse = gl.getUniformLocation(prog, "u_mouse");
-              const uTime = gl.getUniformLocation(prog, "u_time");
-              const resizeGl = () => {
-                const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-                canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
-                canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
-                gl.viewport(0, 0, canvas.width, canvas.height);
-              };
-              window.addEventListener("resize", resizeGl);
-              resizeGl();
-              const t0 = performance.now();
-              const renderGl = (now) => {
-                mx += (tx - mx) * 0.04;
-                my += (ty - my) * 0.04;
-                gl.uniform2f(uRes, canvas.width, canvas.height);
-                gl.uniform2f(uMouse, mx, my);
-                gl.uniform1f(uTime, (now - t0) * 0.001);
-                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-                if (!reduced) requestAnimationFrame(renderGl);
-              };
-              requestAnimationFrame(renderGl);
-              return;
-            }
-          }
-        }
-
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        let w = 0, h = 0;
-        const resize2d = () => {
-          w = canvas.width = window.innerWidth;
-          h = canvas.height = window.innerHeight;
-        };
-        window.addEventListener("resize", resize2d);
-        resize2d();
-        const t0 = performance.now();
-        const render2d = (now) => {
-          const t = (now - t0) * 0.00045;
-          mx += (tx - mx) * 0.04;
-          my += (ty - my) * 0.04;
-          ctx.fillStyle = "#030912";
-          ctx.fillRect(0, 0, w, h);
-          for (let i = 0; i < 3; i++) {
-            const px = w * (0.25 + 0.25 * i + Math.sin(t + i * 2.1) * 0.12 + (mx - 0.5) * 0.08);
-            const py = h * (0.2 + 0.25 * i + Math.cos(t * 0.8 + i) * 0.12);
-            const g = ctx.createRadialGradient(px, py, 0, px, py, Math.max(w, h) * 0.55);
-            g.addColorStop(0, i === 1 ? "rgba(56, 189, 248, 0.14)" : "rgba(14, 116, 180, 0.16)");
-            g.addColorStop(1, "rgba(3, 9, 18, 0)");
-            ctx.fillStyle = g;
-            ctx.fillRect(0, 0, w, h);
-          }
-          if (!reduced) requestAnimationFrame(render2d);
-        };
-        requestAnimationFrame(render2d);
-      })();
-
-      apply();
-      syncLinksFromRepo();
-      loadProducts();
       loadLobbies();
       loadLeaderboard();
       setInterval(loadLobbies, 15000);
@@ -4183,6 +3917,39 @@
       }, 1000);
     })();
   </script>
+  <script>
+    (() => {
+      const nav = document.getElementById("siteNav");
+      const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 24);
+      onScroll();
+      window.addEventListener("scroll", onScroll, { passive: true });
+
+      const burger = document.getElementById("navBurger");
+      burger.addEventListener("click", () => {
+        const open = nav.classList.toggle("menu-open");
+        burger.setAttribute("aria-expanded", String(open));
+      });
+      document.getElementById("navLinks").addEventListener("click", (e) => {
+        if (e.target.closest("a")) { nav.classList.remove("menu-open"); burger.setAttribute("aria-expanded", "false"); }
+      });
+
+      const legal = document.getElementById("legalMenu");
+      const trig = document.getElementById("legalTrigger");
+      trig.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = legal.classList.toggle("open");
+        trig.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", (e) => {
+        if (!legal.contains(e.target)) { legal.classList.remove("open"); trig.setAttribute("aria-expanded", "false"); }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { legal.classList.remove("open"); nav.classList.remove("menu-open"); }
+      });
+    })();
+
+  </script>
+  <script src="js/hero.js" defer></script>
 </body>
 
 </html>
