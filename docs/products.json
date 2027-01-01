@@ -10,57 +10,8 @@
     "onrampMode": "both",
     "customCheckoutUrl": ""
   },
-  "updatedAt": "2026-12-30T19:00:00.000Z",
-  "products": [
-    {
-      "id": "unlocked-spoofer",
-      "name": "Unlocked Spoofer",
-      "game": "Spoofer",
-      "status": "active",
-      "statusLabel": "",
-      "currency": "USD",
-      "summary": "Spoofer lisansı. Teslimat ve kurulum desteği Discord üzerinden.",
-      "videoUrl": "",
-      "imageUrl": "media/products/unlocked-spoofer.svg",
-      "prices": {
-        "daily": null,
-        "weekly": 6.99,
-        "monthly": 14.99,
-        "season": null,
-        "lifetime": 39.99
-      },
-      "discount": {
-        "percent": 0,
-        "label": "",
-        "endsAt": ""
-      },
-      "features": []
-    },
-    {
-      "id": "robrun-cheat",
-      "name": "RobRun Cheat",
-      "game": "RobRun",
-      "status": "active",
-      "statusLabel": "",
-      "currency": "USD",
-      "summary": "RobRun oyunu için hile lisansı. Teslimat ve kurulum desteği Discord üzerinden.",
-      "videoUrl": "",
-      "imageUrl": "media/products/robrun.svg",
-      "prices": {
-        "daily": 1.99,
-        "weekly": 6.99,
-        "monthly": 14.99,
-        "season": null,
-        "lifetime": null
-      },
-      "discount": {
-        "percent": 0,
-        "label": "",
-        "endsAt": ""
-      },
-      "features": []
-    }
-  ],
+  "updatedAt": "2027-01-01T00:00:00.000Z",
+  "products": [],
   "campaign": {
     "active": false,
     "title": "",
